@@ -483,7 +483,8 @@ public class MainActivity extends AppCompatActivity implements CustomListAdapter
         bindChoiceSpinner(R.id.sp_clock_mode, R.array.clock_mode_entries,
                 new String[]{Prefs.CLOCK_NONE, Prefs.CLOCK_TIME, Prefs.CLOCK_TIME_DATE, Prefs.CLOCK_DATE},
                 Prefs.CLOCK_MODE);
-        String[] fontVals = {"normal", "light", "medium", "condensed", "serif", "monospace"};
+        String[] fontVals = {"normal", "light", "medium", "condensed", "serif", "monospace",
+                "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette"};
         String[] alignVals = {"left", "center", "right"};
         bindChoiceSpinner(R.id.sp_clock_time_font, R.array.clock_font_entries, fontVals, Prefs.CLOCK_TIME_FONT);
         bindChoiceSpinner(R.id.sp_clock_time_align, R.array.clock_align_entries, alignVals, Prefs.CLOCK_TIME_ALIGN);

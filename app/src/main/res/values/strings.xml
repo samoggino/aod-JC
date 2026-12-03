@@ -141,7 +141,7 @@
     <string name="lbl_clock_time_size">Time size: %1$d dp</string>
     <string name="set_clock_time_size_sum">How large the time is drawn, from 8 to 72 dp.</string>
     <string name="set_clock_time_font">Time font</string>
-    <string name="set_clock_time_font_sum">The typeface of the time. All offered fonts are built into the phone; nothing is downloaded.</string>
+    <string name="set_clock_time_font_sum">The typeface of the time: built-in faces plus five bundled free fonts (licenses in assets/fonts). Nothing is downloaded.</string>
     <string name="set_clock_time_align">Time horizontal position</string>
     <string name="set_clock_time_align_sum">Where the time sits across the screen: left, centered or right. Its height above the icons is the next setting.</string>
     <string name="lbl_clock_time_offset">Time above icons: %1$d dp</string>
@@ -149,7 +149,7 @@
     <string name="lbl_clock_date_size">Date size: %1$d dp</string>
     <string name="set_clock_date_size_sum">How large the date is drawn, from 8 to 72 dp.</string>
     <string name="set_clock_date_font">Date font</string>
-    <string name="set_clock_date_font_sum">The typeface of the date. All offered fonts are built into the phone; nothing is downloaded.</string>
+    <string name="set_clock_date_font_sum">The typeface of the date: built-in faces plus five bundled free fonts (licenses in assets/fonts). Nothing is downloaded.</string>
     <string name="set_clock_date_align">Date horizontal position</string>
     <string name="set_clock_date_align_sum">Where the date sits across the screen: left, centered or right. Its height above the icons is the next setting.</string>
     <string name="lbl_clock_date_offset">Date above icons: %1$d dp</string>
@@ -236,6 +236,11 @@
         <item>Condensed</item>
         <item>Serif</item>
         <item>Monospace</item>
+        <item>Ubuntu Sans Mono</item>
+        <item>Roboto Flex</item>
+        <item>Press Start 2P</item>
+        <item>Baloo 2</item>
+        <item>Courgette</item>
     </string-array>
     <string-array name="clock_align_entries">
         <item>Left</item>

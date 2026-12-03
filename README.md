@@ -115,7 +115,8 @@ bursts the pixels differ. Switch *Move icons* off to pin them to one spot.
   notifications of that app, or the app's own counter (`Notification.number`,
   usually unread messages) when it publishes one
 - Clock above the icons: optional time and/or date (default: nothing), each
-  with its own size (8-72 dp), font (six built-in faces), horizontal position
+  with its own size (8-72 dp), font (six built-in faces plus five bundled
+  free fonts), horizontal position
   and height above the icon block. Only visible while a notification is
   showing; the time redraws once a minute, a date-only clock once at midnight,
   and it drifts with the icons
@@ -296,8 +297,12 @@ burn-in drift moves the clock together with the icons.
 Each line is configured separately:
 
 - **Size**: 8-72 dp (time defaults to 50 dp, date to 20 dp).
-- **Font**: normal, light, medium, condensed, serif, monospace -- all built
-  into Android, nothing downloaded.
+- **Font**: normal, light, medium, condensed, serif, monospace (built into
+  Android) plus five bundled free fonts: Ubuntu Sans Mono, Roboto Flex,
+  Press Start 2P, Baloo 2 and Courgette. The font files and their licenses
+  ship in `assets/fonts/`, nothing is downloaded. The system font stays the
+  default, only the clock lines use the choice, and it is part of the
+  settings backup.
 - **Horizontal position**: left, center (default) or right, with the same
   edge margin the icon rows keep.
 - **Height above the icons**: 0-400 dp between the bottom of the line and the

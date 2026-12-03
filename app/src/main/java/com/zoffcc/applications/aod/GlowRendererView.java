@@ -268,9 +268,9 @@ public class GlowRendererView extends View
     public void setClock(ClockLayout cfg)
     {
         this.clockCfg = cfg == null ? new ClockLayout() : cfg;
-        timePaint.setTypeface(ClockLayout.typeface(clockCfg.timeFont));
+        timePaint.setTypeface(ClockLayout.typeface(getContext(), clockCfg.timeFont));
         timePaint.setTextSize(Math.max(8f, clockCfg.timeSizePx));
-        datePaint.setTypeface(ClockLayout.typeface(clockCfg.dateFont));
+        datePaint.setTypeface(ClockLayout.typeface(getContext(), clockCfg.dateFont));
         datePaint.setTextSize(Math.max(8f, clockCfg.dateSizePx));
         Paint.FontMetrics fm = timePaint.getFontMetrics();
         timeAscent = -fm.ascent;

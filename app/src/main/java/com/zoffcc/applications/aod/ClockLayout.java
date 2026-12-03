@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.util.DisplayMetrics;
 
+import java.util.HashMap;
+
 /**
  * Everything the renderer needs to draw the clock above the icons, read
  * from the settings once per change -- the same pattern as IconLayout.
@@ -46,9 +48,50 @@ public final class ClockLayout
     }
 
     /**
-     * The offered fonts are all built into Android -- nothing is downloaded
-     * and no library is added. An unknown key falls back to the normal face.
+     * The built-in faces plus five free fonts bundled in assets/fonts
+     * (licenses next to the files). Nothing is downloaded and no library
+     * is added. An unknown key falls back to the normal system face.
      */
+    public static Typeface typeface(Context c, String key)
+    {
+        String asset = assetFor(key);
+        if (asset != null && c != null)
+        {
+            synchronized (ASSET_FACES)
+            {
+                Typeface t = ASSET_FACES.get(asset);
+                if (t == null)
+                {
+                    try
+                    {
+                        t = Typeface.createFromAsset(c.getAssets(), asset);
+                        ASSET_FACES.put(asset, t);
+                    }
+                    catch (Throwable ignored)
+                    {
+                        // missing or unreadable file: fall back to the system face
+                    }
+                }
+                if (t != null) { return t; }
+            }
+        }
+        return typeface(key);
+    }
+
+    /** Asset path of a bundled font, or null for built-in/unknown keys. */
+    public static String assetFor(String key)
+    {
+        if ("ubuntu_sans_mono".equals(key)) { return "fonts/ubuntu_sans_mono.ttf"; }
+        if ("roboto_flex".equals(key)) { return "fonts/roboto_flex.ttf"; }
+        if ("press_start_2p".equals(key)) { return "fonts/press_start_2p.ttf"; }
+        if ("baloo_2".equals(key)) { return "fonts/baloo_2.ttf"; }
+        if ("courgette".equals(key)) { return "fonts/courgette.ttf"; }
+        return null;
+    }
+
+    private static final HashMap<String, Typeface> ASSET_FACES = new HashMap<>();
+
+    /** The built-in Android faces; an unknown key gets the normal face. */
     public static Typeface typeface(String key)
     {
         if ("light".equals(key)) { return Typeface.create("sans-serif-light", Typeface.NORMAL); }
