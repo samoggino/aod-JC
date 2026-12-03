@@ -139,7 +139,7 @@
     <string name="set_clock_mode">Show time and/or date</string>
     <string name="set_clock_mode_sum">What is drawn above the icons: nothing (the screen stays exactly as it is), the time, the time with the date below it, or only the date. Default: nothing.</string>
     <string name="lbl_clock_time_size">Time size: %1$d dp</string>
-    <string name="set_clock_time_size_sum">How large the time is drawn, from 8 to 72 dp.</string>
+    <string name="set_clock_time_size_sum">How large the time is drawn, from 8 to 100 dp.</string>
     <string name="set_clock_time_font">Time font</string>
     <string name="set_clock_time_font_sum">The typeface of the time: built-in faces plus five bundled free fonts (licenses in assets/fonts). Nothing is downloaded.</string>
     <string name="set_clock_time_align">Time horizontal position</string>

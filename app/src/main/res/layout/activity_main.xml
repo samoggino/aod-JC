@@ -567,7 +567,7 @@
                         android:labelFor="@+id/sb_clock_time_size" />
                     <SeekBar android:id="@+id/sb_clock_time_size" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:minHeight="48dp"
-                        android:max="64"
+                        android:max="92"
                         android:progressTint="@color/hc_accent" android:thumbTint="@color/hc_accent"
                         android:secondaryProgressTint="@color/hc_border" />
                     <TextView style="@style/SettingSummary" android:text="@string/set_clock_time_size_sum" />

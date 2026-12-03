@@ -116,7 +116,7 @@ public final class SettingsSchema
             // clock above the icons
             s(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE,
                     Prefs.CLOCK_NONE, Prefs.CLOCK_TIME, Prefs.CLOCK_TIME_DATE, Prefs.CLOCK_DATE),
-            i(Prefs.CLOCK_TIME_SIZE_DP, 8, 72, 50),
+            i(Prefs.CLOCK_TIME_SIZE_DP, 8, 100, 50),
             s(Prefs.CLOCK_TIME_FONT, "normal",
                     "normal", "light", "medium", "condensed", "serif", "monospace",
                     "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette"),

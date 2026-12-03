@@ -95,7 +95,7 @@ public final class Prefs
     public static final String CLOCK_TIME = "time";
     public static final String CLOCK_TIME_DATE = "time_date";
     public static final String CLOCK_DATE = "date";
-    public static final String CLOCK_TIME_SIZE_DP = "clock_time_size_dp";     // 8..72 dp text
+    public static final String CLOCK_TIME_SIZE_DP = "clock_time_size_dp";     // 8..100 dp text
     public static final String CLOCK_TIME_FONT = "clock_time_font";           // normal | light | ... | bundled assets/fonts
     public static final String CLOCK_TIME_ALIGN = "clock_time_align";         // left | center | right
     public static final String CLOCK_TIME_OFFSET_DP = "clock_time_offset_dp"; // 0..400 dp above the icons
