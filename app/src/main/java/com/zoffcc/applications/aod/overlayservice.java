@@ -107,6 +107,7 @@ public class overlayservice extends AccessibilityService
     private PowerManager.WakeLock briefLock;
     private boolean cpuLockHeld = false;
     private boolean awakeHeld = false;      // our window holds the display awake
+    private boolean takeoverActive = false; // an incoming call/alarm owns the screen
     private boolean awakeTried = false;     // one wake attempt per burst
     private long awakeAttemptAt = 0L;
     private long awakeBackoffUntil = 0L;
@@ -438,6 +439,14 @@ public class overlayservice extends AccessibilityService
                             intent.getParcelableArrayListExtra(notificationobserver.EXTRA_ITEMS);
                     items = list != null ? list : new ArrayList<>();
                     appNumbers = readAppNumbers(intent);
+                    boolean tak = intent.getBooleanExtra(notificationobserver.EXTRA_TAKEOVER, false);
+                    if (tak != takeoverActive)
+                    {
+                        takeoverActive = tak;
+                        Dbg.log("overlay", "screen takeover " + (tak ? "ACTIVE -> step aside" : "ended -> re-evaluate"));
+                        if (tak) { stopBurst(false, "screenTakeover"); }
+                        else { reevaluate(); }
+                    }
                     onItemsChanged();
                     break;
                 }
@@ -665,6 +674,8 @@ public class overlayservice extends AccessibilityService
 
     private boolean suppressed()
     {
+        // an incoming call (or alarm) owns the screen: stay out of its way
+        if (takeoverActive) { return true; }
         Calendar now = Calendar.getInstance();
         int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         return Prefs.inNightWindow(this, minute);
@@ -735,6 +746,11 @@ public class overlayservice extends AccessibilityService
             testMode = false;
         }
         if (!Prefs.enabled(this)) { Dbg.log("overlay", "items: disabled -> stop"); stopBurst(false, "masterOff-items"); return; }
+        if (takeoverActive)
+        {
+            Dbg.log("overlay", "items: screen takeover active -> stay hidden");
+            return;
+        }
 
         if (items.isEmpty())
         {
@@ -870,6 +886,11 @@ public class overlayservice extends AccessibilityService
         if (!testMode && awakeUnlocked())
         {
             Dbg.log("overlay", "startBurst REFUSED: awake+unlocked backstop");
+            return;
+        }
+        if (!testMode && takeoverActive)
+        {
+            Dbg.log("overlay", "startBurst REFUSED: screen takeover active");
             return;
         }
         // the light geometry is portrait-only; skip in landscape
@@ -1403,6 +1424,18 @@ public class overlayservice extends AccessibilityService
         if (view == null || !viewAdded) { return; }
         syncAwakePanel();
         view.setBlackoutFull(Prefs.blackoutFull(this));
+        if (takeoverActive)
+        {
+            // Our window sits above every app window, so the calling screen
+            // can only become visible when we hide ourselves completely.
+            Dbg.log("overlay", "syncOverlay: screen takeover -> hidden");
+            view.stop();
+            view.clearIcons();
+            view.setBlackout(false);
+            view.setVisibility(android.view.View.GONE);
+            syncCpuLock();
+            return;
+        }
         boolean off = effectiveScreenOff();
         Dbg.log("overlay", "syncOverlay blackout=" + off + " lightActive=" + lightActive);
         view.setBlackout(off);

@@ -67,6 +67,8 @@ public class notificationobserver extends NotificationListenerService
     public static final String ACTION_WAKE = "com.zoffcc.applications.aod.WAKE";
     public static final String EXTRA_ITEMS = "items";
     public static final String EXTRA_APP_NUMBERS = "app_numbers";
+    /** true while a screen-takeover notification (incoming call, alarm) is active */
+    public static final String EXTRA_TAKEOVER = "takeover";
 
 
     public static final String PKG_CHARGING = "aod.battery.charging";
@@ -77,6 +79,8 @@ public class notificationobserver extends NotificationListenerService
     public static volatile List<NotificationItem> latest = new ArrayList<>();
 
     private final LinkedHashMap<String, NotificationItem> items = new LinkedHashMap<>();
+    // screen-takeover notifications, tracked before any app filtering
+    private final TakeoverGate takeover = new TakeoverGate();
     /** Group summaries: never shown as an icon, but their Notification.number
      *  is often the only place an app publishes its app-wide unread total. */
     private final LinkedHashMap<String, NotificationItem> summaries = new LinkedHashMap<>();
@@ -179,9 +183,14 @@ public class notificationobserver extends NotificationListenerService
         {
             if (summaries.remove(sbn.getKey()) != null) { changed = true; }
         }
+        boolean takeoverChanged = takeover.remove(sbn.getKey());
+        if (takeoverChanged)
+        {
+            Dbg.log("observer", "screen takeover ended key=" + sbn.getKey());
+        }
         Dbg.log("observer", "removed pkg=" + sbn.getPackageName() + " key=" + sbn.getKey()
                 + " changed=" + changed);
-        if (changed)
+        if (changed || takeoverChanged)
         {
             handler.removeCallbacks(publishRunnable);
             handler.postDelayed(publishRunnable, 300); // coalesce removal bursts
@@ -260,6 +269,19 @@ public class notificationobserver extends NotificationListenerService
             if (sbn == null) { return false; }
             String pkg = sbn.getPackageName();
             if (pkg == null || pkg.equals(getPackageName()) || pkg.equals("android")) { return false; }
+            // A screen-takeover notification (incoming call, alarm) owns the
+            // screen regardless of the app filters: remember it before any
+            // filtering so the overlay steps aside even for an excluded app.
+            Notification posted = sbn.getNotification();
+            boolean takeoverChanged = (posted != null && posted.fullScreenIntent != null)
+                    ? takeover.add(sbn.getKey()) : takeover.remove(sbn.getKey());
+            if (takeoverChanged)
+            {
+                Dbg.log("observer", "screen takeover " + (takeover.active() ? "ACTIVE" : "ended")
+                        + " key=" + sbn.getKey());
+                handler.removeCallbacks(publishRunnable);
+                handler.post(publishRunnable);
+            }
             // remembered before any filtering, so the picker can offer this
             // app even while a filter is active (package name only)
             Prefs.rememberSeenPackage(this, pkg);
@@ -473,6 +495,7 @@ public class notificationobserver extends NotificationListenerService
     {
         synchronized (items) { items.clear(); }
         synchronized (summaries) { summaries.clear(); }
+        takeover.clear();
         if (!connected) { return; }
         try
         {
@@ -505,9 +528,11 @@ public class notificationobserver extends NotificationListenerService
         intent.setPackage(getPackageName());
         intent.putParcelableArrayListExtra(EXTRA_ITEMS, list);
         intent.putExtra(EXTRA_APP_NUMBERS, numbers);
+        intent.putExtra(EXTRA_TAKEOVER, takeover.active());
         sendBroadcast(intent);
         Log.i(TAG, "publish: " + list.size() + " item(s)");
-        Dbg.log("observer", "publish n=" + list.size() + " dnd=" + dndSuppressed()
+        Dbg.log("observer", "publish n=" + list.size() + " takeover=" + takeover.active()
+                + " dnd=" + dndSuppressed()
                 + " newest=" + (list.isEmpty() ? "-" : list.get(0).key)
                 + " summaryNumbers=" + numbers);
     }

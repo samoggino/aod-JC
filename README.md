@@ -198,6 +198,17 @@ Calls look like every other notification: same style, same animation, same
 per-app color, and the light duration ends them like any other burst. The
 app filter still wins: an app you excluded there never lights up.
 
+**Incoming calls take the screen back.** While a notification with a
+`fullScreenIntent` is active (an incoming call, or an alarm taking over the
+screen), the AOD overlay hides itself completely -- black field, icons and
+clock included -- so the calling screen is visible and usable. The overlay
+window sits above every app window, so stepping aside is the only way to
+show it. When the takeover notification goes away (answered, declined or
+dismissed), the light returns per your settings. Ongoing in-call
+notifications do not hide the overlay. This works for any app's incoming
+call, even one excluded by the app filter, and needs no extra permission:
+only the presence of the `fullScreenIntent` is checked, never its content.
+
 ## Settings backup
 
 *Backup and restore* writes `aod-settings.json` into a folder you pick once,
