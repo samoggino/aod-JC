@@ -1424,6 +1424,7 @@ public class overlayservice extends AccessibilityService
         if (view == null || !viewAdded) { return; }
         syncAwakePanel();
         view.setBlackoutFull(Prefs.blackoutFull(this));
+        view.setTransparentOff(Prefs.showStockAod(this));
         if (takeoverActive)
         {
             // Our window sits above every app window, so the calling screen
@@ -1756,9 +1757,10 @@ public class overlayservice extends AccessibilityService
                 launchCanvas();
             }
         }
-        if (Prefs.BLACKOUT_FULL.equals(key))
+        if (Prefs.BLACKOUT_FULL.equals(key) || Prefs.SHOW_STOCK_AOD.equals(key))
         {
-            Dbg.log("overlay", "blackout extent changed: full=" + Prefs.blackoutFull(this));
+            Dbg.log("overlay", "blackout changed: full=" + Prefs.blackoutFull(this)
+                    + " stockAod=" + Prefs.showStockAod(this));
             refreshGeometry();
             syncOverlay();
         }

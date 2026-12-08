@@ -314,6 +314,7 @@ public class MainActivity extends AppCompatActivity implements CustomListAdapter
         bindSwitch(R.id.sw_relight_relock, Prefs.RELIGHT_RELOCK);
         bindSwitch(R.id.sw_canvas_fallback, Prefs.CANVAS_FALLBACK);
         bindSwitch(R.id.sw_blackout_full, Prefs.BLACKOUT_FULL);
+        bindSwitch(R.id.sw_show_stock_aod, Prefs.SHOW_STOCK_AOD);
         bindSwitch(R.id.sw_awake_panel, Prefs.AWAKE_PANEL);
         bindSwitch(R.id.sw_icon_plate, Prefs.ICON_PLATE);
         bindSwitch(R.id.sw_icon_shift, Prefs.ICON_SHIFT);

@@ -60,7 +60,7 @@ public final class SettingsSchema
             b(Prefs.ENABLED, true), b(Prefs.AOD_LIGHT, true), b(Prefs.SCREEN_ON_LIGHT, true),
             b(Prefs.DOUBLE_TAP_WAKE, false), b(Prefs.CLEAR_ON_UNLOCK, false),
             b(Prefs.RELIGHT_RELOCK, true), b(Prefs.CANVAS_FALLBACK, false),
-            b(Prefs.BLACKOUT_FULL, true),
+            b(Prefs.BLACKOUT_FULL, true), b(Prefs.SHOW_STOCK_AOD, false),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),

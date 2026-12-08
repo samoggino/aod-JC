@@ -58,6 +58,8 @@ public class GlowRendererView extends View
     private float shiftY = 0f;
 
     private boolean blackout = false;
+    /** Screen off without the black field: the stock AOD stays visible. */
+    private boolean transparentOff = false;
     /** Fade of the always-on items, 0..1 ("always-on visibility"). The black
      *  field itself is never faded: it must keep hiding the system AOD. */
     private float elementVisibility = 1f;
@@ -197,6 +199,17 @@ public class GlowRendererView extends View
         {
             blackoutFraction = f;
             layoutIcons();
+            invalidate();
+        }
+    }
+
+    /** Keep the screen-off overlay transparent: items are drawn straight
+     *  over the phone's own always-on screen instead of over black. */
+    public void setTransparentOff(boolean on)
+    {
+        if (transparentOff != on)
+        {
+            transparentOff = on;
             invalidate();
         }
     }
@@ -515,7 +528,10 @@ public class GlowRendererView extends View
             // when the user asks for it. Opaque black hides the system AOD clock
             // and widgets; on OLED these pixels are effectively off, so a
             // static blackout costs almost nothing.
-            canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
+            if (!transparentOff)
+            {
+                canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
+            }
             if (running && icons != null) { drawItems(canvas); }
         }
         else if (running && icons != null && iconCfg.overUi)
