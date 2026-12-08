@@ -34,6 +34,22 @@ jobs:
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
 
+      # Optional fixed signing key: with the repository secret
+      # DEBUG_KEYSTORE_B64 (a base64 debug.keystore, password "android",
+      # alias "androiddebugkey") every test build has the same signature and
+      # installs over the previous one. Without it Gradle makes a new key.
+      - name: Use the fixed debug key
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "fixed debug key in use"
+          else
+            echo "no DEBUG_KEYSTORE_B64 secret: random debug key"
+          fi
+
       - name: privacy guard, unit tests, build
         run: |
           ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug
