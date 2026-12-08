@@ -1,0 +1,55 @@
+name: Release test APK
+
+# Builds the debug APK of a work branch and publishes it as the rolling
+# pre-release "test-latest" (replaced on every run), so the newest test build
+# can always be downloaded from the same link on the phone.
+# Never touches the "nightly" tag.
+on:
+  push:
+    branches:
+      - 'claude/**'
+    paths-ignore:
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: |
+            17
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      - name: privacy guard, unit tests, build
+        run: |
+          ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug
+
+      - name: APK privacy scan
+        run: |
+          python3 tools/check_apk_privacy.py app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: test-latest
+        run: |
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
+          gh release create "$TAG" "aod-$TAG.apk" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "$TAG (debug build of $GITHUB_REF_NAME)" \
+            --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA. Uninstall the F-Droid version first: the signature differs. GPLv3, source in this repository."
