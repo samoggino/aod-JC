@@ -1,0 +1,1066 @@
+package com.zoffcc.applications.aod
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Accessibility
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.util.Locale
+
+enum class Page { HOME, STYLE, ICONS, POSITION, CLOCK, WHEN, APPS, BATTERY, RING, BACKUP, ADVANCED }
+
+/** What the permission card shows. */
+data class Perms(val listener: Boolean, val access: Boolean, val battery: Boolean, val canAuto: Boolean)
+
+/** Everything the screens ask the activity to do. */
+interface UiActions {
+    fun openNotificationAccess()
+    fun openAccessibility()
+    fun requestBattery()
+    fun autoEnable()
+    fun testLight()
+    fun hideLight()
+    fun pickApps(persistent: Boolean)
+    fun exportSettings(otherFolder: Boolean)
+    fun importSettings()
+    fun detectCutout()
+    fun resetPosition()
+    fun setAppColor(pkg: String, color: Int)
+}
+
+private class Category(val page: Page, val icon: ImageVector, val title: Int, val summary: Int)
+
+private val CATEGORIES = listOf(
+    Category(Page.STYLE, Icons.Outlined.Palette, R.string.ui_cat_style, R.string.ui_cat_style_sum),
+    Category(Page.ICONS, Icons.Outlined.Apps, R.string.ui_cat_icons, R.string.ui_cat_icons_sum),
+    Category(Page.POSITION, Icons.Outlined.OpenWith, R.string.ui_cat_position, R.string.ui_cat_position_sum),
+    Category(Page.CLOCK, Icons.Outlined.Schedule, R.string.ui_cat_clock, R.string.ui_cat_clock_sum),
+    Category(Page.WHEN, Icons.Outlined.NotificationsActive, R.string.ui_cat_when, R.string.ui_cat_when_sum),
+    Category(Page.APPS, Icons.Outlined.FilterList, R.string.ui_cat_apps, R.string.ui_cat_apps_sum),
+    Category(Page.BATTERY, Icons.Outlined.BatteryChargingFull, R.string.ui_cat_battery, R.string.ui_cat_battery_sum),
+    Category(Page.RING, Icons.Outlined.PhotoCamera, R.string.ui_cat_ring, R.string.ui_cat_ring_sum),
+    Category(Page.BACKUP, Icons.Outlined.Backup, R.string.ui_cat_backup, R.string.ui_cat_backup_sum),
+    Category(Page.ADVANCED, Icons.Outlined.Tune, R.string.ui_cat_advanced, R.string.ui_cat_advanced_sum),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AodApp(
+    store: PrefStore,
+    perms: Perms,
+    items: List<String>,
+    log: String,
+    actions: UiActions,
+    startPage: Page = Page.HOME,
+) {
+    var pageName by rememberSaveable { mutableStateOf(startPage.name) }
+    val page = Page.valueOf(pageName)
+    BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name }
+
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "page",
+    ) { p ->
+        if (p == Page.HOME) {
+            HomeScreen(store, perms, items, actions) { pageName = it.name }
+        } else {
+            val cat = CATEGORIES.first { it.page == p }
+            SubScreen(stringResource(cat.title), onBack = { pageName = Page.HOME.name }) {
+                when (p) {
+                    Page.STYLE -> StylePage(store)
+                    Page.ICONS -> IconsPage(store)
+                    Page.POSITION -> PositionPage(store, items, actions)
+                    Page.CLOCK -> ClockPage(store)
+                    Page.WHEN -> WhenPage(store)
+                    Page.APPS -> AppsPage(store, actions)
+                    Page.BATTERY -> BatteryPage(store)
+                    Page.RING -> RingPage(store, actions)
+                    Page.BACKUP -> BackupPage(actions)
+                    Page.ADVANCED -> AdvancedPage(store, log)
+                    Page.HOME -> Unit
+                }
+            }
+        }
+    }
+}
+
+// ---- scaffolds -----------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubScreen(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+                    }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+    ) { pad ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(pad)
+                .padding(bottom = 24.dp),
+        ) { content() }
+    }
+}
+
+// ---- home ----------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(
+    store: PrefStore,
+    perms: Perms,
+    items: List<String>,
+    actions: UiActions,
+    open: (Page) -> Unit,
+) {
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Column {
+                        Text(stringResource(R.string.app_name))
+                        Text(
+                            stringResource(R.string.ui_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+    ) { pad ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(pad)
+                .padding(bottom = 24.dp),
+        ) {
+            SetupCard(perms, actions)
+            MasterCard(store)
+            ModeCard(store)
+            NowCard(store, items, actions)
+            SectionLabel(stringResource(R.string.ui_settings))
+            SettingsGroup(null) {
+                CATEGORIES.forEachIndexed { i, c ->
+                    if (i > 0) RowDivider()
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { open(c.page) },
+                        leadingContent = {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(c.icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                        },
+                        headlineContent = { Text(stringResource(c.title)) },
+                        supportingContent = { Text(stringResource(c.summary)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    )
+                }
+            }
+            SmallCaption(
+                stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME, BuildConfig.GitHash),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupCard(perms: Perms, actions: UiActions) {
+    val ready = perms.listener && perms.access && perms.battery
+    val colors = if (ready) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    else CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = colors,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        if (ready) {
+            ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Outlined.CheckCircle, null) },
+                headlineContent = { Text(stringResource(R.string.ui_setup_ready)) },
+                supportingContent = { Text(stringResource(R.string.ui_setup_ready_sum)) },
+            )
+        } else Column(Modifier.padding(vertical = 8.dp)) {
+            ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Outlined.Warning, null) },
+                headlineContent = {
+                    Text(stringResource(R.string.ui_setup_title), style = MaterialTheme.typography.titleMedium)
+                },
+                supportingContent = { Text(stringResource(R.string.ui_setup_sum)) },
+            )
+            PermRow(Icons.Outlined.Notifications, R.string.ui_perm_notif, R.string.ui_perm_notif_sum,
+                true, perms.listener, actions::openNotificationAccess)
+            PermRow(Icons.Outlined.Accessibility, R.string.ui_perm_access, R.string.ui_perm_access_sum,
+                true, perms.access, actions::openAccessibility)
+            if (!perms.access && perms.canAuto) {
+                TextButton(onClick = actions::autoEnable, modifier = Modifier.padding(start = 56.dp)) {
+                    Text(stringResource(R.string.ui_perm_auto))
+                }
+            }
+            PermRow(Icons.Outlined.BatteryChargingFull, R.string.ui_perm_battery, R.string.ui_perm_battery_sum,
+                false, perms.battery, actions::requestBattery)
+        }
+    }
+}
+
+@Composable
+private fun PermRow(icon: ImageVector, title: Int, summary: Int, required: Boolean, ok: Boolean, onClick: () -> Unit) {
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { Icon(if (ok) Icons.Outlined.CheckCircle else icon, null) },
+        overlineContent = {
+            Text(stringResource(if (required) R.string.ui_perm_required else R.string.ui_perm_recommended))
+        },
+        headlineContent = { Text(stringResource(title)) },
+        supportingContent = { Text(stringResource(summary)) },
+        trailingContent = {
+            if (!ok) {
+                Button(onClick = onClick) { Text(stringResource(R.string.ui_perm_enable)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun MasterCard(store: PrefStore) {
+    val on = store.bool(Prefs.ENABLED)
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (on) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            Modifier
+                .selectable(selected = on, role = Role.Switch) { store.set(Prefs.ENABLED, !on) }
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(if (on) R.string.ui_master_on else R.string.ui_master_off),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(stringResource(R.string.ui_master_sum), style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.width(16.dp))
+            Switch(checked = on, onCheckedChange = null)
+        }
+    }
+}
+
+/** The headline choice: keep the phone's own AOD visible, or cover it. */
+@Composable
+private fun ModeCard(store: PrefStore) {
+    val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+    SettingsGroup(stringResource(R.string.ui_mode_title)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ModeOption(
+                store, stockMode = true, selected = stock,
+                title = stringResource(R.string.ui_mode_stock),
+                summary = stringResource(R.string.ui_mode_stock_sum),
+                badge = stringResource(R.string.ui_badge_new),
+                modifier = Modifier.weight(1f),
+            )
+            ModeOption(
+                store, stockMode = false, selected = !stock,
+                title = stringResource(R.string.ui_mode_black),
+                summary = stringResource(R.string.ui_mode_black_sum),
+                badge = null,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (stock) {
+            RowDivider()
+            IntPrefSlider(
+                store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+                label = { stringResource(R.string.ui_mode_offset, it) },
+                summary = stringResource(R.string.ui_mode_offset_sum),
+            )
+            if (store.string(Prefs.STYLE) != Prefs.STYLE_ICONS) {
+                FixRow(stringResource(R.string.ui_warn_style), stringResource(R.string.ui_warn_style_fix)) {
+                    store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
+                }
+            }
+            if (store.string(Prefs.CLOCK_MODE) != Prefs.CLOCK_NONE) {
+                FixRow(stringResource(R.string.ui_warn_two_clocks), stringResource(R.string.ui_warn_two_clocks_fix)) {
+                    store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FixRow(text: String, fix: String, onFix: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        NoteRow(text, Icons.Outlined.Warning)
+        FilledTonalButton(onClick = onFix, modifier = Modifier.padding(start = 32.dp)) { Text(fix) }
+    }
+}
+
+@Composable
+private fun ModeOption(
+    store: PrefStore,
+    stockMode: Boolean,
+    selected: Boolean,
+    title: String,
+    summary: String,
+    badge: String?,
+    modifier: Modifier,
+) {
+    val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
+            .selectable(selected = selected, role = Role.RadioButton) {
+                store.set(Prefs.SHOW_STOCK_AOD, stockMode)
+            }
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.width(96.dp)) {
+            PhonePreview(PreviewState.from(store, stockAod = stockMode), Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(Modifier.width(6.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall)
+        }
+        if (badge != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                Text(
+                    badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
+    val ctx = LocalContext.current
+    var colorFor by rememberSaveable { mutableStateOf<String?>(null) }
+    SettingsGroup(stringResource(R.string.ui_now_title)) {
+        if (items.isEmpty()) {
+            NoteRow(stringResource(R.string.ui_now_empty), Icons.Outlined.Notifications)
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                for (pkg in items.distinct()) {
+                    val override = store.let { it.tick; Prefs.appColor(ctx, pkg) }
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .combinedClickable(onClick = {}, onLongClick = { colorFor = pkg })
+                            .then(
+                                if (override != android.graphics.Color.TRANSPARENT)
+                                    Modifier.border(3.dp, Color(override), CircleShape) else Modifier,
+                            )
+                            .padding(4.dp),
+                    ) {
+                        AppIcon(pkg, 44.dp)
+                    }
+                }
+            }
+            SmallCaption(stringResource(R.string.ui_now_hint), Modifier.padding(horizontal = 16.dp))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(onClick = actions::testLight, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.PlayArrow, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.ui_test))
+            }
+            OutlinedButton(onClick = actions::hideLight, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.VisibilityOff, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.ui_hide))
+            }
+        }
+    }
+    val pkg = colorFor
+    if (pkg != null) {
+        val label = remember(pkg) { appLabel(ctx, pkg) }
+        AppColorDialog(
+            label = label,
+            current = Prefs.appColor(ctx, pkg),
+            onPick = {
+                actions.setAppColor(pkg, it)
+                colorFor = null
+            },
+            onDismiss = { colorFor = null },
+        )
+    }
+}
+
+fun appLabel(c: android.content.Context, pkg: String): String = try {
+    c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+} catch (e: Exception) {
+    pkg
+}
+
+// ---- style ---------------------------------------------------------------------
+
+@Composable
+private fun StylePage(store: PrefStore) {
+    val style = store.string(Prefs.STYLE)
+    val light = style != Prefs.STYLE_ICONS
+    PreviewHeader(store)
+    SettingsGroup(stringResource(R.string.ui_g_style)) {
+        PrefChoice(
+            store, Prefs.STYLE, stringResource(R.string.ui_style),
+            listOf(
+                Choice(Prefs.STYLE_ICONS, stringResource(R.string.ui_style_icons), stringResource(R.string.ui_style_icons_sum)),
+                Choice(Prefs.STYLE_RING, stringResource(R.string.ui_style_ring), stringResource(R.string.ui_style_ring_sum)),
+                Choice(Prefs.STYLE_EDGE, stringResource(R.string.ui_style_edge), stringResource(R.string.ui_style_edge_sum)),
+                Choice(Prefs.STYLE_DOT, stringResource(R.string.ui_style_dot), stringResource(R.string.ui_style_dot_sum)),
+            ),
+            icon = Icons.Outlined.AutoAwesome,
+        )
+    }
+    SettingsGroup(stringResource(R.string.ui_g_color)) {
+        val auto = store.bool(Prefs.AUTO_COLOR)
+        PrefSwitch(store, Prefs.AUTO_COLOR, stringResource(R.string.ui_auto_color),
+            stringResource(R.string.ui_auto_color_sum))
+        RowDivider()
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            headlineContent = { Text(stringResource(R.string.ui_fixed_color)) },
+            supportingContent = { Text(stringResource(R.string.ui_fixed_color_sum)) },
+        )
+        val current = store.int(Prefs.COLOR)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ColorDialogs.PRESET_COLORS.forEachIndexed { i, c ->
+                ColorDot(
+                    c, selected = !auto && c == current, size = 40.dp,
+                    description = stringResource(ColorDialogs.PRESET_NAMES[i]),
+                ) {
+                    store.set(Prefs.COLOR, c)
+                    if (auto) store.set(Prefs.AUTO_COLOR, false)
+                }
+            }
+        }
+    }
+    SettingsGroup(stringResource(R.string.ui_g_anim), note = stringResource(R.string.ui_g_anim_sum)) {
+        PrefChoice(
+            store, Prefs.ANIM, stringResource(R.string.ui_anim),
+            listOf(
+                Choice(Prefs.ANIM_PULSE, stringResource(R.string.ui_anim_pulse)),
+                Choice(Prefs.ANIM_ROTATE, stringResource(R.string.ui_anim_rotate)),
+                Choice(Prefs.ANIM_FLASH, stringResource(R.string.ui_anim_flash)),
+                Choice(Prefs.ANIM_STEADY, stringResource(R.string.ui_anim_steady)),
+            ),
+            enabled = light,
+        )
+        RowDivider()
+        IntPrefSlider(store, Prefs.SPEED_MS, 300, 4000, step = 100, enabled = light,
+            label = { stringResource(R.string.ui_speed, it) })
+        RowDivider()
+        IntPrefSlider(store, Prefs.STROKE_DP, 2, 16, enabled = light,
+            label = { stringResource(R.string.ui_stroke, it) })
+        RowDivider()
+        PrefSwitch(store, Prefs.ECO, stringResource(R.string.ui_eco), stringResource(R.string.ui_eco_sum),
+            enabled = light)
+    }
+}
+
+@Composable
+private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.width(150.dp)) {
+            PhonePreview(PreviewState.from(store), Modifier.fillMaxWidth(), pkgs)
+        }
+        SmallCaption(stringResource(R.string.ui_preview_hint), Modifier.padding(top = 6.dp))
+    }
+}
+
+// ---- icons ---------------------------------------------------------------------
+
+@Composable
+private fun IconsPage(store: PrefStore) {
+    val ctx = LocalContext.current
+    PreviewHeader(store)
+    SettingsGroup(stringResource(R.string.ui_g_icon)) {
+        PrefChoice(
+            store, Prefs.ICON_SOURCE, stringResource(R.string.ui_icon_source),
+            listOf(
+                Choice(Prefs.ICON_SRC_APP, stringResource(R.string.ui_icon_src_app), stringResource(R.string.ui_icon_src_app_sum)),
+                Choice(Prefs.ICON_SRC_NOTIFICATION, stringResource(R.string.ui_icon_src_notif), stringResource(R.string.ui_icon_src_notif_sum)),
+            ),
+        )
+        RowDivider()
+        PrefChoice(
+            store, Prefs.ICON_TINT, stringResource(R.string.ui_icon_tint),
+            listOf(
+                Choice(Prefs.ICON_TINT_COLOR, stringResource(R.string.ui_tint_color)),
+                Choice(Prefs.ICON_TINT_WHITE, stringResource(R.string.ui_tint_white)),
+                Choice(Prefs.ICON_TINT_BLACK, stringResource(R.string.ui_tint_black)),
+            ),
+        )
+        RowDivider()
+        val idx = IconSize.nearestIndex(store.int(Prefs.ICON_SIZE_DP))
+        SliderRow(
+            label = stringResource(R.string.ui_icon_size, IconSize.dp(idx)),
+            position = idx,
+            count = IconSize.count(),
+            onPosition = { store.set(Prefs.ICON_SIZE_DP, IconSize.dp(it)) },
+            startLabel = ctx.getString(R.string.size_dp, IconSize.dp(0)),
+            endLabel = ctx.getString(R.string.size_dp, IconSize.dp(IconSize.count() - 1)),
+        )
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_MAX, 1, 24, label = { stringResource(R.string.ui_icon_max, it) })
+        RowDivider()
+        PrefSwitch(store, Prefs.ICON_PLATE, stringResource(R.string.ui_icon_plate),
+            stringResource(R.string.ui_icon_plate_sum))
+    }
+    SettingsGroup(stringResource(R.string.ui_g_counters)) {
+        val on = store.bool(Prefs.ICON_COUNT)
+        PrefSwitch(store, Prefs.ICON_COUNT, stringResource(R.string.ui_count), stringResource(R.string.ui_count_sum))
+        RowDivider()
+        PrefSwitch(store, Prefs.ICON_COUNT_ALWAYS, stringResource(R.string.ui_count_always),
+            stringResource(R.string.ui_count_always_sum), enabled = on)
+        RowDivider()
+        PrefChoice(
+            store, Prefs.ICON_COUNT_SOURCE, stringResource(R.string.ui_count_source),
+            listOf(
+                Choice(Prefs.ICON_COUNT_SRC_NOTIFICATIONS, stringResource(R.string.ui_count_src_notif),
+                    stringResource(R.string.ui_count_src_notif_sum)),
+                Choice(Prefs.ICON_COUNT_SRC_APP, stringResource(R.string.ui_count_src_app),
+                    stringResource(R.string.ui_count_src_app_sum)),
+            ),
+            enabled = on,
+        )
+        RowDivider()
+        PrefSwitch(store, Prefs.ICON_COUNT_ADD, stringResource(R.string.ui_count_add),
+            stringResource(R.string.ui_count_add_sum), enabled = on)
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_COUNT_SIZE_DP, 10, 28, enabled = on,
+            label = { stringResource(R.string.ui_count_size, it) })
+        RowDivider()
+        PrefSwitch(store, Prefs.ICON_COUNT_BADGE, stringResource(R.string.ui_count_badge), enabled = on)
+    }
+}
+
+// ---- position ------------------------------------------------------------------
+
+@Composable
+private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActions) {
+    PreviewHeader(store, items.distinct())
+    SettingsGroup(stringResource(R.string.ui_g_vertical)) {
+        PrefChoice(
+            store, Prefs.ICON_Y_ANCHOR, stringResource(R.string.ui_anchor),
+            listOf(
+                Choice(Prefs.ICON_Y_CAMERA, stringResource(R.string.ui_anchor_camera)),
+                Choice(Prefs.ICON_Y_TOP, stringResource(R.string.ui_anchor_top)),
+                Choice(Prefs.ICON_Y_BOTTOM, stringResource(R.string.ui_anchor_bottom)),
+            ),
+        )
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+            label = { stringResource(R.string.ui_offset_y, it) },
+            summary = stringResource(R.string.ui_offset_y_sum))
+    }
+    SettingsGroup(stringResource(R.string.ui_g_horizontal)) {
+        PrefSwitch(store, Prefs.ICON_CENTER_H, stringResource(R.string.ui_center_h),
+            stringResource(R.string.ui_center_h_sum))
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_OFFSET_X_DP, -200, 200,
+            label = { stringResource(R.string.ui_offset_x, it) })
+    }
+    SettingsGroup(stringResource(R.string.ui_g_rows)) {
+        val perRow = store.int(Prefs.ICON_PER_ROW)
+        SliderRow(
+            label = stringResource(
+                R.string.ui_per_row,
+                if (perRow == 0) stringResource(R.string.ui_per_row_auto) else perRow.toString(),
+            ),
+            position = perRow.coerceIn(0, 8),
+            count = 9,
+            onPosition = { store.set(Prefs.ICON_PER_ROW, it) },
+        )
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_GAP_DP, 0, 64, label = { stringResource(R.string.ui_gap, it) })
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_ROW_GAP_DP, 0, 96, label = { stringResource(R.string.ui_row_gap, it) })
+        RowDivider()
+        PrefSwitch(store, Prefs.ICON_LAST_ROW_CENTER, stringResource(R.string.ui_last_row),
+            enabled = store.bool(Prefs.ICON_CENTER_H))
+        RowDivider()
+        PrefSwitch(store, Prefs.ICON_CLIP, stringResource(R.string.ui_clip), stringResource(R.string.ui_clip_sum))
+    }
+    SettingsGroup(null) {
+        ActionRow(stringResource(R.string.ui_reset_pos), icon = Icons.Outlined.RestartAlt,
+            onClick = actions::resetPosition)
+    }
+}
+
+// ---- clock ---------------------------------------------------------------------
+
+@Composable
+private fun ClockPage(store: PrefStore) {
+    val mode = store.string(Prefs.CLOCK_MODE)
+    val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+    PreviewHeader(store)
+    SettingsGroup(null, note = if (stock) stringResource(R.string.ui_clock_stock_note) else null) {
+        PrefChoice(
+            store, Prefs.CLOCK_MODE, stringResource(R.string.ui_clock_mode),
+            listOf(
+                Choice(Prefs.CLOCK_NONE, stringResource(R.string.ui_clock_none)),
+                Choice(Prefs.CLOCK_TIME, stringResource(R.string.ui_clock_time)),
+                Choice(Prefs.CLOCK_TIME_DATE, stringResource(R.string.ui_clock_time_date)),
+                Choice(Prefs.CLOCK_DATE, stringResource(R.string.ui_clock_date)),
+            ),
+            icon = Icons.Outlined.Schedule,
+        )
+    }
+    val fontVals = listOf("normal", "light", "medium", "condensed", "serif", "monospace",
+        "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette")
+    val fontNames = stringArrayResource(R.array.clock_font_entries)
+    val fonts = fontVals.mapIndexed { i, v -> Choice(v, fontNames.getOrElse(i) { v }) }
+    val aligns = listOf(
+        Choice("left", stringResource(R.string.ui_align_left)),
+        Choice("center", stringResource(R.string.ui_align_center)),
+        Choice("right", stringResource(R.string.ui_align_right)),
+    )
+    if (mode == Prefs.CLOCK_TIME || mode == Prefs.CLOCK_TIME_DATE) {
+        SettingsGroup(stringResource(R.string.ui_g_time)) {
+            IntPrefSlider(store, Prefs.CLOCK_TIME_SIZE_DP, 8, 100, label = { stringResource(R.string.ui_size, it) })
+            RowDivider()
+            PrefChoice(store, Prefs.CLOCK_TIME_FONT, stringResource(R.string.ui_font), fonts)
+            RowDivider()
+            PrefChoice(store, Prefs.CLOCK_TIME_ALIGN, stringResource(R.string.ui_align), aligns)
+            RowDivider()
+            IntPrefSlider(store, Prefs.CLOCK_TIME_OFFSET_DP, 0, 400,
+                label = { stringResource(R.string.ui_clock_offset, it) })
+        }
+    }
+    if (mode == Prefs.CLOCK_DATE || mode == Prefs.CLOCK_TIME_DATE) {
+        SettingsGroup(stringResource(R.string.ui_g_date)) {
+            IntPrefSlider(store, Prefs.CLOCK_DATE_SIZE_DP, 8, 72, label = { stringResource(R.string.ui_size, it) })
+            RowDivider()
+            PrefChoice(store, Prefs.CLOCK_DATE_FONT, stringResource(R.string.ui_font), fonts)
+            RowDivider()
+            PrefChoice(store, Prefs.CLOCK_DATE_ALIGN, stringResource(R.string.ui_align), aligns)
+            RowDivider()
+            IntPrefSlider(store, Prefs.CLOCK_DATE_OFFSET_DP, 0, 400,
+                label = { stringResource(R.string.ui_clock_offset, it) })
+        }
+    }
+}
+
+// ---- when ----------------------------------------------------------------------
+
+private fun hhmm(minutes: Int) = String.format(Locale.US, "%02d:%02d", minutes / 60, minutes % 60)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WhenPage(store: PrefStore) {
+    SettingsGroup(stringResource(R.string.ui_g_moments)) {
+        PrefSwitch(store, Prefs.AOD_LIGHT, stringResource(R.string.ui_aod_light),
+            stringResource(R.string.ui_aod_light_sum), icon = Icons.Outlined.DarkMode)
+        RowDivider()
+        PrefSwitch(store, Prefs.SCREEN_ON_LIGHT, stringResource(R.string.ui_lock_light),
+            stringResource(R.string.ui_lock_light_sum), icon = Icons.Outlined.Lock)
+        RowDivider()
+        PrefSwitch(store, Prefs.RELIGHT_RELOCK, stringResource(R.string.ui_relight),
+            stringResource(R.string.ui_relight_sum))
+        RowDivider()
+        PrefSwitch(store, Prefs.CLEAR_ON_UNLOCK, stringResource(R.string.ui_clear_unlock),
+            stringResource(R.string.ui_clear_unlock_sum))
+    }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    SettingsGroup(stringResource(R.string.ui_g_quiet)) {
+        val start = store.int(Prefs.NIGHT_START)
+        val end = store.int(Prefs.NIGHT_END)
+        val night = store.bool(Prefs.NIGHT)
+        PrefSwitch(store, Prefs.NIGHT, stringResource(R.string.ui_night),
+            stringResource(R.string.ui_night_sum, hhmm(start), hhmm(end)),
+            onChanged = store::reeval)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AssistChip(
+                onClick = { editing = Prefs.NIGHT_START }, enabled = night,
+                label = { Text(stringResource(R.string.ui_night_start) + "  " + hhmm(start)) },
+            )
+            AssistChip(
+                onClick = { editing = Prefs.NIGHT_END }, enabled = night,
+                label = { Text(stringResource(R.string.ui_night_end) + "  " + hhmm(end)) },
+            )
+        }
+        RowDivider()
+        PrefSwitch(store, Prefs.RESPECT_DND, stringResource(R.string.ui_dnd), stringResource(R.string.ui_dnd_sum))
+        RowDivider()
+        PrefSwitch(store, Prefs.BATTERY_LIGHT, stringResource(R.string.ui_battery_light),
+            stringResource(R.string.ui_battery_light_sum))
+    }
+    val key = editing
+    if (key != null) {
+        val m = store.int(key)
+        val state = rememberTimePickerState(initialHour = m / 60, initialMinute = m % 60, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = {
+                Text(stringResource(if (key == Prefs.NIGHT_START) R.string.ui_night_start else R.string.ui_night_end))
+            },
+            text = { TimeInput(state = state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.set(key, state.hour * 60 + state.minute)
+                    store.reeval()
+                    editing = null
+                }) { Text(stringResource(R.string.ui_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = null }) { Text(stringResource(R.string.ui_cancel)) }
+            },
+        )
+    }
+}
+
+// ---- apps ----------------------------------------------------------------------
+
+@Composable
+private fun AppsPage(store: PrefStore, actions: UiActions) {
+    SettingsGroup(null) {
+        val selectedMode = store.string(Prefs.FILTER_MODE) == "selected"
+        PrefChoice(
+            store, Prefs.FILTER_MODE, stringResource(R.string.ui_filter),
+            listOf(
+                Choice("all", stringResource(R.string.ui_filter_all)),
+                Choice("selected", stringResource(R.string.ui_filter_selected)),
+            ),
+            icon = Icons.Outlined.FilterList,
+            onChanged = store::reeval,
+        )
+        RowDivider()
+        ActionRow(
+            stringResource(R.string.ui_choose_apps),
+            stringResource(R.string.ui_choose_apps_sum, store.stringSetSize(Prefs.FILTER_APPS)),
+            icon = Icons.Outlined.Apps,
+            enabled = selectedMode,
+            trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+        ) { actions.pickApps(false) }
+    }
+    SettingsGroup(stringResource(R.string.ui_g_persistent), note = stringResource(R.string.ui_g_persistent_sum)) {
+        val mode = store.string(Prefs.PERSISTENT_MODE)
+        PrefChoice(
+            store, Prefs.PERSISTENT_MODE, stringResource(R.string.ui_persistent),
+            listOf(
+                Choice(PersistentPolicy.NONE, stringResource(R.string.ui_pers_none)),
+                Choice(PersistentPolicy.CALLS, stringResource(R.string.ui_pers_calls)),
+                Choice(PersistentPolicy.CALLS_APPS, stringResource(R.string.ui_pers_calls_apps)),
+                Choice(PersistentPolicy.ALL, stringResource(R.string.ui_pers_all)),
+            ),
+            onChanged = store::reeval,
+        )
+        RowDivider()
+        ActionRow(
+            stringResource(R.string.ui_pers_apps),
+            icon = Icons.Outlined.Apps,
+            enabled = PersistentPolicy.usesAppList(mode),
+            trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+        ) { actions.pickApps(true) }
+    }
+}
+
+// ---- duration and battery --------------------------------------------------------
+
+@Composable
+private fun BatteryPage(store: PrefStore) {
+    val ctx = LocalContext.current
+    SettingsGroup(stringResource(R.string.ui_g_duration)) {
+        val idx = LightDuration.nearestIndex(store.int(Prefs.TIMEOUT_SEC))
+        SliderRow(
+            label = stringResource(R.string.ui_timeout, LightDuration.label(ctx, idx)),
+            summary = stringResource(R.string.ui_timeout_sum),
+            position = idx,
+            count = LightDuration.count(),
+            onPosition = { store.set(Prefs.TIMEOUT_SEC, LightDuration.seconds(it)) },
+            startLabel = LightDuration.label(ctx, 0),
+            endLabel = LightDuration.label(ctx, LightDuration.count() - 1),
+        )
+        RowDivider()
+        val interval = store.bool(Prefs.INTERVAL)
+        PrefSwitch(store, Prefs.INTERVAL, stringResource(R.string.ui_interval), stringResource(R.string.ui_interval_sum))
+        if (interval) {
+            IntPrefSlider(store, Prefs.INTERVAL_ON_SEC, 1, 120, label = { stringResource(R.string.ui_interval_on, it) })
+            IntPrefSlider(store, Prefs.INTERVAL_OFF_SEC, 1, 120, label = { stringResource(R.string.ui_interval_off, it) })
+        }
+    }
+    SettingsGroup(stringResource(R.string.ui_g_visibility)) {
+        IntPrefSlider(store, Prefs.AOD_VISIBILITY, 0, 100,
+            label = { stringResource(R.string.ui_visibility, it) },
+            summary = stringResource(R.string.ui_visibility_sum))
+        RowDivider()
+        PrefSwitch(store, Prefs.AWAKE_PANEL, stringResource(R.string.ui_awake), stringResource(R.string.ui_awake_sum))
+    }
+    SettingsGroup(stringResource(R.string.ui_g_burnin)) {
+        val shift = store.bool(Prefs.ICON_SHIFT)
+        PrefSwitch(store, Prefs.ICON_SHIFT, stringResource(R.string.ui_shift), stringResource(R.string.ui_shift_sum))
+        RowDivider()
+        val idx = ShiftMinutes.nearestIndex(store.int(Prefs.ICON_SHIFT_MIN))
+        SliderRow(
+            label = stringResource(R.string.ui_shift_min, ShiftMinutes.min(idx)),
+            position = idx,
+            count = ShiftMinutes.count(),
+            onPosition = { store.set(Prefs.ICON_SHIFT_MIN, ShiftMinutes.min(it)) },
+            enabled = shift,
+        )
+    }
+}
+
+// ---- camera ring ---------------------------------------------------------------
+
+@Composable
+private fun RingPage(store: PrefStore, actions: UiActions) {
+    SettingsGroup(null, note = stringResource(R.string.ui_ring_note)) {
+        ActionRow(stringResource(R.string.ui_detect), stringResource(R.string.ui_detect_sum),
+            icon = Icons.Outlined.PhotoCamera, onClick = actions::detectCutout)
+        RowDivider()
+        IntPrefSlider(store, Prefs.CUTOUT_OFF_X, -100, 100, label = { stringResource(R.string.ui_ring_x, it) })
+        RowDivider()
+        IntPrefSlider(store, Prefs.CUTOUT_OFF_Y, -100, 100, label = { stringResource(R.string.ui_ring_y, it) })
+        RowDivider()
+        IntPrefSlider(store, Prefs.CUTOUT_SCALE, 50, 200, label = { stringResource(R.string.ui_ring_scale, it) })
+    }
+}
+
+// ---- backup --------------------------------------------------------------------
+
+@Composable
+private fun BackupPage(actions: UiActions) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup(null) {
+        ActionRow(stringResource(R.string.ui_export), stringResource(R.string.ui_export_sum),
+            icon = Icons.Outlined.FileUpload) { actions.exportSettings(false) }
+        RowDivider()
+        ActionRow(stringResource(R.string.ui_export_other), icon = Icons.Outlined.FolderOpen) {
+            actions.exportSettings(true)
+        }
+        RowDivider()
+        ActionRow(stringResource(R.string.ui_import), stringResource(R.string.ui_import_sum),
+            icon = Icons.Outlined.FileDownload) { confirm = true }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.import_confirm_title)) },
+            text = { Text(stringResource(R.string.import_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    actions.importSettings()
+                }) { Text(stringResource(R.string.ui_import)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.ui_cancel)) }
+            },
+        )
+    }
+}
+
+// ---- advanced ------------------------------------------------------------------
+
+@Composable
+private fun AdvancedPage(store: PrefStore, log: String) {
+    SettingsGroup(null) {
+        val canvas = store.bool(Prefs.CANVAS_FALLBACK)
+        PrefSwitch(store, Prefs.CANVAS_FALLBACK, stringResource(R.string.ui_canvas),
+            stringResource(R.string.ui_canvas_sum), icon = Icons.Outlined.Smartphone)
+        RowDivider()
+        PrefSwitch(store, Prefs.DOUBLE_TAP_WAKE, stringResource(R.string.ui_double_tap),
+            stringResource(R.string.ui_double_tap_sum), enabled = canvas)
+        RowDivider()
+        PrefSwitch(store, Prefs.BLACKOUT_FULL, stringResource(R.string.ui_blackout),
+            stringResource(R.string.ui_blackout_sum))
+    }
+    var showLog by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup(null) {
+        SwitchRow(stringResource(R.string.ui_log), checked = showLog, onChange = { showLog = it },
+            icon = Icons.Outlined.BugReport)
+        if (showLog) {
+            Text(
+                log.ifEmpty { stringResource(R.string.ui_log_empty) },
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            )
+        }
+    }
+}

@@ -32,6 +32,15 @@
         <item name="android:paddingBottom">10dp</item>
     </style>
 
+    <!-- Settings screens (Jetpack Compose, Material 3). Compose draws every
+         pixel itself, edge to edge; the window only supplies a background
+         for the first frame. -->
+    <style name="Theme.AoD.Compose" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <!-- The dark replacement-AOD canvas: opaque black, no chrome, draws into
          the cutout area so the ring can surround the camera. -->
     <style name="Theme.AoD.Canvas" parent="android:Theme.Material.NoActionBar">
