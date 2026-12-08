@@ -233,6 +233,8 @@
     <string name="ui_picker_clear">Deseleziona</string>
     <string name="ui_picker_hint">Tieni premuta un\'app per sceglierne il colore.</string>
     <string name="ui_picker_empty">Nessuna app qui.</string>
+    <string name="ui_search">Cerca nelle impostazioni</string>
+    <string name="ui_search_none">Nessuna impostazione trovata. Prova con una parola sola.</string>
     <string name="ui_clear_search">Cancella la ricerca</string>
     <string name="export_ok">Impostazioni esportate</string>
     <string name="export_failed">Esportazione non riuscita: %1$s</string>

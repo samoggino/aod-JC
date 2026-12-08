@@ -233,5 +233,7 @@
     <string name="ui_picker_clear">Clear</string>
     <string name="ui_picker_hint">Long press an app to choose its color.</string>
     <string name="ui_picker_empty">No apps here.</string>
+    <string name="ui_search">Search settings</string>
+    <string name="ui_search_none">No setting matches. Try one short word.</string>
     <string name="ui_clear_search">Clear search</string>
 </resources>

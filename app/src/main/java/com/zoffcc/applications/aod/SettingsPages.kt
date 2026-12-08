@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
@@ -68,6 +70,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -219,6 +222,7 @@ private fun HomeScreen(
     open: (Page) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var query by rememberSaveable { mutableStateOf("") }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -246,6 +250,27 @@ private fun HomeScreen(
                 .padding(pad)
                 .padding(bottom = 24.dp),
         ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                placeholder = { Text(stringResource(R.string.ui_search)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Outlined.Close, stringResource(R.string.ui_clear_search))
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (query.isNotBlank()) {
+                SearchResults(query, open)
+            } else {
             SetupCard(perms, actions)
             MasterCard(store)
             ModeCard(store)
@@ -280,6 +305,7 @@ private fun HomeScreen(
                     .fillMaxWidth()
                     .padding(24.dp),
             )
+            }
         }
     }
 }
@@ -1061,6 +1087,69 @@ private fun AdvancedPage(store: PrefStore, log: String) {
                     .fillMaxWidth()
                     .padding(16.dp),
             )
+        }
+    }
+}
+
+/** Every label and explanation of each page, for the settings search. */
+private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
+    Page.STYLE to listOf(R.string.ui_g_style, R.string.ui_style, R.string.ui_style_icons, R.string.ui_style_icons_sum, R.string.ui_style_ring, R.string.ui_style_ring_sum, R.string.ui_style_edge, R.string.ui_style_edge_sum, R.string.ui_style_dot, R.string.ui_style_dot_sum, R.string.ui_g_color, R.string.ui_auto_color, R.string.ui_auto_color_sum, R.string.ui_fixed_color, R.string.ui_fixed_color_sum, R.string.ui_g_anim, R.string.ui_g_anim_sum, R.string.ui_anim, R.string.ui_anim_pulse, R.string.ui_anim_rotate, R.string.ui_anim_flash, R.string.ui_anim_steady, R.string.ui_speed, R.string.ui_stroke, R.string.ui_eco, R.string.ui_eco_sum),
+    Page.ICONS to listOf(R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
+    Page.POSITION to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),
+    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_g_time, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
+    Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
+    Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps),
+    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
+    Page.RING to listOf(R.string.ui_ring_note, R.string.ui_detect, R.string.ui_detect_sum, R.string.ui_ring_x, R.string.ui_ring_y, R.string.ui_ring_scale),
+    Page.BACKUP to listOf(R.string.ui_export, R.string.ui_export_sum, R.string.ui_export_other, R.string.ui_import, R.string.ui_import_sum),
+    Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_log),
+)
+
+private class Hit(val page: Page, val text: String)
+
+private fun fold(t: String): String =
+    java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(Locale.ROOT)
+
+/** Labels without their number placeholders: "Size: %1$d dp" -> "Size". */
+private fun clean(t: String): String =
+    t.replace(Regex(":?\\s*%\\d\\$[ds]%*.*$"), "").replace(Regex("%\\d\\$[ds]"), "").trim()
+
+private fun searchSettings(c: android.content.Context, query: String): List<Hit> {
+    val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    val hits = ArrayList<Hit>()
+    val seen = HashSet<String>()
+    for ((page, ids) in SEARCH_INDEX) {
+        val cat = CATEGORIES.first { it.page == page }
+        val pageText = fold(c.getString(cat.title) + " " + c.getString(cat.summary))
+        for (id in ids) {
+            val text = clean(c.resources.getString(id))
+            if (text.isEmpty()) continue
+            val hay = fold(text) + " " + pageText
+            if (words.all { hay.contains(it) } && seen.add(page.name + text)) hits.add(Hit(page, text))
+        }
+    }
+    return hits
+}
+
+@Composable
+private fun SearchResults(query: String, open: (Page) -> Unit) {
+    val ctx = LocalContext.current
+    val hits = remember(query) { searchSettings(ctx, query) }
+    if (hits.isEmpty()) {
+        SettingsGroup(null) { NoteRow(stringResource(R.string.ui_search_none)) }
+    } else SettingsGroup(null) {
+        hits.take(40).forEachIndexed { i, h ->
+            if (i > 0) RowDivider()
+            val cat = CATEGORIES.first { it.page == h.page }
+            ActionRow(
+                h.text,
+                stringResource(cat.title),
+                icon = cat.icon,
+                trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+            ) { open(h.page) }
         }
     }
 }
