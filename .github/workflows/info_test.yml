@@ -175,8 +175,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete test-screens --cleanup-tag --yes || true
+          # Tagged on the default branch: a tag on a commit that changes
+          # workflow files is refused to this token (HTTP 403).
           gh release create test-screens /home/runner/aod_nightly_*.png /home/runner/aod_page_*.png \
-            --target "$GITHUB_SHA" --prerelease \
+            --prerelease \
             --title "test-screens ($GITHUB_REF_NAME)" \
             --notes "Emulator screenshots of $GITHUB_REF_NAME at $GITHUB_SHA."
 
