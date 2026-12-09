@@ -269,7 +269,7 @@ private fun HomeScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (query.isNotBlank()) {
-                SearchResults(query, open)
+                SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), open)
             } else {
             SetupCard(perms, actions)
             MasterCard(store)
@@ -277,11 +277,13 @@ private fun HomeScreen(
             NowCard(store, items, actions)
             SectionLabel(stringResource(R.string.ui_settings))
             SettingsGroup(null) {
+                val stock = store.bool(Prefs.SHOW_STOCK_AOD)
                 CATEGORIES.forEachIndexed { i, c ->
                     if (i > 0) RowDivider()
+                    val off = stock && c.page == Page.CLOCK
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { open(c.page) },
+                        modifier = Modifier.clickable(enabled = !off) { open(c.page) },
                         leadingContent = {
                             Surface(
                                 shape = CircleShape,
@@ -294,8 +296,12 @@ private fun HomeScreen(
                             }
                         },
                         headlineContent = { Text(stringResource(c.title)) },
-                        supportingContent = { Text(stringResource(c.summary)) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                        supportingContent = {
+                            Text(stringResource(if (off) R.string.ui_not_with_stock else c.summary))
+                        },
+                        trailingContent = {
+                            if (!off) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                        },
                     )
                 }
             }
@@ -475,6 +481,13 @@ private fun ModeOption(
             .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
             .selectable(selected = selected, role = Role.RadioButton) {
                 store.set(Prefs.SHOW_STOCK_AOD, stockMode)
+                if (stockMode) {
+                    // the phone draws its own clock and screen: AoD's clock
+                    // and black canvases would only cover them
+                    store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
+                    store.set(Prefs.CANVAS_FALLBACK, false)
+                    store.set(Prefs.AWAKE_PANEL, false)
+                }
             }
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -806,9 +819,11 @@ private fun ClockPage(store: PrefStore) {
                 Choice(Prefs.CLOCK_TIME_DATE, stringResource(R.string.ui_clock_time_date)),
                 Choice(Prefs.CLOCK_DATE, stringResource(R.string.ui_clock_date)),
             ),
+            enabled = !stock,
             icon = Icons.Outlined.Schedule,
         )
     }
+    if (stock) return
     val fontVals = listOf("normal", "light", "medium", "condensed", "serif", "monospace",
         "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette")
     val fontNames = stringArrayResource(R.array.clock_font_entries)
@@ -992,7 +1007,9 @@ private fun BatteryPage(store: PrefStore) {
             label = { stringResource(R.string.ui_visibility, it) },
             summary = stringResource(R.string.ui_visibility_sum))
         RowDivider()
-        PrefSwitch(store, Prefs.AWAKE_PANEL, stringResource(R.string.ui_awake), stringResource(R.string.ui_awake_sum))
+        val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+        PrefSwitch(store, Prefs.AWAKE_PANEL, stringResource(R.string.ui_awake),
+            stringResource(if (stock) R.string.ui_not_with_stock else R.string.ui_awake_sum), enabled = !stock)
     }
     SettingsGroup(stringResource(R.string.ui_g_burnin)) {
         val shift = store.bool(Prefs.ICON_SHIFT)
@@ -1065,11 +1082,13 @@ private fun BackupPage(actions: UiActions) {
 private fun AdvancedPage(store: PrefStore, log: String) {
     SettingsGroup(null) {
         val canvas = store.bool(Prefs.CANVAS_FALLBACK)
+        val stock = store.bool(Prefs.SHOW_STOCK_AOD)
         PrefSwitch(store, Prefs.CANVAS_FALLBACK, stringResource(R.string.ui_canvas),
-            stringResource(R.string.ui_canvas_sum), icon = Icons.Outlined.Smartphone)
+            stringResource(if (stock) R.string.ui_not_with_stock else R.string.ui_canvas_sum),
+            icon = Icons.Outlined.Smartphone, enabled = !stock)
         RowDivider()
         PrefSwitch(store, Prefs.DOUBLE_TAP_WAKE, stringResource(R.string.ui_double_tap),
-            stringResource(R.string.ui_double_tap_sum), enabled = canvas)
+            stringResource(R.string.ui_double_tap_sum), enabled = canvas && !stock)
         RowDivider()
         PrefSwitch(store, Prefs.BLACKOUT_FULL, stringResource(R.string.ui_blackout),
             stringResource(R.string.ui_blackout_sum))
@@ -1116,12 +1135,14 @@ private fun fold(t: String): String =
 private fun clean(t: String): String =
     t.replace(Regex(":?\\s*%\\d\\$[ds]%*.*$"), "").replace(Regex("%\\d\\$[ds]"), "").trim()
 
-private fun searchSettings(c: android.content.Context, query: String): List<Hit> {
+private fun searchSettings(c: android.content.Context, query: String, stock: Boolean): List<Hit> {
     val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return emptyList()
     val hits = ArrayList<Hit>()
     val seen = HashSet<String>()
     for ((page, ids) in SEARCH_INDEX) {
+        // AoD's own clock does not apply over the phone's AOD
+        if (stock && page == Page.CLOCK) continue
         val cat = CATEGORIES.first { it.page == page }
         val pageText = fold(c.getString(cat.title) + " " + c.getString(cat.summary))
         for (id in ids) {
@@ -1135,9 +1156,9 @@ private fun searchSettings(c: android.content.Context, query: String): List<Hit>
 }
 
 @Composable
-private fun SearchResults(query: String, open: (Page) -> Unit) {
+private fun SearchResults(query: String, stock: Boolean, open: (Page) -> Unit) {
     val ctx = LocalContext.current
-    val hits = remember(query) { searchSettings(ctx, query) }
+    val hits = remember(query, stock) { searchSettings(ctx, query, stock) }
     if (hits.isEmpty()) {
         SettingsGroup(null) { NoteRow(stringResource(R.string.ui_search_none)) }
     } else SettingsGroup(null) {
