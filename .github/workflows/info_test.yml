@@ -169,12 +169,16 @@ jobs:
       # installing anything.
       - name: Publish screenshots of a work branch
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') && matrix.api-level == 34
+        # convenience only: a failed upload must not mark the tests red
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete test-screens --cleanup-tag --yes || true
+          # Tagged on the default branch: a tag on a commit that changes
+          # workflow files is refused to this token (HTTP 403).
           gh release create test-screens /home/runner/aod_nightly_*.png /home/runner/aod_page_*.png \
-            --target "$GITHUB_SHA" --prerelease \
+            --prerelease \
             --title "test-screens ($GITHUB_REF_NAME)" \
             --notes "Emulator screenshots of $GITHUB_REF_NAME at $GITHUB_SHA."
 
