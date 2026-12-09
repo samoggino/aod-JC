@@ -10,10 +10,7 @@ import org.json.JSONObject;
 import java.util.HashMap;
 import java.util.Map;
 import android.content.pm.ServiceInfo;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.SeekBar;
-import android.widget.TextView;
+import androidx.lifecycle.Lifecycle;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,9 +29,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Device smoke test: the settings screen builds, its sections fold, the
- * search finds a setting, the duration slider is stepped, and the two
- * services the app depends on are declared. Run with ./gradlew :app:connectedDebugAndroidTest
+ * Device smoke test: the settings screen and every settings page open, both
+ * app pickers open, the backup round-trips, and the two services the app
+ * depends on are declared. Run with ./gradlew :app:connectedDebugAndroidTest
  */
 @RunWith(AndroidJUnit4.class)
 public class SettingsSmokeTest
@@ -51,25 +48,6 @@ public class SettingsSmokeTest
     }
 
     @Test
-    public void settingsScreenHasItsControls()
-    {
-        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
-        {
-            s.onActivity(a -> {
-                assertNotNull("awake panel switch missing", a.findViewById(R.id.sw_awake_panel));
-                assertNotNull("visibility slider missing", a.findViewById(R.id.sb_visibility));
-                assertNotNull("icon size slider missing", a.findViewById(R.id.sb_icon_size));
-                assertNotNull("app picker button missing", a.findViewById(R.id.btn_select_apps));
-                assertNotNull("persistent policy spinner missing", a.findViewById(R.id.sp_persistent_mode));
-                assertNotNull("always-allow picker button missing", a.findViewById(R.id.btn_persistent_apps));
-                assertNotNull("export button missing", a.findViewById(R.id.btn_export_settings));
-                assertNotNull("import button missing", a.findViewById(R.id.btn_import_settings));
-                assertNotNull("clock mode spinner missing", a.findViewById(R.id.sp_clock_mode));
-            });
-        }
-    }
-
-    @Test
     public void bothServicesAreDeclared() throws Exception
     {
         Context c = target();
@@ -83,175 +61,47 @@ public class SettingsSmokeTest
     }
 
     @Test
-    public void sectionsFoldAndSearchFindsSettings()
+    public void settingsScreenStarts()
     {
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
         {
-            s.onActivity(a -> {
-                View basics = a.findViewById(R.id.body_basics);
-                assertNotNull("basics section missing", basics);
-                int before = basics.getVisibility();
-                a.findViewById(R.id.hdr_basics).performClick();
-                assertTrue("tapping a header must fold or unfold its section",
-                        basics.getVisibility() != before);
-
-                EditText search = a.findViewById(R.id.et_settings_search);
-                assertNotNull("settings search field missing", search);
-                search.setText("visibility");
-                assertEquals("search must open the section that matches",
-                        View.VISIBLE, a.findViewById(R.id.body_time).getVisibility());
-                assertEquals("the matching setting must be on screen",
-                        View.VISIBLE, a.findViewById(R.id.sb_visibility).getVisibility());
-                assertEquals("a section without a match must be hidden",
-                        View.GONE, a.findViewById(R.id.hdr_cutout).getVisibility());
-
-                search.setText("");
-                assertEquals("clearing the search must bring every section back",
-                        View.VISIBLE, a.findViewById(R.id.hdr_cutout).getVisibility());
-            });
+            assertEquals(Lifecycle.State.RESUMED, s.getState());
         }
     }
 
     @Test
-    public void globalVerticalOffsetLivesInBasics()
+    public void everySettingsPageOpens()
     {
-        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
+        for (Page p : Page.values())
         {
-            s.onActivity(a -> {
-                View slider = a.findViewById(R.id.sb_icon_offset_y);
-                assertNotNull("vertical offset slider missing", slider);
-                View basics = a.findViewById(R.id.body_basics);
-                View iconPos = a.findViewById(R.id.body_icon_pos);
-                boolean inBasics = false;
-                boolean inIconPos = false;
-                for (View v = slider; v != null;
-                        v = (v.getParent() instanceof View) ? (View) v.getParent() : null)
-                {
-                    if (v == basics) { inBasics = true; }
-                    if (v == iconPos) { inIconPos = true; }
-                }
-                assertTrue("the all-items vertical offset must live in Basics", inBasics);
-                assertFalse("it must no longer sit in Icon position", inIconPos);
-            });
-        }
-    }
-
-    @Test
-    public void lightDurationIsOneOfTheSteps()
-    {
-        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
-        {
-            s.onActivity(a -> {
-                SeekBar sb = a.findViewById(R.id.sb_timeout);
-                assertEquals("the slider must have one position per step",
-                        LightDuration.count() - 1, sb.getMax());
-                int stored = Prefs.timeoutSec(a);
-                boolean isStep = false;
-                for (int step : LightDuration.STEPS_SEC) { if (step == stored) { isStep = true; } }
-                assertTrue("stored duration " + stored + " is not a step", isStep);
-                TextView lbl = a.findViewById(R.id.lbl_timeout);
-                String text = lbl.getText().toString();
-                assertTrue("duration must be labelled in min or h, not seconds: " + text,
-                        text.contains("min") || text.contains(" h"));
-            });
-        }
-    }
-
-    @Test
-    public void iconSizeIsOneOfTheSteps()
-    {
-        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
-        {
-            s.onActivity(a -> {
-                SeekBar sb = a.findViewById(R.id.sb_icon_size);
-                assertEquals("the slider must have one position per step",
-                        IconSize.count() - 1, sb.getMax());
-                int stored = Prefs.iconSizeDp(a);
-                boolean isStep = false;
-                for (int step : IconSize.STEPS_DP) { if (step == stored) { isStep = true; } }
-                assertTrue("stored icon size " + stored + " is not a step", isStep);
-                TextView lbl = a.findViewById(R.id.lbl_icon_size);
-                assertTrue("icon size must be labelled in dp: " + lbl.getText(),
-                        lbl.getText().toString().contains("dp"));
-            });
-        }
-    }
-
-    @Test
-    public void shiftMinIsOneOfTheSteps()
-    {
-        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
-        {
-            s.onActivity(a -> {
-                SeekBar sb = a.findViewById(R.id.sb_shift_min);
-                assertEquals("the slider must have one position per step",
-                        ShiftMinutes.count() - 1, sb.getMax());
-                int stored = Prefs.iconShiftMin(a);
-                boolean isStep = false;
-                for (int step : ShiftMinutes.STEPS_MIN) { if (step == stored) { isStep = true; } }
-                assertTrue("stored move interval " + stored + " is not a step", isStep);
-                TextView lbl = a.findViewById(R.id.lbl_shift_min);
-                assertTrue("interval must be labelled in minutes: " + lbl.getText(),
-                        lbl.getText().toString().contains("min"));
-            });
-        }
-    }
-
-    @Test
-    public void freshInstallLabelsShowTheRealDefaults()
-    {
-        // regression: the icon size label once showed the raw seek bar
-        // position ("0 dp") instead of the stored default ("40 dp")
-        SharedPreferences p = Prefs.get(target());
-        Map<String, ?> saved = new HashMap<>(p.getAll());
-        try
-        {
-            p.edit().clear().commit();
-            try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class))
+            Intent i = new Intent(target(), MainActivity.class);
+            i.putExtra(MainActivity.EXTRA_PAGE, p.name().toLowerCase(java.util.Locale.ROOT));
+            try (ActivityScenario<MainActivity> s = ActivityScenario.launch(i))
             {
-                s.onActivity(a -> {
-                    assertEquals("icon size label must show the default, not the slider position",
-                            a.getString(R.string.lbl_icon_size, SettingsSchema.defInt(Prefs.ICON_SIZE_DP)),
-                            ((TextView) a.findViewById(R.id.lbl_icon_size)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_clock_time_size, SettingsSchema.defInt(Prefs.CLOCK_TIME_SIZE_DP)),
-                            ((TextView) a.findViewById(R.id.lbl_clock_time_size)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_shift_min, SettingsSchema.defInt(Prefs.ICON_SHIFT_MIN)),
-                            ((TextView) a.findViewById(R.id.lbl_shift_min)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_stroke, SettingsSchema.defInt(Prefs.STROKE_DP)),
-                            ((TextView) a.findViewById(R.id.lbl_stroke)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_speed, SettingsSchema.defInt(Prefs.SPEED_MS)),
-                            ((TextView) a.findViewById(R.id.lbl_speed)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_cutout_scale, SettingsSchema.defInt(Prefs.CUTOUT_SCALE)),
-                            ((TextView) a.findViewById(R.id.lbl_cutout_scale)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_cutout_x, SettingsSchema.defInt(Prefs.CUTOUT_OFF_X)),
-                            ((TextView) a.findViewById(R.id.lbl_cutout_x)).getText().toString());
-                    assertEquals(a.getString(R.string.lbl_visibility, SettingsSchema.defInt(Prefs.AOD_VISIBILITY)),
-                            ((TextView) a.findViewById(R.id.lbl_visibility)).getText().toString());
-                    int index = LightDuration.nearestIndex(SettingsSchema.defInt(Prefs.TIMEOUT_SEC));
-                    assertEquals(a.getString(R.string.lbl_timeout, LightDuration.label(a, index)),
-                            ((TextView) a.findViewById(R.id.lbl_timeout)).getText().toString());
-                });
+                assertEquals("page " + p + " must open", Lifecycle.State.RESUMED, s.getState());
             }
         }
-        finally
-        {
-            restore(p, saved);
-        }
     }
 
     @Test
-    public void alwaysAllowPickerOpensWithItsOwnTitle()
+    public void bothPickersOpen()
     {
+        try (ActivityScenario<AppPickerActivity> s = ActivityScenario.launch(AppPickerActivity.class))
+        {
+            assertEquals(Lifecycle.State.RESUMED, s.getState());
+        }
         Intent i = new Intent(target(), AppPickerActivity.class);
         i.putExtra(AppPickerActivity.EXTRA_MODE, AppPickerActivity.MODE_PERSISTENT);
         try (ActivityScenario<AppPickerActivity> s = ActivityScenario.launch(i))
         {
-            s.onActivity(a -> {
-                TextView title = a.findViewById(R.id.txt_title);
-                assertEquals("the persistent picker must say what it selects",
-                        a.getString(R.string.picker_persistent_title), title.getText().toString());
-            });
+            assertEquals(Lifecycle.State.RESUMED, s.getState());
         }
+    }
+
+    @Test
+    public void stockAodModeIsOffByDefault()
+    {
+        assertFalse(SettingsSchema.defBool(Prefs.SHOW_STOCK_AOD));
     }
 
     @Test

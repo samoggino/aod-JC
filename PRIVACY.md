@@ -26,8 +26,8 @@ That covers every content field of `android.app.Notification`:
 | `Notification.EXTRA_MEDIA_TITLE` / artist / album | `android.mediaTitle`, … |
 | `Notification.EXTRA_REMOTE_INPUT*`, `MessagingStyle`, `RemoteInput` | reply payloads |
 | `Notification.tickerText` | the ticker |
-| `Notification.largeIcon` / `getLargeIcon()` | usually a contact photo |
-| `Icon.loadDrawable()`, bitmap / URI / data icons | app-supplied image data of unknown provenance |
+| `Notification.largeIcon` / `getLargeIcon()` | usually a contact photo (one exception, below) |
+| `Icon.loadDrawable()`, bitmap / URI / data icons | app-supplied image data of unknown provenance (same exception) |
 
 There is no "preview" feature any more, no text renderer, no text field on
 the object that travels between the components, and no setting that could
@@ -53,6 +53,7 @@ Everything it takes from a notification is metadata:
 | `Notification.color` | the accent the app chose for its notification icon (an ARGB number) |
 | `extras.getInt("android.progress")`, `getInt("android.progressMax")` | skip running downloads |
 | `extras.getParcelable("android.mediaSession")` | skip media players (a token, no text) |
+| `Ranking.getChannel().isImportantConversation()`, `getConversationId()` / `getShortcutId()` | option "separate priority conversations" only: is this a priority chat, and which one. The id is hashed to a number at once, never kept as text |
 | `extras.getString("android.template")` | the style **class name**, e.g. `android.app.Notification$MediaStyle` or `$CallStyle`; compared inline, never kept |
 
 The settings backup contains configuration only: switches, numbers, style
@@ -66,6 +67,13 @@ A notification's *symbol* is drawn from the posting app's own resources, by
 resource id, read-only. An app that supplies a bitmap or URI icon instead of a
 resource is ignored — such an icon could be a photo, so it is never loaded and
 the launcher icon is used instead.
+
+**One exception, opt-in:** with "separate priority conversations" on, the
+large icon (contact or group picture) of a conversation the user marked as
+priority is loaded, rounded and kept in memory to draw its icon. It is an
+image, never text; never stored, logged or parcelled, and dropped when the
+conversation's notifications are gone. The build guard allows this one call,
+once, in `notificationobserver.java` only.
 
 The bundle is opened for those four keys only. No `CharSequence` is ever
 requested from it, and no key outside that list is ever named in the code.

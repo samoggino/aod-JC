@@ -81,6 +81,22 @@ public final class AppIconCache
         return made;
     }
 
+    /**
+     * A copy of {@code src} in the given tint ("white"/"black" turn it into a
+     * light or dark glyph), or {@code src} itself for the "color" tint.
+     * Used for conversation avatars, which are not cached here.
+     */
+    public static Bitmap tinted(Bitmap src, String tint)
+    {
+        ColorMatrix m = matrix(tint);
+        if (src == null || m == null) { return src; }
+        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setColorFilter(new ColorMatrixColorFilter(m));
+        new Canvas(out).drawBitmap(src, 0f, 0f, p);
+        return out;
+    }
+
     public static void clear()
     {
         CACHE.evictAll();

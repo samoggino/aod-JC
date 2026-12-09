@@ -60,7 +60,7 @@ public final class SettingsSchema
             b(Prefs.ENABLED, true), b(Prefs.AOD_LIGHT, true), b(Prefs.SCREEN_ON_LIGHT, true),
             b(Prefs.DOUBLE_TAP_WAKE, false), b(Prefs.CLEAR_ON_UNLOCK, false),
             b(Prefs.RELIGHT_RELOCK, true), b(Prefs.CANVAS_FALLBACK, false),
-            b(Prefs.BLACKOUT_FULL, true),
+            b(Prefs.BLACKOUT_FULL, true), b(Prefs.SHOW_STOCK_AOD, false),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),
@@ -96,6 +96,7 @@ public final class SettingsSchema
             s(Prefs.ICON_TINT, Prefs.ICON_TINT_COLOR,
                     Prefs.ICON_TINT_COLOR, Prefs.ICON_TINT_WHITE, Prefs.ICON_TINT_BLACK),
             i(Prefs.ICON_SIZE_DP, 5, 96, 40), b(Prefs.ICON_PLATE, false), b(Prefs.ICON_SHIFT, true),
+            b(Prefs.ICON_PRIORITY_CONVO, false),
             i(Prefs.ICON_SHIFT_MIN, 1, 20, 10),
             // icon layout
             b(Prefs.ICON_CENTER_H, true), b(Prefs.ICON_LAST_ROW_CENTER, true),

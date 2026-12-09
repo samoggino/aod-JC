@@ -164,6 +164,24 @@ jobs:
             ./gradlew --no-daemon :app:installDebug :app:connectedDebugAndroidTest
             bash tools/ci_emulator_shots.sh /home/runner
 
+      # Work branches: put the screenshots on the rolling pre-release
+      # "test-screens", so the new screens can be looked at without
+      # installing anything.
+      - name: Publish screenshots of a work branch
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') && matrix.api-level == 34
+        # convenience only: a failed upload must not mark the tests red
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-screens --cleanup-tag --yes || true
+          # Tagged on the default branch: a tag on a commit that changes
+          # workflow files is refused to this token (HTTP 403).
+          gh release create test-screens /home/runner/aod_nightly_*.png /home/runner/aod_page_*.png \
+            --prerelease \
+            --title "test-screens ($GITHUB_REF_NAME)" \
+            --notes "Emulator screenshots of $GITHUB_REF_NAME at $GITHUB_SHA."
+
       - name: upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
@@ -171,6 +189,7 @@ jobs:
           name: linuxscreen_${{ matrix.api-level }}
           path: |
             /home/runner/aod_nightly_*.png
+            /home/runner/aod_page_*.png
 
       - name: upload logs
         if: always()

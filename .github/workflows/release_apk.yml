@@ -1,0 +1,95 @@
+name: Release test APK
+
+# Builds the debug APK of a work branch and publishes it as the rolling
+# pre-release "test-latest" (replaced on every run), so the newest test build
+# can always be downloaded from the same link on the phone.
+# Never touches the "nightly" tag.
+on:
+  push:
+    branches:
+      - 'claude/**'
+    paths-ignore:
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One publisher at a time: two branches pushing together would race on the tag.
+concurrency:
+  group: release-test-latest
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: |
+            17
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      # Optional fixed signing key: with the repository secret
+      # AOD (or DEBUG_KEYSTORE_B64: a base64 debug.keystore, password "android",
+      # alias "androiddebugkey") every test build has the same signature and
+      # installs over the previous one. Without it Gradle makes a new key.
+      - name: Use the fixed debug key
+        env:
+          KS: ${{ secrets.AOD || secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            # Gradle ignored ~/.android here (each APK got a new key), so the
+            # build gets the keystore path explicitly.
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/aod.keystore"
+            echo "AOD_KEYSTORE=$RUNNER_TEMP/aod.keystore" >> "$GITHUB_ENV"
+            keytool -list -keystore "$RUNNER_TEMP/aod.keystore" -storepass android | grep -i "SHA-256\|androiddebugkey" || true
+            echo "fixed debug key in use"
+          else
+            echo "no AOD secret: random debug key"
+          fi
+
+      - name: privacy guard, unit tests, build
+        run: |
+          ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug \
+            -PciVersionCode=${{ github.run_number }}
+
+      - name: APK privacy scan
+        run: |
+          python3 tools/check_apk_privacy.py app/build/outputs/apk/debug/app-debug.apk
+
+      # The signing certificate, so two test builds can be compared: the
+      # same SHA-256 here means one installs over the other.
+      - name: Signing certificate
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/debug/app-debug.apk | tee cert.txt
+          grep -m1 "SHA-256" cert.txt | sed 's/.*: //' > cert_sha256.txt
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: test-latest
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
+          # Deleting the tag is not instantly visible to "create": retry.
+          for i in 1 2 3 4 5; do
+            gh release delete "$TAG" --cleanup-tag --yes || true
+            sleep $((i * 5))
+            if gh release create "$TAG" "aod-$TAG.apk" \
+                --target "$GITHUB_SHA" --prerelease \
+                --title "$TAG (debug build of $GITHUB_REF_NAME)" \
+                --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
+              exit 0
+            fi
+          done
+          exit 1

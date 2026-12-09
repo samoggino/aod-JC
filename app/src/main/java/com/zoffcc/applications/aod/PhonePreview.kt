@@ -1,0 +1,427 @@
+package com.zoffcc.applications.aod
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Packages of the notifications showing now, for the previews. */
+val LocalNotifPkgs = compositionLocalOf { emptyList<String>() }
+
+/** Everything the miniature needs, read from the settings once per redraw. */
+class PreviewState(
+    val stockAod: Boolean,
+    val blackoutFull: Boolean,
+    val style: String,
+    val color: Int,
+    val tint: String,
+    val plate: Boolean,
+    val iconSizeDp: Int,
+    val gapDp: Int,
+    val rowGapDp: Int,
+    val perRow: Int,
+    val maxIcons: Int,
+    val anchor: String,
+    val offsetYDp: Int,
+    val offsetXDp: Int,
+    val centered: Boolean,
+    val lastRowCentered: Boolean,
+    val count: Boolean,
+    val countAlways: Boolean,
+    val countSizeDp: Int,
+    val countBadge: Boolean,
+    val clockMode: String,
+    val timeSizeDp: Int,
+    val timeFont: String,
+    val timeAlign: String,
+    val timeOffsetDp: Int,
+    val dateSizeDp: Int,
+    val dateFont: String,
+    val dateAlign: String,
+    val dateOffsetDp: Int,
+    val visibility: Int,
+) {
+    companion object {
+        fun from(store: PrefStore, stockAod: Boolean = store.bool(Prefs.SHOW_STOCK_AOD)) = PreviewState(
+            stockAod = stockAod,
+            blackoutFull = store.bool(Prefs.BLACKOUT_FULL),
+            style = store.string(Prefs.STYLE),
+            color = store.int(Prefs.COLOR),
+            tint = store.string(Prefs.ICON_TINT),
+            plate = store.bool(Prefs.ICON_PLATE),
+            iconSizeDp = store.int(Prefs.ICON_SIZE_DP),
+            gapDp = store.int(Prefs.ICON_GAP_DP),
+            rowGapDp = store.int(Prefs.ICON_ROW_GAP_DP),
+            perRow = store.int(Prefs.ICON_PER_ROW),
+            maxIcons = store.int(Prefs.ICON_MAX),
+            anchor = store.string(Prefs.ICON_Y_ANCHOR),
+            offsetYDp = store.int(Prefs.ICON_OFFSET_Y_DP),
+            offsetXDp = store.int(Prefs.ICON_OFFSET_X_DP),
+            centered = store.bool(Prefs.ICON_CENTER_H),
+            lastRowCentered = store.bool(Prefs.ICON_LAST_ROW_CENTER),
+            count = store.bool(Prefs.ICON_COUNT),
+            countAlways = store.bool(Prefs.ICON_COUNT_ALWAYS),
+            countSizeDp = store.int(Prefs.ICON_COUNT_SIZE_DP),
+            countBadge = store.bool(Prefs.ICON_COUNT_BADGE),
+            // over the phone's AOD, AoD's own clock is never drawn
+            clockMode = if (stockAod) Prefs.CLOCK_NONE else store.string(Prefs.CLOCK_MODE),
+            timeSizeDp = store.int(Prefs.CLOCK_TIME_SIZE_DP),
+            timeFont = store.string(Prefs.CLOCK_TIME_FONT),
+            timeAlign = store.string(Prefs.CLOCK_TIME_ALIGN),
+            timeOffsetDp = store.int(Prefs.CLOCK_TIME_OFFSET_DP),
+            dateSizeDp = store.int(Prefs.CLOCK_DATE_SIZE_DP),
+            dateFont = store.string(Prefs.CLOCK_DATE_FONT),
+            dateAlign = store.string(Prefs.CLOCK_DATE_ALIGN),
+            dateOffsetDp = store.int(Prefs.CLOCK_DATE_OFFSET_DP),
+            visibility = store.int(Prefs.AOD_VISIBILITY),
+        )
+    }
+}
+
+private const val PHONE_W = 412f   // a typical phone, in dp
+private const val PHONE_H = 915f
+private const val CAMERA_BOTTOM = 44f
+private const val SIDE = 16f
+
+private val DEMO_COLORS = listOf(
+    0xFF25D366.toInt(), 0xFF2979FF.toInt(), 0xFFFFC400.toInt(),
+    0xFFFF3D00.toInt(), 0xFFD500F9.toInt(), 0xFF00E5FF.toInt(),
+)
+private val DEMO_COUNTS = listOf(3, 1, 12, 2, 1, 5)
+
+private fun fontFor(name: String): FontFamily = when (name) {
+    "serif" -> FontFamily.Serif
+    "monospace", "ubuntu_sans_mono", "press_start_2p" -> FontFamily.Monospace
+    "courgette" -> FontFamily.Cursive
+    else -> FontFamily.SansSerif
+}
+
+private fun weightFor(name: String): FontWeight = when (name) {
+    "light" -> FontWeight.Light
+    "medium" -> FontWeight.Medium
+    else -> FontWeight.Normal
+}
+
+private fun alignFor(name: String): Alignment = when (name) {
+    "left" -> Alignment.TopStart
+    "right" -> Alignment.TopEnd
+    else -> Alignment.TopCenter
+}
+
+/**
+ * A miniature always-on screen drawn from the current settings: the phone's
+ * own clock (over the stock AOD) or the black field, AoD's clock lines, and
+ * the icon block with its rows, spacing, colors and counters. Real icons of
+ * the notifications showing now are used when there are any. Still
+ * approximate: the phone shows the real thing.
+ */
+@Composable
+fun PhonePreview(
+    state: PreviewState,
+    modifier: Modifier = Modifier,
+    pkgs: List<String> = emptyList(),
+) {
+    BoxWithConstraints(
+        modifier
+            .aspectRatio(PHONE_W / PHONE_H)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black)
+            .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
+    ) {
+        val s = maxWidth.value / PHONE_W
+        fun d(v: Float): Dp = (v * s).dp
+        val density = LocalDensity.current
+        fun sp(v: Float) = with(density) { d(v).toSp() }
+        val alpha = (state.visibility.coerceIn(0, 100) / 100f).coerceAtLeast(0.15f)
+        val now = Date()
+        val timeText = DateFormat.getTimeInstance(DateFormat.SHORT).format(now)
+        val dateText = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(now)
+
+        // what the phone draws itself: its AOD (stock mode) or, with a
+        // partial black field, the bottom third left uncovered
+        if (state.stockAod) {
+            Column(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = d(150f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(dateText, color = Color(0xFF9E9E9E), fontSize = sp(22f))
+                Text(timeText, color = Color(0xFFBDBDBD), fontWeight = FontWeight.Light, fontSize = sp(92f))
+            }
+        }
+        if (state.stockAod || !state.blackoutFull) {
+            // fingerprint spot and shortcuts of the stock lock screen
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = d(-110f))
+                    .size(d(40f))
+                    .border(d(2f).coerceAtLeast(1.dp), Color(0xFF616161), CircleShape),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = d(36f), y = d(-36f))
+                    .size(d(28f))
+                    .clip(CircleShape)
+                    .background(Color(0xFF424242)),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = d(-36f), y = d(-36f))
+                    .size(d(28f))
+                    .clip(CircleShape)
+                    .background(Color(0xFF424242)),
+            )
+        }
+        if (!state.stockAod && !state.blackoutFull) {
+            // the lower edge of the black field
+            Box(
+                Modifier
+                    .offset(y = d(PHONE_H * 0.66f))
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0xFF303030)),
+            )
+        }
+
+        // camera hole
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = d(18f))
+                .size(d(14f).coerceAtLeast(3.dp))
+                .clip(CircleShape)
+                .background(Color(0xFF2A2A2A)),
+        )
+
+        if (state.style != Prefs.STYLE_ICONS) {
+            LightStyle(state, alpha, ::d)
+        } else {
+            IconBlock(state, pkgs, alpha, timeText, dateText, ::d, ::sp)
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.LightStyle(
+    state: PreviewState,
+    alpha: Float,
+    d: (Float) -> Dp,
+) {
+    val c = Color(state.color).copy(alpha = alpha)
+    when (state.style) {
+        Prefs.STYLE_RING -> Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = d(8f))
+                .size(d(34f))
+                .border(d(4f).coerceAtLeast(1.dp), c, CircleShape),
+        )
+        Prefs.STYLE_EDGE -> Box(
+            Modifier
+                .fillMaxSize()
+                .border(d(8f).coerceAtLeast(1.dp), c, RoundedCornerShape(18.dp)),
+        )
+        else -> Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = d(70f))
+                .size(d(18f).coerceAtLeast(3.dp))
+                .clip(CircleShape)
+                .background(c),
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
+    state: PreviewState,
+    pkgs: List<String>,
+    alpha: Float,
+    timeText: String,
+    dateText: String,
+    d: (Float) -> Dp,
+    sp: (Float) -> androidx.compose.ui.unit.TextUnit,
+) {
+    // ---- geometry, in phone dp
+    val total = if (pkgs.isNotEmpty()) pkgs.size else 4
+    val n = total.coerceAtMost(state.maxIcons.coerceAtLeast(1))
+    val size = state.iconSizeDp.toFloat()
+    val gap = state.gapDp.toFloat()
+    val fit = ((PHONE_W - 2 * SIDE + gap) / (size + gap)).toInt().coerceAtLeast(1)
+    val perRow = (if (state.perRow > 0) state.perRow else fit).coerceAtMost(fit)
+    val rows = (n + perRow - 1) / perRow
+    val countH = if (state.count) state.countSizeDp + 4f else 0f
+    val rowH = size + countH
+    val blockH = rows * rowH + (rows - 1) * state.rowGapDp
+
+    val showTime = state.clockMode == Prefs.CLOCK_TIME || state.clockMode == Prefs.CLOCK_TIME_DATE
+    val showDate = state.clockMode == Prefs.CLOCK_DATE || state.clockMode == Prefs.CLOCK_TIME_DATE
+    val clockAbove = maxOf(
+        if (showTime) state.timeOffsetDp + state.timeSizeDp * 1.2f else 0f,
+        if (showDate) state.dateOffsetDp + state.dateSizeDp * 1.2f else 0f,
+    )
+    val anchorTop = when (state.anchor) {
+        Prefs.ICON_Y_TOP -> state.offsetYDp.toFloat()
+        Prefs.ICON_Y_BOTTOM -> PHONE_H - state.offsetYDp - blockH
+        else -> CAMERA_BOTTOM + state.offsetYDp
+    }
+    val iconsTop = (anchorTop + if (state.anchor == Prefs.ICON_Y_BOTTOM) 0f else clockAbove)
+        .coerceIn(0f, (PHONE_H - blockH).coerceAtLeast(0f))
+
+    // ---- AoD's own clock lines, above the icon block
+    if (showTime) {
+        Text(
+            timeText,
+            color = Color.White,
+            fontFamily = fontFor(state.timeFont),
+            fontWeight = weightFor(state.timeFont),
+            fontSize = sp(state.timeSizeDp.toFloat()),
+            maxLines = 1,
+            modifier = Modifier
+                .alpha(alpha)
+                .align(alignFor(state.timeAlign))
+                .padding(horizontal = d(SIDE))
+                .offset(y = d((iconsTop - state.timeOffsetDp - state.timeSizeDp * 1.2f).coerceAtLeast(0f))),
+        )
+    }
+    if (showDate) {
+        Text(
+            dateText,
+            color = Color(0xFFE0E0E0),
+            fontFamily = fontFor(state.dateFont),
+            fontWeight = weightFor(state.dateFont),
+            fontSize = sp(state.dateSizeDp.toFloat()),
+            maxLines = 1,
+            modifier = Modifier
+                .alpha(alpha)
+                .align(alignFor(state.dateAlign))
+                .padding(horizontal = d(SIDE))
+                .offset(y = d((iconsTop - state.dateOffsetDp - state.dateSizeDp * 1.2f).coerceAtLeast(0f))),
+        )
+    }
+
+    // ---- the icons, row by row
+    val filter: ColorFilter? = when (state.tint) {
+        Prefs.ICON_TINT_WHITE -> ColorFilter.tint(Color.White, BlendMode.SrcIn)
+        Prefs.ICON_TINT_BLACK -> ColorFilter.tint(Color.Black, BlendMode.SrcIn)
+        else -> null
+    }
+    val black = state.tint == Prefs.ICON_TINT_BLACK
+    val plate = state.plate || black
+    val fullRowW = perRow * size + (perRow - 1) * gap
+    for (r in 0 until rows) {
+        val first = r * perRow
+        val inRow = minOf(perRow, n - first)
+        val rowW = inRow * size + (inRow - 1) * gap
+        val left = if (state.centered) {
+            val w = if (r == rows - 1 && !state.lastRowCentered) fullRowW else rowW
+            (PHONE_W - w) / 2f + state.offsetXDp
+        } else {
+            SIDE + state.offsetXDp.coerceAtLeast(0)
+        }
+        Row(
+            Modifier
+                .alpha(alpha)
+                .offset(
+                    x = d(left.coerceIn(0f, (PHONE_W - rowW).coerceAtLeast(0f))),
+                    y = d(iconsTop + r * (rowH + state.rowGapDp)),
+                ),
+            horizontalArrangement = Arrangement.spacedBy(d(gap)),
+        ) {
+            for (i in first until first + inRow) {
+                Column(Modifier.width(d(size)), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier
+                            .size(d(size))
+                            .then(
+                                if (plate) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(d(size * 0.25f)))
+                                        .background(if (black) Color(0xFFE0E0E0) else Color(0xFF2E2E2E))
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val inner = if (plate) d(size * 0.78f) else d(size)
+                        if (pkgs.isNotEmpty()) {
+                            AppIcon(pkgs[i], inner, tint = filter)
+                        } else {
+                            val c = when (state.tint) {
+                                Prefs.ICON_TINT_WHITE -> Color.White
+                                Prefs.ICON_TINT_BLACK -> Color.Black
+                                else -> Color(DEMO_COLORS[i % DEMO_COLORS.size])
+                            }
+                            Box(
+                                Modifier
+                                    .size(inner)
+                                    .clip(CircleShape)
+                                    .background(c),
+                            )
+                        }
+                    }
+                    // real counts are not known here: the demo numbers show where they go
+                    val num = DEMO_COUNTS[i % DEMO_COUNTS.size]
+                    if (state.count && (num > 1 || state.countAlways)) {
+                        Text(
+                            num.toString(),
+                            color = Color.White,
+                            fontSize = sp(state.countSizeDp.toFloat()),
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(top = d(2f))
+                                .then(
+                                    if (state.countBadge) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(d(state.countSizeDp.toFloat())))
+                                            .background(Color(0xFF3A3A3A))
+                                            .padding(horizontal = d(5f))
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

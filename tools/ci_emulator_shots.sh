@@ -27,7 +27,9 @@ shot() {
 }
 
 start() {
-    out=$(adb shell am start -W -n "$PKG/$1" 2>&1)
+    act=$1
+    shift
+    out=$(adb shell am start -W -n "$PKG/$act" "$@" 2>&1)
     echo "$out"
     case "$out" in
         *Error*) echo "WARNING: launching $1 failed - the capture will not show it" >&2 ;;
@@ -117,6 +119,16 @@ say "01 settings screen"
 start .MainActivity
 sleep 10
 shot aod_nightly_settings.png
+
+for page in style icons position when battery
+do
+    say "settings page $page"
+    adb shell am force-stop "$PKG" || true
+    start .MainActivity --es page "$page"
+    sleep 6
+    shot "aod_page_$page.png"
+done
+adb shell am force-stop "$PKG" || true
 
 say "02 app picker"
 start .AppPickerActivity

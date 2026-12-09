@@ -44,7 +44,10 @@ import java.util.Map;
  * clearable/foreground/group flags, Notification.number, Notification.smallIcon
  * (a resource id, never a bitmap), Notification.color (an accent), and - out of the
  * extras bundle - the progress numbers, the media-session token and the
- * style class name. It never reads, parses, copies, logs or stores any
+ * style class name. With the priority-conversation option on it also asks
+ * the system ranking whether the conversation is marked as priority, takes
+ * its conversation/shortcut id (hashed to a number at once) and its large
+ * icon, i.e. the contact picture, kept in memory only. It never reads, parses, copies, logs or stores any
  * notification title or message text: not EXTRA_TITLE, EXTRA_TEXT,
  * EXTRA_BIG_TEXT, EXTRA_SUB_TEXT, EXTRA_INFO_TEXT, EXTRA_SUMMARY_TEXT,
  * EXTRA_TEXT_LINES, EXTRA_MESSAGES, tickerText or anything similar. No such
@@ -347,6 +350,11 @@ public class notificationobserver extends NotificationListenerService
                     ? small.getResId() : 0;
             item.accent = n.color;
             item.color = resolveColor(pkg);
+            if (Build.VERSION.SDK_INT >= 30 && Prefs.iconPriorityConvo(this))
+            {
+                item.convo = priorityConversation(sbn, n);
+                if (item.convo != 0) { ConversationAvatars.put(item.convo, priorityAvatar(n)); }
+            }
 
             synchronized (items)
             {
@@ -359,6 +367,50 @@ public class notificationobserver extends NotificationListenerService
             Log.w(TAG, "consider: " + e);
             return false;
         }
+    }
+
+    /**
+     * Is this notification part of a conversation the user marked as
+     * priority (Android 11+, long press on a chat notification)? Answered by
+     * the system's own ranking: the conversation's channel says so. Returns a
+     * hash of package and conversation id (never kept as text), or 0.
+     */
+    @androidx.annotation.RequiresApi(30)
+    private int priorityConversation(StatusBarNotification sbn, Notification n)
+    {
+        try
+        {
+            RankingMap map = getCurrentRanking();
+            Ranking r = new Ranking();
+            if (map == null || !map.getRanking(sbn.getKey(), r)) { return 0; }
+            android.app.NotificationChannel ch = r.getChannel();
+            if (ch == null || !ch.isImportantConversation()) { return 0; }
+            String id = ch.getConversationId();
+            if (id == null || id.isEmpty()) { id = n.getShortcutId(); }
+            if (id == null || id.isEmpty()) { return 0; }
+            int h = (sbn.getPackageName() + '|' + id).hashCode();
+            return h == 0 ? 1 : h;
+        }
+        catch (Exception e) { return 0; }
+    }
+
+    /**
+     * PRIVACY EXCEPTION, the only one: the avatar of a priority conversation
+     * is the notification's large icon (the contact or group picture). It is
+     * read only for conversations the user marked as priority, only while
+     * the option is on, rounded and kept in memory (ConversationAvatars). It
+     * is an image, never text, and is never stored, logged or parcelled.
+     * null when the app sets no picture: the app icon is used instead.
+     */
+    private android.graphics.Bitmap priorityAvatar(Notification n)
+    {
+        try
+        {
+            android.graphics.drawable.Icon pic = n.getLargeIcon();
+            if (pic == null) { return null; }
+            return ConversationAvatars.round(pic.loadDrawable(this));
+        }
+        catch (Throwable t) { return null; }
     }
 
     /**
@@ -495,6 +547,7 @@ public class notificationobserver extends NotificationListenerService
     {
         synchronized (items) { items.clear(); }
         synchronized (summaries) { summaries.clear(); }
+        ConversationAvatars.clear();
         takeover.clear();
         if (!connected) { return; }
         try
@@ -522,6 +575,12 @@ public class notificationobserver extends NotificationListenerService
             java.util.Collections.sort(list, (a, b) -> Long.compare(b.postTime, a.postTime));
         }
         latest = list;
+        java.util.HashSet<Integer> convos = new java.util.HashSet<>();
+        synchronized (items)
+        {
+            for (NotificationItem i : items.values()) { if (i.convo != 0) { convos.add(i.convo); } }
+        }
+        ConversationAvatars.retain(convos);
 
         HashMap<String, Integer> numbers = summaryNumbers();
         Intent intent = new Intent(ACTION_ITEMS);
@@ -533,6 +592,7 @@ public class notificationobserver extends NotificationListenerService
         Log.i(TAG, "publish: " + list.size() + " item(s)");
         Dbg.log("observer", "publish n=" + list.size() + " takeover=" + takeover.active()
                 + " dnd=" + dndSuppressed()
+                + " convos=" + convos.size()
                 + " newest=" + (list.isEmpty() ? "-" : list.get(0).key)
                 + " summaryNumbers=" + numbers);
     }
