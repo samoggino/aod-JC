@@ -151,6 +151,7 @@ fun AodApp(
     var pageName by rememberSaveable { mutableStateOf(startPage.name) }
     val page = Page.valueOf(pageName)
     BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name }
+    androidx.compose.runtime.CompositionLocalProvider(LocalNotifPkgs provides items.distinct()) {
 
     AnimatedContent(
         targetState = page,
@@ -177,6 +178,7 @@ fun AodApp(
                 }
             }
         }
+    }
     }
 }
 
@@ -676,8 +678,8 @@ private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.width(150.dp)) {
-            PhonePreview(PreviewState.from(store), Modifier.fillMaxWidth(), pkgs)
+        Box(Modifier.width(180.dp)) {
+            PhonePreview(PreviewState.from(store), Modifier.fillMaxWidth(), pkgs.ifEmpty { LocalNotifPkgs.current })
         }
         SmallCaption(stringResource(R.string.ui_preview_hint), Modifier.padding(top = 6.dp))
     }
