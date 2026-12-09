@@ -11,6 +11,9 @@
  * name). Everything else is refused by this task, which runs before every
  * compile:  ./gradlew :app:verifyNoMessageTextAccess
  *
+ * Single exception: notificationobserver.java may read the large icon of a
+ * priority conversation (an image, never text) for its avatar; see below.
+ *
  * The checks are deliberately blunt. Adding a new notification field means
  * editing this file on purpose, which is exactly the review step that should
  * happen before such a change. See PRIVACY.md.
@@ -77,12 +80,19 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
     def banned = [
             [~/Notification\s*\.\s*EXTRA_/, 'Notification.EXTRA_* constants give access to notification content'],
             [~/\btickerText\b/, 'Notification.tickerText is message text'],
-            [~/\b(?:largeIcon|getLargeIcon)\b/, 'the large icon is usually a contact photo'],
-            [~/\bloadDrawable\s*\(/, 'never load an app-supplied Icon; only resource ids are used'],
+            [~/\blargeIcon\b/, 'the large icon is usually a contact photo'],
             [~/\bIcon\s*\.\s*TYPE_(?:BITMAP|URI|DATA)\b/, 'only resource-type icons are accepted'],
             [~/\b(?:MessagingStyle|NotificationCompat|RemoteInput)\b/, 'messaging/compat APIs expose message text'],
             [~/\bandroid\s*\.\s*app\s*\.\s*Person\b/, 'Person carries names and addresses'],
             [~/\bgetCharSequence(?:Array|ArrayList)?\s*\(/, 'CharSequence values out of a bundle are text'],
+    ]
+
+    // The one exception (see PRIVACY.md): the avatar of a conversation the
+    // user marked as priority. Only the boundary class may read the large
+    // icon and load it, and each call may appear exactly once.
+    def avatarCalls = [
+            [~/\bgetLargeIcon\s*\(/, 'getLargeIcon()'],
+            [~/\bloadDrawable\s*\(/, 'Icon.loadDrawable()'],
     ]
 
     inputs.dir(srcRoot)
@@ -101,6 +111,14 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
 
             banned.each { rule ->
                 if (rule[0].matcher(body).find()) { where(rule[1]) }
+            }
+
+            avatarCalls.each { rule ->
+                def m = rule[0].matcher(body)
+                int count = 0
+                while (m.find()) { count++ }
+                if (count > 0 && f.name != boundary) { where(rule[1] + ' is allowed only in ' + boundary + ', for priority-conversation avatars') }
+                if (count > 1) { where(rule[1] + ' may appear only once (priority-conversation avatar)') }
             }
 
             if (f.name != boundary)
