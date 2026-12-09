@@ -103,6 +103,8 @@
     <string name="ui_icon_size">Dimensione: %1$d dp</string>
     <string name="ui_icon_plate">Fondo dietro le icone</string>
     <string name="ui_icon_plate_sum">Un riquadro arrotondato fa risaltare le icone</string>
+    <string name="ui_icon_convo">Separa le conversazioni prioritarie</string>
+    <string name="ui_icon_convo_sum">Android 11+: una conversazione prioritaria ha la sua icona, con la foto del contatto</string>
     <string name="ui_icon_max">Al massimo %1$d icone</string>
     <string name="ui_g_counters">Contatori</string>
     <string name="ui_count">Mostra il numero</string>

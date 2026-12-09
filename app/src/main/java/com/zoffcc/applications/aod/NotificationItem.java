@@ -29,6 +29,11 @@ public final class NotificationItem implements Parcelable
     /** Notification.color: the accent the app chose for its notification
      *  icon, or 0 when it did not choose one. */
     public int accent = 0;
+    /** Non-zero when this notification belongs to a conversation the user
+     *  marked as priority (and the option is on): a hash of the package and
+     *  the conversation id, used only to group and to find the avatar in
+     *  ConversationAvatars. A number, not content. */
+    public int convo = 0;
 
     public NotificationItem() {}
 
@@ -42,6 +47,7 @@ public final class NotificationItem implements Parcelable
         number = in.readInt();
         iconRes = in.readInt();
         accent = in.readInt();
+        convo = in.readInt();
     }
 
     @Override
@@ -55,6 +61,7 @@ public final class NotificationItem implements Parcelable
         dest.writeInt(number);
         dest.writeInt(iconRes);
         dest.writeInt(accent);
+        dest.writeInt(convo);
     }
 
     @Override

@@ -1509,8 +1509,11 @@ public class overlayservice extends AccessibilityService
 
         // One entry per app, newest app first. Per app we track how many
         // notifications it has and what its own counter (Notification.number)
-        // says; LinkedHashMap keeps the arrival order.
+        // says; LinkedHashMap keeps the arrival order. A priority conversation
+        // (option on) is an entry of its own, keyed "#<convo>", drawn with
+        // the contact's avatar; groupPkg maps every entry to its package.
         java.util.LinkedHashMap<String, Integer> perApp = new java.util.LinkedHashMap<>();
+        java.util.HashMap<String, String> groupPkg = new java.util.HashMap<>();
         java.util.LinkedHashMap<String, Integer> own = new java.util.LinkedHashMap<>();
         // newest notification per app: it decides which symbol is drawn
         java.util.LinkedHashMap<String, NotificationItem> first = new java.util.LinkedHashMap<>();
@@ -1528,14 +1531,27 @@ public class overlayservice extends AccessibilityService
             for (NotificationItem n : items)
             {
                 if (n.batteryEvent || n.pkg == null || n.pkg.isEmpty()) { continue; }
-                if (!first.containsKey(n.pkg)) { first.put(n.pkg, n); }
-                Integer have = perApp.get(n.pkg);
-                perApp.put(n.pkg, have == null ? 1 : have + 1);
-                Integer num = own.get(n.pkg);
+                String g = n.convo != 0 ? "#" + n.convo : n.pkg;
+                groupPkg.put(g, n.pkg);
+                if (!first.containsKey(g)) { first.put(g, n); }
+                Integer have = perApp.get(g);
+                perApp.put(g, have == null ? 1 : have + 1);
+                Integer num = own.get(g);
                 int value = Math.max(0, n.number);
-                if (num == null) { own.put(n.pkg, value); }
-                else { own.put(n.pkg, IconMath.mergeOwn(num, value, add)); }
+                if (num == null) { own.put(g, value); }
+                else { own.put(g, IconMath.mergeOwn(num, value, add)); }
             }
+        }
+        // What the priority-conversation icons already show, per package: the
+        // app-wide summary counter of that app counts them too.
+        java.util.HashMap<String, Integer> convoShown = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, Integer> e : perApp.entrySet())
+        {
+            if (!e.getKey().startsWith("#")) { continue; }
+            String pkg = groupPkg.get(e.getKey());
+            int c = IconMath.shownCount(e.getValue(), own.get(e.getKey()), 0, fromApp);
+            Integer have = convoShown.get(pkg);
+            convoShown.put(pkg, have == null ? c : have + c);
         }
 
         String tint = Prefs.iconTint(this);
@@ -1546,10 +1562,16 @@ public class overlayservice extends AccessibilityService
         StringBuilder symbols = new StringBuilder();
         for (java.util.Map.Entry<String, Integer> e : perApp.entrySet())
         {
-            String pkg = e.getKey();
-            NotificationItem item = first.get(pkg);
+            String group = e.getKey();
+            boolean convo = group.startsWith("#");
+            String pkg = groupPkg.containsKey(group) ? groupPkg.get(group) : group;
+            NotificationItem item = first.get(group);
             android.graphics.Bitmap b = null;
-            if (notifIcons && item != null && item.iconRes != 0)
+            if (convo && item != null)
+            {
+                b = AppIconCache.tinted(ConversationAvatars.get(item.convo), tint);
+            }
+            if (b == null && notifIcons && item != null && item.iconRes != 0)
             {
                 int color = iconColorFor(pkg, item);
                 b = AppIconCache.getNotificationIcon(this, pkg, item.iconRes, tint, cfg.sizePx, color);
@@ -1565,9 +1587,11 @@ public class overlayservice extends AccessibilityService
             if (b != null)
             {
                 list.add(b);
-                counts.add(shownCount(pkg, e.getValue(), own.get(pkg), fromApp));
+                counts.add(convo
+                        ? IconMath.shownCount(e.getValue(), own.get(group), 0, fromApp)
+                        : shownCount(pkg, e.getValue(), own.get(group), fromApp, convoShown.get(pkg)));
                 if (numbers.length() > 0) { numbers.append(','); }
-                numbers.append(e.getValue()).append('/').append(own.get(pkg));
+                numbers.append(convo ? "conv:" : "").append(e.getValue()).append('/').append(own.get(group));
             }
             if (list.size() >= cfg.maxIcons) { break; }
         }
@@ -1622,11 +1646,14 @@ public class overlayservice extends AccessibilityService
      * cannot hide the fact that three notifications are waiting. Apps that
      * publish nothing (0) fall back to the notification count.
      */
-    private int shownCount(String pkg, int notifications, Integer ownCounter, boolean fromApp)
+    private int shownCount(String pkg, int notifications, Integer ownCounter, boolean fromApp,
+                           Integer inConversations)
     {
         Integer summary = appNumbers.get(pkg);
-        return IconMath.shownCount(notifications, ownCounter == null ? 0 : ownCounter,
-                summary == null ? 0 : summary, fromApp);
+        int s = summary == null ? 0 : summary;
+        // priority conversations of this app have their own icon and count
+        if (inConversations != null) { s = Math.max(0, s - inConversations); }
+        return IconMath.shownCount(notifications, ownCounter == null ? 0 : ownCounter, s, fromApp);
     }
 
     private void refreshGeometry()
@@ -1741,7 +1768,8 @@ public class overlayservice extends AccessibilityService
             }
             return;
         }
-        if (Prefs.NIGHT.equals(key) || Prefs.NIGHT_START.equals(key) || Prefs.NIGHT_END.equals(key))
+        if (Prefs.NIGHT.equals(key) || Prefs.NIGHT_START.equals(key) || Prefs.NIGHT_END.equals(key)
+                || Prefs.ICON_PRIORITY_CONVO.equals(key))
         {
             sendLocal(notificationobserver.ACTION_REEVAL);
         }

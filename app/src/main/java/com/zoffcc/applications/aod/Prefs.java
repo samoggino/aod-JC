@@ -67,6 +67,7 @@ public final class Prefs
     public static final String ICON_TINT = "icon_tint";             // color | white | black
     public static final String ICON_SIZE_DP = "icon_size_dp";       // 5..96 dp, stepped
     public static final String ICON_PLATE = "icon_plate";           // rounded plate behind each icon
+    public static final String ICON_PRIORITY_CONVO = "icon_priority_convo"; // own icon per priority conversation
     public static final String ICON_SHIFT = "icon_shift";           // slow drift against burn-in
     public static final String ICON_SHIFT_MIN = "icon_shift_min";   // 1|2|10|20 min, stepped
 
@@ -222,6 +223,7 @@ public final class Prefs
 
     public static String iconTint(Context c) { return get(c).getString(ICON_TINT, SettingsSchema.defString(ICON_TINT)); }
     public static int iconSizeDp(Context c) { return get(c).getInt(ICON_SIZE_DP, SettingsSchema.defInt(ICON_SIZE_DP)); }
+    public static boolean iconPriorityConvo(Context c) { return get(c).getBoolean(ICON_PRIORITY_CONVO, SettingsSchema.defBool(ICON_PRIORITY_CONVO)); }
     public static boolean iconPlate(Context c) { return get(c).getBoolean(ICON_PLATE, SettingsSchema.defBool(ICON_PLATE)); }
     public static boolean iconShift(Context c) { return get(c).getBoolean(ICON_SHIFT, SettingsSchema.defBool(ICON_SHIFT)); }
     public static int iconShiftMin(Context c) { return get(c).getInt(ICON_SHIFT_MIN, SettingsSchema.defInt(ICON_SHIFT_MIN)); }

@@ -53,6 +53,7 @@ Everything it takes from a notification is metadata:
 | `Notification.color` | the accent the app chose for its notification icon (an ARGB number) |
 | `extras.getInt("android.progress")`, `getInt("android.progressMax")` | skip running downloads |
 | `extras.getParcelable("android.mediaSession")` | skip media players (a token, no text) |
+| `Ranking.getChannel().isImportantConversation()`, `getConversationId()` / `getShortcutId()` | option "separate priority conversations" only: is this a priority chat, and which one. The id is hashed to a number at once, never kept as text |
 | `extras.getString("android.template")` | the style **class name**, e.g. `android.app.Notification$MediaStyle` or `$CallStyle`; compared inline, never kept |
 
 The settings backup contains configuration only: switches, numbers, style
