@@ -169,6 +169,8 @@ jobs:
       # installing anything.
       - name: Publish screenshots of a work branch
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/') && matrix.api-level == 34
+        # convenience only: a failed upload must not mark the tests red
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
