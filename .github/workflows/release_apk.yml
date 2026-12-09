@@ -52,11 +52,20 @@ jobs:
 
       - name: privacy guard, unit tests, build
         run: |
-          ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug \
+            -PciVersionCode=${{ github.run_number }}
 
       - name: APK privacy scan
         run: |
           python3 tools/check_apk_privacy.py app/build/outputs/apk/debug/app-debug.apk
+
+      # The signing certificate, so two test builds can be compared: the
+      # same SHA-256 here means one installs over the other.
+      - name: Signing certificate
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/debug/app-debug.apk | tee cert.txt
+          grep -m1 "SHA-256" cert.txt | sed 's/.*: //' > cert_sha256.txt
 
       - name: Publish pre-release
         env:
@@ -68,4 +77,4 @@ jobs:
           gh release create "$TAG" "aod-$TAG.apk" \
             --target "$GITHUB_SHA" --prerelease \
             --title "$TAG (debug build of $GITHUB_REF_NAME)" \
-            --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA. Uninstall the F-Droid version first: the signature differs. GPLv3, source in this repository."
+            --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."
