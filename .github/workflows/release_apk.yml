@@ -48,8 +48,11 @@ jobs:
           KS: ${{ secrets.AOD || secrets.DEBUG_KEYSTORE_B64 }}
         run: |
           if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            # Gradle ignored ~/.android here (each APK got a new key), so the
+            # build gets the keystore path explicitly.
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/aod.keystore"
+            echo "AOD_KEYSTORE=$RUNNER_TEMP/aod.keystore" >> "$GITHUB_ENV"
+            keytool -list -keystore "$RUNNER_TEMP/aod.keystore" -storepass android | grep -i "SHA-256\|androiddebugkey" || true
             echo "fixed debug key in use"
           else
             echo "no AOD secret: random debug key"
