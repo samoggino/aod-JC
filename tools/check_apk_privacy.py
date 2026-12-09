@@ -80,10 +80,58 @@ def uleb(data, pos):
         shift += 7
 
 
+# Width in 16-bit code units of every Dalvik opcode (payloads handled apart).
+def _widths():
+    w = [1] * 256
+    for op, n in ((0x02, 2), (0x03, 3), (0x05, 2), (0x06, 3), (0x08, 2), (0x09, 3),
+                  (0x13, 2), (0x14, 3), (0x15, 2), (0x16, 2), (0x17, 3), (0x18, 5),
+                  (0x19, 2), (0x1a, 2), (0x1b, 3), (0x1c, 2), (0x1f, 2), (0x20, 2),
+                  (0x22, 2), (0x23, 2), (0x24, 3), (0x25, 3), (0x26, 3), (0x29, 2),
+                  (0x2a, 3), (0x2b, 3), (0x2c, 3), (0xfa, 4), (0xfb, 4), (0xfc, 3),
+                  (0xfd, 3), (0xfe, 2), (0xff, 2)):
+        w[op] = n
+    for lo, hi, n in ((0x2d, 0x3d, 2), (0x44, 0x6d, 2), (0x6e, 0x72, 3), (0x74, 0x78, 3),
+                      (0x90, 0xaf, 2), (0xd0, 0xe2, 2)):
+        for op in range(lo, hi + 1):
+            w[op] = n
+    return w
+
+
+WIDTHS = _widths()
+
+
+def invoked_methods(data, insns, size):
+    """Method indices invoked by one code item, decoding instruction by
+    instruction. None when the stream cannot be decoded (then the caller is
+    treated as reading text: strict)."""
+    out = set()
+    k = 0
+    while k < size:
+        unit = struct.unpack_from("<H", data, insns + 2 * k)[0]
+        op = unit & 0xFF
+        if unit == 0x0100:      # packed-switch payload
+            n = struct.unpack_from("<H", data, insns + 2 * k + 2)[0]
+            k += n * 2 + 4
+            continue
+        if unit == 0x0200:      # sparse-switch payload
+            n = struct.unpack_from("<H", data, insns + 2 * k + 2)[0]
+            k += n * 4 + 2
+            continue
+        if unit == 0x0300:      # fill-array-data payload
+            width = struct.unpack_from("<H", data, insns + 2 * k + 2)[0]
+            n = struct.unpack_from("<I", data, insns + 2 * k + 4)[0]
+            k += (n * width + 1) // 2 + 4
+            continue
+        if 0x6E <= op <= 0x72 or 0x74 <= op <= 0x78:
+            out.add(struct.unpack_from("<H", data, insns + 2 * k + 2)[0])
+        k += WIDTHS[op]
+    return out if k == size else None
+
+
 def text_read_callers(data):
-    """Classes whose code invokes Bundle.getCharSequence*(). Conservative:
-    every 16-bit code unit is tried as an invoke, so a caller is never
-    missed (an odd false positive only makes the check stricter)."""
+    """Classes whose code invokes Bundle.getCharSequence*(). Every method body
+    is decoded instruction by instruction, so only real invoke instructions
+    count; a body that cannot be decoded counts as a caller (strict)."""
     strings = list(dex_strings(data))
     n_types, types_off = struct.unpack_from("<II", data, 0x40)
     types = [strings[struct.unpack_from("<I", data, types_off + 4 * i)[0]] for i in range(n_types)]
@@ -118,13 +166,9 @@ def text_read_callers(data):
             if not code_off:
                 continue
             size = struct.unpack_from("<I", data, code_off + 12)[0]
-            insns = code_off + 16
-            for k in range(size - 1):
-                op = data[insns + 2 * k]
-                if (0x6E <= op <= 0x72 or 0x74 <= op <= 0x78) and \
-                        struct.unpack_from("<H", data, insns + 2 * k + 2)[0] in wanted:
-                    callers.add(types[cls_idx])
-                    break
+            called = invoked_methods(data, code_off + 16, size)
+            if called is None or called & wanted:
+                callers.add(types[cls_idx])
     return callers
 
 
