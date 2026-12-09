@@ -45,7 +45,7 @@ android {
         targetSdk 34
         // Test builds from CI pass -PciVersionCode (the workflow run number),
         // so every new test APK is a higher version and installs over the last.
-        versionCode project.hasProperty('ciVersionCode') ? (100000 + (project.property('ciVersionCode') as int)) : 10105
+        versionCode project.hasProperty('ciVersionCode') ? (100000 + project.property('ciVersionCode').toString().toInteger()) : 10105
         versionName "1.1.5"
 
         vectorDrawables.useSupportLibrary = true
