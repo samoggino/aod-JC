@@ -15,6 +15,11 @@ on:
 permissions:
   contents: write
 
+# One publisher at a time: two branches pushing together would race on the tag.
+concurrency:
+  group: release-test-latest
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -72,9 +77,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: test-latest
         run: |
-          gh release delete "$TAG" --cleanup-tag --yes || true
           cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
-          gh release create "$TAG" "aod-$TAG.apk" \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "$TAG (debug build of $GITHUB_REF_NAME)" \
-            --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."
+          # Deleting the tag is not instantly visible to "create": retry.
+          for i in 1 2 3 4 5; do
+            gh release delete "$TAG" --cleanup-tag --yes || true
+            sleep $((i * 5))
+            if gh release create "$TAG" "aod-$TAG.apk" \
+                --target "$GITHUB_SHA" --prerelease \
+                --title "$TAG (debug build of $GITHUB_REF_NAME)" \
+                --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
+              exit 0
+            fi
+          done
+          exit 1
