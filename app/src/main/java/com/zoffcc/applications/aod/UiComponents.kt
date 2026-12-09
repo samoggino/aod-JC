@@ -515,7 +515,12 @@ object UiIcons {
 }
 
 @Composable
-fun AppIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
+fun AppIcon(
+    pkg: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    tint: androidx.compose.ui.graphics.ColorFilter? = null,
+) {
     val ctx = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(8)
     val img by produceState<ImageBitmap?>(initialValue = null, pkg, px) {
@@ -523,7 +528,7 @@ fun AppIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
     }
     val bmp = img
     if (bmp != null) {
-        Image(bmp, contentDescription = null, modifier = modifier.size(size))
+        Image(bmp, contentDescription = null, colorFilter = tint, modifier = modifier.size(size))
     } else {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = modifier.size(size)) {}

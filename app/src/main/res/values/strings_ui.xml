@@ -145,7 +145,8 @@
     <string name="ui_clock_time">Time</string>
     <string name="ui_clock_time_date">Time and date</string>
     <string name="ui_clock_date">Date only</string>
-    <string name="ui_clock_stock_note">You are using the phone\'s AOD, which has its own clock: leave this on Nothing.</string>
+    <string name="ui_clock_stock_note">You keep the phone\'s AOD, which has its own clock, so AoD\'s clock is off.</string>
+    <string name="ui_not_with_stock">Not used with the phone\'s AOD</string>
     <string name="ui_g_time">Time</string>
     <string name="ui_g_date">Date</string>
     <string name="ui_size">Size: %1$d dp</string>
