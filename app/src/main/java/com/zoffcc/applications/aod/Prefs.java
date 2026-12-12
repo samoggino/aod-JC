@@ -23,6 +23,7 @@ public final class Prefs
     public static final String RELIGHT_RELOCK = "relight_relock";   // light again after unlock + re-lock
     public static final String CANVAS_FALLBACK = "canvas_fallback"; // dim activity canvas, phones without AOD
     public static final String BLACKOUT_FULL = "blackout_full";     // also cover the bottom third
+    public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
 
     // ---- appearance -----------------------------------------------------
@@ -168,6 +169,9 @@ public final class Prefs
     /** On by default: the whole panel is covered. Switching it off leaves
      *  the bottom third exactly as the phone draws it. */
     public static boolean blackoutFull(Context c) { return get(c).getBoolean(BLACKOUT_FULL, SettingsSchema.defBool(BLACKOUT_FULL)); }
+    /** Off by default. On: the screen-off overlay stays transparent, so the
+     *  phone's own always-on clock shows and only the items are drawn on top. */
+    public static boolean showStockAod(Context c) { return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
 
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }
     public static String anim(Context c) { return get(c).getString(ANIM, SettingsSchema.defString(ANIM)); }

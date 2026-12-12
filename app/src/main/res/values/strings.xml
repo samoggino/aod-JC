@@ -57,6 +57,8 @@
     <string name="set_enabled">Enabled (master)</string>
     <string name="set_aod_light">Light when screen off / AOD</string>
     <string name="set_aod_light_sum">The main always-on light: it glows while the display is off or in the phone\u2019s own always-on mode, for the light duration set below. Notifications that arrive while you use the phone are saved and shown the next time the screen goes off.</string>
+    <string name="set_show_stock_aod">Icons over the phone\u2019s own always-on screen</string>
+    <string name="set_show_stock_aod_sum">Off by default. On: no black field is drawn while the screen is off, so the phone\u2019s own always-on clock stays visible and only the notification items are drawn on top of it. Use the icon vertical offset to place them below the clock, and keep this app\u2019s own clock off. The black-out setting above then only limits where icons may go.</string>
     <string name="set_blackout_full">Black out the whole display</string>
     <string name="set_blackout_full_sum">On by default: the whole display is covered with black, so nothing of the phone\u2019s own always-on screen shows through. Turn this off to cover only the top two thirds and leave the bottom third exactly as the phone draws it. Touches always pass through, so the fingerprint sensor and any shortcuts down there keep working \u2014 you just cannot see them. Applies to every style.</string>
     <string name="set_screen_on_light">Light on lock screen (screen on)</string>
