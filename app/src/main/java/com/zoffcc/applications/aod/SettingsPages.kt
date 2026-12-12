@@ -151,7 +151,9 @@ fun AodApp(
 ) {
     var pageName by rememberSaveable { mutableStateOf(startPage.name) }
     val page = Page.valueOf(pageName)
-    BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name }
+    // the setting a search result pointed at, highlighted on its page
+    var highlight by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name; highlight = null }
     androidx.compose.runtime.CompositionLocalProvider(LocalNotifPkgs provides items.distinct()) {
 
     AnimatedContent(
@@ -160,10 +162,13 @@ fun AodApp(
         label = "page",
     ) { p ->
         if (p == Page.HOME) {
-            HomeScreen(store, perms, items, actions) { pageName = it.name }
+            HomeScreen(store, perms, items, actions,
+                openHit = { pg, text -> highlight = text; pageName = pg.name },
+            ) { pageName = it.name; highlight = null }
         } else {
             val cat = CATEGORIES.first { it.page == p }
-            SubScreen(stringResource(cat.title), onBack = { pageName = Page.HOME.name }) {
+            SubScreen(stringResource(cat.title), onBack = { pageName = Page.HOME.name; highlight = null }) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalHighlight provides highlight) {
                 when (p) {
                     Page.STYLE -> StylePage(store)
                     Page.ICONS -> IconsPage(store)
@@ -176,6 +181,7 @@ fun AodApp(
                     Page.BACKUP -> BackupPage(actions)
                     Page.ADVANCED -> AdvancedPage(store, log)
                     Page.HOME -> Unit
+                }
                 }
             }
         }
@@ -222,6 +228,7 @@ private fun HomeScreen(
     perms: Perms,
     items: List<String>,
     actions: UiActions,
+    openHit: (Page, String) -> Unit,
     open: (Page) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -272,7 +279,7 @@ private fun HomeScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (query.isNotBlank()) {
-                SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), open)
+                SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), openHit)
             } else {
             SetupCard(perms, actions)
             MasterCard(store)
@@ -1230,7 +1237,7 @@ private fun searchSettings(c: android.content.Context, query: String, stock: Boo
 }
 
 @Composable
-private fun SearchResults(query: String, stock: Boolean, open: (Page) -> Unit) {
+private fun SearchResults(query: String, stock: Boolean, open: (Page, String) -> Unit) {
     val ctx = LocalContext.current
     val hits = remember(query, stock) { searchSettings(ctx, query, stock) }
     if (hits.isEmpty()) {
@@ -1244,7 +1251,7 @@ private fun SearchResults(query: String, stock: Boolean, open: (Page) -> Unit) {
                 stringResource(cat.title),
                 icon = cat.icon,
                 trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            ) { open(h.page) }
+            ) { open(h.page, h.text) }
         }
     }
 }
