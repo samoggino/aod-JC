@@ -451,6 +451,12 @@ private fun ModeCard(store: PrefStore) {
                     Icons.Outlined.AutoAwesome,
                 ) { PixelLook.apply(store) }
             }
+            RowDivider()
+            PrefSwitch(
+                store, Prefs.STAY_ON_TOP,
+                stringResource(R.string.ui_stay_on_top),
+                stringResource(R.string.ui_stay_on_top_sum),
+            )
             if (store.string(Prefs.STYLE) != Prefs.STYLE_ICONS) {
                 FixRow(stringResource(R.string.ui_warn_style), stringResource(R.string.ui_warn_style_fix)) {
                     store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
