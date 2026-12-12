@@ -26,6 +26,9 @@ public final class Prefs
     public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
     public static final String STAY_ON_TOP = "stay_on_top";         // re-raise over other apps' AOD overlays
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
+    /** Test only: fake icons until switched off. Not in SettingsSchema, so
+     *  it is never exported or imported. */
+    public static final String SIM_ICONS = "sim_icons";
 
     // ---- appearance -----------------------------------------------------
     public static final String STYLE = "style";                     // ring | edge | dot | icons
@@ -187,6 +190,7 @@ public final class Prefs
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }
     public static String anim(Context c) { return get(c).getString(ANIM, SettingsSchema.defString(ANIM)); }
     public static boolean eco(Context c) { return get(c).getBoolean(ECO, SettingsSchema.defBool(ECO)); }
+    public static boolean simIcons(Context c) { return get(c).getBoolean(SIM_ICONS, false); }
     public static int color(Context c) { return get(c).getInt(COLOR, SettingsSchema.defInt(COLOR)); }
     public static boolean autoColor(Context c) { return get(c).getBoolean(AUTO_COLOR, SettingsSchema.defBool(AUTO_COLOR)); }
     /**
