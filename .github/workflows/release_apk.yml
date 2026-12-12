@@ -2,7 +2,8 @@ name: Release test APK
 
 # Builds the debug APK of a work branch and publishes it as the rolling
 # pre-release "test-latest" (replaced on every run), so the newest test build
-# can always be downloaded from the same link on the phone.
+# can always be downloaded from the same link on the phone, and also as
+# "test-<branch>" so each branch keeps a stable link of its own.
 # Never touches the "nightly" tag.
 on:
   push:
@@ -75,21 +76,29 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk | tee cert.txt
           grep -m1 "SHA-256" cert.txt | sed 's/.*: //' > cert_sha256.txt
 
-      - name: Publish pre-release
+      # Published twice: the shared "test-latest" (newest of any branch) and
+      # a tag of this branch's own ("test-" + branch after "claude/"), whose
+      # link stays put while other branches push.
+      - name: Publish pre-releases
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: test-latest
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
-          # Deleting the tag is not instantly visible to "create": retry.
-          for i in 1 2 3 4 5; do
-            gh release delete "$TAG" --cleanup-tag --yes || true
-            sleep $((i * 5))
-            if gh release create "$TAG" "aod-$TAG.apk" \
-                --target "$GITHUB_SHA" --prerelease \
-                --title "$TAG (debug build of $GITHUB_REF_NAME)" \
-                --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
-              exit 0
-            fi
-          done
-          exit 1
+          publish() {
+            TAG="$1"
+            cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
+            # Deleting the tag is not instantly visible to "create": retry.
+            for i in 1 2 3 4 5; do
+              gh release delete "$TAG" --cleanup-tag --yes || true
+              sleep $((i * 5))
+              if gh release create "$TAG" "aod-$TAG.apk" \
+                  --target "$GITHUB_SHA" --prerelease \
+                  --title "$TAG (debug build of $GITHUB_REF_NAME)" \
+                  --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          publish test-latest
+          BRANCH_TAG="test-$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"
+          publish "$BRANCH_TAG"
