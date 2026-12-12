@@ -239,4 +239,7 @@
     <string name="ui_search">Search settings</string>
     <string name="ui_search_none">No setting matches. Try one short word.</string>
     <string name="ui_clear_search">Clear search</string>
+    <string name="ui_tile_on">On</string>
+    <string name="ui_tile_off">Off</string>
+    <string name="ui_tile_needs_access">Needs accessibility</string>
 </resources>
