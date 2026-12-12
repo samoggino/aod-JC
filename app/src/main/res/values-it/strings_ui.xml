@@ -106,6 +106,12 @@
     <string name="ui_icon_convo">Separa le conversazioni prioritarie</string>
     <string name="ui_icon_convo_sum">Android 11+: una conversazione prioritaria ha la sua icona, con la foto del contatto</string>
     <string name="ui_icon_max">Al massimo %1$d icone</string>
+    <string name="ui_icon_age_off">Mostra notifiche di qualsiasi et\u00e0</string>
+    <string name="ui_icon_age_sum">Nasconde le icone delle notifiche pi\u00f9 vecchie di cos\u00ec. Tutto a sinistra: spento</string>
+    <plurals name="ui_icon_age">
+        <item quantity="one">Nascondi dopo %1$d ora</item>
+        <item quantity="other">Nascondi dopo %1$d ore</item>
+    </plurals>
     <string name="ui_g_counters">Contatori</string>
     <string name="ui_count">Mostra il numero</string>
     <string name="ui_count_sum">Quante notifiche ha ogni app, sotto la sua icona</string>
