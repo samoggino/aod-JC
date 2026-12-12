@@ -1457,12 +1457,18 @@ public class overlayservice extends AccessibilityService
         if (view == null || !viewAdded) { return; }
         WindowManager.LayoutParams lp = (WindowManager.LayoutParams) view.getLayoutParams();
         if (lp == null) { return; }
+        // A window added while the panel dozes shows nothing until it draws
+        // a frame, and in doze it may only draw while the draw lock is held:
+        // without it the re-added window stayed blank (icons gone ~2 s after
+        // screen-off).
+        briefDraw(1500L);
         try
         {
             wm.removeViewImmediate(view);
             viewAdded = false;
             wm.addView(view, lp);
             viewAdded = true;
+            view.invalidate();
             Dbg.log("overlay", "raised above other overlays " + state());
         }
         catch (Exception e)
