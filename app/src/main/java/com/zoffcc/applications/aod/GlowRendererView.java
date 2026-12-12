@@ -448,8 +448,10 @@ public class GlowRendererView extends View
             float base = IconMath.rowStartX(screenW, rowW, fullRowW, iconCfg.centerH,
                     shortLast, iconCfg.lastRowCenter, iconCfg.offsetXPx, 16f * density);
 
-            float x = base + col * (iconPx + iconGap) + shiftX;
-            float y = iconTop + row * (iconPx + iconBadgeH + iconRowGap) + shiftY;
+            // whole pixels: a fractional start (centring, burn-in shift)
+            // makes the bitmap filter blur the icon by half a pixel
+            float x = Math.round(base + col * (iconPx + iconGap) + shiftX);
+            float y = Math.round(iconTop + row * (iconPx + iconBadgeH + iconRowGap) + shiftY);
             if (pad > 0f)
             {
                 iconRect.set(x - pad, y - pad, x + iconPx + pad, y + iconPx + pad);

@@ -27,6 +27,8 @@
     <string name="ui_badge_new">New</string>
     <string name="ui_mode_offset">Icons below the top: %1$d dp</string>
     <string name="ui_mode_offset_sum">Move the icons just below the phone\'s clock, then check with the screen off.</string>
+    <string name="ui_pixel_look">Make the icons look like the phone\'s own: small, tight, centred.</string>
+    <string name="ui_pixel_look_fix">Use Pixel look</string>
     <string name="ui_warn_two_clocks">AoD\'s own clock is on too: you would see two clocks.</string>
     <string name="ui_warn_two_clocks_fix">Turn AoD\'s clock off</string>
     <string name="ui_warn_style">The style is not \"App icons\", so no icons are drawn.</string>

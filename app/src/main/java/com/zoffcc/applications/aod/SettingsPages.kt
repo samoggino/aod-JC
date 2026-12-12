@@ -444,6 +444,13 @@ private fun ModeCard(store: PrefStore) {
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
             )
+            if (!PixelLook.applied(store)) {
+                FixRow(
+                    stringResource(R.string.ui_pixel_look),
+                    stringResource(R.string.ui_pixel_look_fix),
+                    Icons.Outlined.AutoAwesome,
+                ) { PixelLook.apply(store) }
+            }
             if (store.string(Prefs.STYLE) != Prefs.STYLE_ICONS) {
                 FixRow(stringResource(R.string.ui_warn_style), stringResource(R.string.ui_warn_style_fix)) {
                     store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
@@ -458,10 +465,45 @@ private fun ModeCard(store: PrefStore) {
     }
 }
 
+/**
+ * Icon look that sits naturally under the Pixel's own AOD clock: small,
+ * tight, centred, no plates or badges. Only size and spacing are touched;
+ * position (the offset slider above) and colors stay the user's.
+ */
+private object PixelLook {
+    private val ints = listOf(
+        Prefs.ICON_SIZE_DP to 24,
+        Prefs.ICON_GAP_DP to 8,
+        Prefs.ICON_ROW_GAP_DP to 8,
+        Prefs.ICON_OFFSET_X_DP to 0,
+        Prefs.ICON_PER_ROW to 0,
+        Prefs.ICON_COUNT_SIZE_DP to 11,
+    )
+    private val bools = listOf(
+        Prefs.ICON_PLATE to false,
+        Prefs.ICON_CENTER_H to true,
+        Prefs.ICON_LAST_ROW_CENTER to true,
+        Prefs.ICON_COUNT_BADGE to false,
+    )
+
+    fun applied(store: PrefStore) =
+        ints.all { (k, v) -> store.int(k) == v } && bools.all { (k, v) -> store.bool(k) == v }
+
+    fun apply(store: PrefStore) {
+        ints.forEach { (k, v) -> store.set(k, v) }
+        bools.forEach { (k, v) -> store.set(k, v) }
+    }
+}
+
 @Composable
-private fun FixRow(text: String, fix: String, onFix: () -> Unit) {
+private fun FixRow(
+    text: String,
+    fix: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Warning,
+    onFix: () -> Unit,
+) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-        NoteRow(text, Icons.Outlined.Warning)
+        NoteRow(text, icon)
         FilledTonalButton(onClick = onFix, modifier = Modifier.padding(start = 32.dp)) { Text(fix) }
     }
 }
