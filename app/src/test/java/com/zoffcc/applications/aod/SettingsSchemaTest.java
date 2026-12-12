@@ -203,6 +203,7 @@ public class SettingsSchemaTest
         assertEquals(PersistentPolicy.CALLS_APPS, SettingsSchema.defString(Prefs.PERSISTENT_MODE));
         assertTrue(SettingsSchema.defBool(Prefs.ENABLED));
         assertTrue(SettingsSchema.defBool(Prefs.RESPECT_DND));
+        assertFalse(SettingsSchema.defBool(Prefs.HIDE_IN_FOCUS));
         assertFalse(SettingsSchema.defBool(Prefs.AWAKE_PANEL));
         assertFalse(SettingsSchema.defBool(Prefs.SHOW_STOCK_AOD));
         assertFalse(SettingsSchema.defBool(Prefs.ICON_COUNT_BADGE));

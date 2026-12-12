@@ -174,6 +174,8 @@
     <string name="ui_night_end">Fine</string>
     <string name="ui_dnd">Rispetta Non disturbare</string>
     <string name="ui_dnd_sum">Niente viene mostrato con Non disturbare attivo</string>
+    <string name="ui_focus">Nascondi in modalit\u00e0 Concentrazione</string>
+    <string name="ui_focus_sum">Niente viene mostrato mentre la modalit\u00e0 Concentrazione mette in pausa le app (conta anche un\'app messa in pausa a mano)</string>
     <string name="ui_battery_light">Luce della batteria</string>
     <string name="ui_battery_light_sum">Luce per ricarica, carica completa e batteria scarica</string>
     <string name="ui_filter">Quali app</string>

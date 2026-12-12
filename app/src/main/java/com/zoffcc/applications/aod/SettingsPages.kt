@@ -952,6 +952,9 @@ private fun WhenPage(store: PrefStore) {
         RowDivider()
         PrefSwitch(store, Prefs.RESPECT_DND, stringResource(R.string.ui_dnd), stringResource(R.string.ui_dnd_sum))
         RowDivider()
+        PrefSwitch(store, Prefs.HIDE_IN_FOCUS, stringResource(R.string.ui_focus),
+            stringResource(R.string.ui_focus_sum), onChanged = { store.reeval() })
+        RowDivider()
         PrefSwitch(store, Prefs.BATTERY_LIGHT, stringResource(R.string.ui_battery_light),
             stringResource(R.string.ui_battery_light_sum))
     }

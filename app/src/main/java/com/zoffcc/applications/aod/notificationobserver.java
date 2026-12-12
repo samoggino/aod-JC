@@ -92,6 +92,9 @@ public class notificationobserver extends NotificationListenerService
     private PowerManager.WakeLock briefLock;
     private battery_receiver batteryReceiver;
     private command_receiver commandReceiver;
+    private focus_receiver focusReceiver;
+    /** Focus mode (apps paused) seen on the last scan; only kept while the option is on */
+    private volatile boolean focusActive = false;
     private String batteryState = "";
     private boolean connected = false;
 
@@ -116,6 +119,7 @@ public class notificationobserver extends NotificationListenerService
         briefLock.setReferenceCounted(false);
 
         syncBatteryReceiver();
+        syncFocusReceiver();
 
         commandReceiver = new command_receiver();
         IntentFilter cf = new IntentFilter();
@@ -145,6 +149,9 @@ public class notificationobserver extends NotificationListenerService
         try { if (commandReceiver != null) { unregisterReceiver(commandReceiver); } }
         catch (Exception ignored) {}
         commandReceiver = null;
+        try { if (focusReceiver != null) { unregisterReceiver(focusReceiver); } }
+        catch (Exception ignored) {}
+        focusReceiver = null;
     }
 
     @Override
@@ -206,6 +213,50 @@ public class notificationobserver extends NotificationListenerService
         // DND state changed -> re-publish so the light reacts immediately
         handler.removeCallbacks(publishRunnable);
         handler.post(publishRunnable);
+    }
+
+    /**
+     * Focus mode pauses apps; the system announces it with
+     * ACTION_PACKAGES_SUSPENDED / UNSUSPENDED (protected broadcasts, delivered
+     * to runtime receivers even when not exported). The receiver exists only
+     * while "Hide in Focus mode" is on.
+     */
+    private void syncFocusReceiver()
+    {
+        boolean want = Prefs.hideInFocus(this);
+        if (want && focusReceiver == null)
+        {
+            focusReceiver = new focus_receiver();
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_PACKAGES_SUSPENDED);
+            f.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);
+            androidx.core.content.ContextCompat.registerReceiver(this, focusReceiver, f,
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+            Dbg.log("observer", "focus receiver: registered");
+        }
+        else if (!want && focusReceiver != null)
+        {
+            try { unregisterReceiver(focusReceiver); } catch (Exception ignored) {}
+            focusReceiver = null;
+            Dbg.log("observer", "focus receiver: unregistered");
+        }
+        focusActive = want && FocusMode.anyAppPaused(this);
+    }
+
+    private class focus_receiver extends BroadcastReceiver
+    {
+        @Override
+        public void onReceive(Context context, Intent intent)
+        {
+            boolean now = FocusMode.anyAppPaused(context);
+            Dbg.log("observer", "focus: " + intent.getAction() + " active=" + now);
+            if (now != focusActive)
+            {
+                focusActive = now;
+                handler.removeCallbacks(publishRunnable);
+                handler.post(publishRunnable);
+            }
+        }
     }
 
     /**
@@ -565,7 +616,7 @@ public class notificationobserver extends NotificationListenerService
     private void publish()
     {
         ArrayList<NotificationItem> list = new ArrayList<>();
-        if (!dndSuppressed())
+        if (!dndSuppressed() && !focusActive)
         {
             synchronized (items)
             {
@@ -592,6 +643,7 @@ public class notificationobserver extends NotificationListenerService
         Log.i(TAG, "publish: " + list.size() + " item(s)");
         Dbg.log("observer", "publish n=" + list.size() + " takeover=" + takeover.active()
                 + " dnd=" + dndSuppressed()
+                + " focus=" + focusActive
                 + " convos=" + convos.size()
                 + " newest=" + (list.isEmpty() ? "-" : list.get(0).key)
                 + " summaryNumbers=" + numbers);
@@ -655,6 +707,7 @@ public class notificationobserver extends NotificationListenerService
             else if (ACTION_REEVAL.equals(a))
             {
                 syncBatteryReceiver();
+                syncFocusReceiver();
                 iconColorCache.clear();
                 batteryState = "";
                 reloadActive();
