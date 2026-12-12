@@ -179,7 +179,7 @@
     <string name="ui_focus">Hide in Focus mode</string>
     <string name="ui_focus_sum">Nothing is shown while Focus mode pauses apps (a paused app counts too)</string>
     <string name="ui_battery_light">Battery light</string>
-    <string name="ui_battery_light_sum">Light for charging, full and low battery</string>
+    <string name="ui_battery_light_sum">Charging, full and low battery: a light, or a colored dot under the icons</string>
     <string name="ui_filter">Which apps</string>
     <string name="ui_filter_all">All apps</string>
     <string name="ui_filter_selected">Only the apps I choose</string>

@@ -1579,6 +1579,7 @@ public class overlayservice extends AccessibilityService
         java.util.LinkedHashMap<String, Integer> own = new java.util.LinkedHashMap<>();
         // newest notification per app: it decides which symbol is drawn
         java.util.LinkedHashMap<String, NotificationItem> first = new java.util.LinkedHashMap<>();
+        int batteryDot = 0;
         boolean fromApp = Prefs.iconCountFromApp(this);
         boolean add = Prefs.iconCountAdd(this);
         if (testMode)
@@ -1592,7 +1593,8 @@ public class overlayservice extends AccessibilityService
         {
             for (NotificationItem n : items)
             {
-                if (n.batteryEvent || n.pkg == null || n.pkg.isEmpty()) { continue; }
+                if (n.batteryEvent) { batteryDot = n.color; continue; }
+                if (n.pkg == null || n.pkg.isEmpty()) { continue; }
                 String g = n.convo != 0 ? "#" + n.convo : n.pkg;
                 groupPkg.put(g, n.pkg);
                 if (!first.containsKey(g)) { first.put(g, n); }
@@ -1661,6 +1663,7 @@ public class overlayservice extends AccessibilityService
         for (int i = 0; i < nums.length; i++) { nums[i] = counts.get(i); }
 
         briefDraw(1200L);   // rasterising and drawing the icons
+        view.setBatteryDot(batteryDot);
         view.setIcons(list, nums, cfg);
         Dbg.log("overlay", "icons: apps=" + perApp.size() + " drawn=" + list.size()
                 + " tint=" + tint + " iconSrc=" + (notifIcons ? "notification" : "app")
@@ -1668,6 +1671,7 @@ public class overlayservice extends AccessibilityService
                 + " shift=" + Prefs.iconShift(this) + " counts=" + counts
                 + " src=" + (fromApp ? "app" : "notifications") + (add ? "+sum" : "+max")
                 + " notif/own=[" + numbers + "] summary=" + appNumbers
+                + (batteryDot != 0 ? String.format(" batteryDot=#%08X", batteryDot) : "")
                 + (symbols.length() > 0 ? " symbolColors=[" + symbols + "]" : "")
                 + " layout[" + cfg + "]");
     }
