@@ -307,8 +307,11 @@ public final class Prefs
     public static String persistentMode(Context c)
     {
         SharedPreferences p = get(c);
-        String mode = p.getString(PERSISTENT_MODE, SettingsSchema.defString(PERSISTENT_MODE));
+        String mode = p.getString(PERSISTENT_MODE, null);
         if (PersistentPolicy.valid(mode)) { return mode; }
+        // nothing to migrate: an untouched store keeps no entry, so a later
+        // change of the default still applies
+        if (!p.contains(IGNORE_PERSISTENT)) { return SettingsSchema.defString(PERSISTENT_MODE); }
         String migrated = p.getBoolean(IGNORE_PERSISTENT, true)
                 ? PersistentPolicy.CALLS_APPS : PersistentPolicy.ALL;
         p.edit().putString(PERSISTENT_MODE, migrated).apply();
