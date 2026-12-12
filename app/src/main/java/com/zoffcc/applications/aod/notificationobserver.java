@@ -99,6 +99,8 @@ public class notificationobserver extends NotificationListenerService
     /** Focus mode (apps paused) seen on the last scan; only kept while the option is on */
     private volatile boolean focusActive = false;
     private String batteryState = "";
+    /** Battery below the "pause on low battery" level and not plugged in: nothing is drawn */
+    private volatile boolean lowBatPaused = false;
     private boolean connected = false;
 
     private final Runnable publishRunnable = new Runnable()
@@ -278,20 +280,27 @@ public class notificationobserver extends NotificationListenerService
      */
     private void syncBatteryReceiver()
     {
-        boolean want = Prefs.batteryLight(this);
+        boolean want = Prefs.batteryLight(this) || Prefs.lowBatPause(this) > 0;
+        IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         if (want && batteryReceiver == null)
         {
             batteryReceiver = new battery_receiver();
-            IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
             Intent sticky = registerReceiver(batteryReceiver, f);
             if (sticky != null) { handleBattery(sticky); }
-            Dbg.log("observer", "battery receiver: registered (battery light on)");
+            Dbg.log("observer", "battery receiver: registered");
         }
-        else if (!want && batteryReceiver != null)
+        else if (want)
+        {
+            // options changed: apply them to the last known battery state now
+            Intent sticky = registerReceiver(null, f);
+            if (sticky != null) { handleBattery(sticky); }
+        }
+        else if (batteryReceiver != null)
         {
             try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
             batteryReceiver = null;
             batteryState = "";
+            lowBatPaused = false;
             // take any battery light that is on screen off again
             synchronized (items)
             {
@@ -560,6 +569,15 @@ public class notificationobserver extends NotificationListenerService
             boolean charging = plugged != 0 && status == BatteryManager.BATTERY_STATUS_CHARGING;
             boolean full = plugged != 0 && (status == BatteryManager.BATTERY_STATUS_FULL || pct >= 100);
             boolean low = plugged == 0 && pct <= 15;
+            int pauseAt = Prefs.lowBatPause(this);
+            boolean paused = pauseAt > 0 && plugged == 0 && pct < pauseAt;
+            if (paused != lowBatPaused)
+            {
+                lowBatPaused = paused;
+                Dbg.log("observer", "lowBatPaused=" + paused + " (" + pct + "% < " + pauseAt + "%)");
+                handler.removeCallbacks(publishRunnable);
+                handler.post(publishRunnable);
+            }
 
             String newState = !Prefs.batteryLight(this) ? "" : full ? PKG_FULL : charging ? PKG_CHARGING : low ? PKG_LOW : "";
             if (newState.equals(batteryState)) { return; }
@@ -628,7 +646,7 @@ public class notificationobserver extends NotificationListenerService
     private void publish()
     {
         ArrayList<NotificationItem> list = new ArrayList<>();
-        if (!dndSuppressed() && !focusActive)
+        if (!dndSuppressed() && !focusActive && !lowBatPaused)
         {
             synchronized (items)
             {
@@ -657,6 +675,7 @@ public class notificationobserver extends NotificationListenerService
         Dbg.log("observer", "publish n=" + list.size() + " takeover=" + takeover.active()
                 + " dnd=" + dndSuppressed()
                 + " focus=" + focusActive
+                + " lowBat=" + lowBatPaused
                 + " convos=" + convos.size()
                 + " newest=" + (list.isEmpty() ? "-" : list.get(0).key)
                 + " summaryNumbers=" + numbers);
@@ -764,10 +783,10 @@ public class notificationobserver extends NotificationListenerService
             }
             else if (ACTION_REEVAL.equals(a))
             {
+                batteryState = "";
                 syncBatteryReceiver();
                 syncFocusReceiver();
                 iconColorCache.clear();
-                batteryState = "";
                 reloadActive();
                 handler.removeCallbacks(publishRunnable);
                 handler.post(publishRunnable);

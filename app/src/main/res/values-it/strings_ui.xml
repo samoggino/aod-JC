@@ -186,6 +186,9 @@
     <string name="ui_dnd_sum">Niente viene mostrato con Non disturbare attivo</string>
     <string name="ui_focus">Nascondi in modalit\u00e0 Concentrazione</string>
     <string name="ui_focus_sum">Niente viene mostrato mentre la modalit\u00e0 Concentrazione mette in pausa le app (conta anche un\'app messa in pausa a mano)</string>
+    <string name="ui_low_bat">Pausa sotto il %1$d%% di batteria</string>
+    <string name="ui_low_bat_off">Pausa con batteria scarica: off</string>
+    <string name="ui_low_bat_sum">Sotto questo livello non disegna nulla, se non in carica</string>
     <string name="ui_battery_light">Luce della batteria</string>
     <string name="ui_battery_light_sum">Ricarica, carica completa e batteria scarica: una luce, o un punto colorato sotto le icone</string>
     <string name="ui_filter">Quali app</string>

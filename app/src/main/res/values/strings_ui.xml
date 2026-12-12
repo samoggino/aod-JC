@@ -186,6 +186,9 @@
     <string name="ui_dnd_sum">Nothing is shown while Do Not Disturb is on</string>
     <string name="ui_focus">Hide in Focus mode</string>
     <string name="ui_focus_sum">Nothing is shown while Focus mode pauses apps (a paused app counts too)</string>
+    <string name="ui_low_bat">Pause below %1$d%% battery</string>
+    <string name="ui_low_bat_off">Pause on low battery: off</string>
+    <string name="ui_low_bat_sum">Draws nothing below this level while not charging</string>
     <string name="ui_battery_light">Battery light</string>
     <string name="ui_battery_light_sum">Charging, full and low battery: a light, or a colored dot under the icons</string>
     <string name="ui_filter">Which apps</string>
