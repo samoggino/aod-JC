@@ -13,6 +13,22 @@ on the lock screen and on the always-on display. No root, no Xposed.
   icon. A build-time check enforces it. Details in [PRIVACY.md](PRIVACY.md).
 - Upstream app on [F-Droid](https://f-droid.org/app/com.zoffcc.applications.aod).
 
+## What this fork adds
+
+- Settings rewritten in Kotlin + Jetpack Compose (Material 3).
+- **Over the stock AOD**: no black field, the phone's own clock stays visible;
+  "Use Pixel look" preset; "Over other AODs" (e.g. Essentials).
+- Separate icon per priority conversation; battery dot under the icons.
+- Optional: hide icons older than N hours, hide in Focus mode.
+- Quick Settings tile to switch AoD on/off.
+- **Simulate icons (test)**: fake icons on the AOD until switched off.
+
+## Test APKs
+
+Every `claude/*` branch publishes a debug APK as pre-release
+`test-<id>` on the [releases page](../../releases)
+(`releases/download/test-<id>/aod-test-<id>.apk`).
+
 ## How it works
 
 - `NotificationListenerService` (`notificationobserver`) collects
