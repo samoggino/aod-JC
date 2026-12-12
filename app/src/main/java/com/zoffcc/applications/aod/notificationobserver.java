@@ -68,6 +68,9 @@ public class notificationobserver extends NotificationListenerService
     public static final String ACTION_AOD_SHOWN = "com.zoffcc.applications.aod.AOD_SHOWN";
     public static final String ACTION_AOD_GONE = "com.zoffcc.applications.aod.AOD_GONE";
     public static final String ACTION_WAKE = "com.zoffcc.applications.aod.WAKE";
+    /** any notification was posted: another app may have just put its own
+     *  AOD overlay above ours (e.g. Essentials when music starts) */
+    public static final String ACTION_RAISE = "com.zoffcc.applications.aod.RAISE";
     public static final String EXTRA_ITEMS = "items";
     public static final String EXTRA_APP_NUMBERS = "app_numbers";
     /** true while a screen-takeover notification (incoming call, alarm) is active */
@@ -170,6 +173,13 @@ public class notificationobserver extends NotificationListenerService
         {
             handler.removeCallbacks(publishRunnable);
             handler.post(publishRunnable);
+        }
+        if (Prefs.stayOnTop(this) && !getPackageName().equals(sbn.getPackageName()))
+        {
+            // package-free signal: the overlay decides (screen off only)
+            Intent raise = new Intent(ACTION_RAISE);
+            raise.setPackage(getPackageName());
+            sendBroadcast(raise);
         }
     }
 

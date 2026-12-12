@@ -294,6 +294,7 @@ public class overlayservice extends AccessibilityService
         cmd.addAction(notificationobserver.ACTION_AOD_SHOWN);
         cmd.addAction(notificationobserver.ACTION_AOD_GONE);
         cmd.addAction(notificationobserver.ACTION_WAKE);
+        cmd.addAction(notificationobserver.ACTION_RAISE);
         cmd.addAction(ACTION_ALARM_END);
         cmd.addAction(ACTION_ALARM_DRIFT);
         cmd.addAction(ACTION_ALARM_CLOCK);
@@ -367,6 +368,7 @@ public class overlayservice extends AccessibilityService
                 h.removeCallbacks(relockWatch);
                 h.removeCallbacks(evaluateRunnable);
                 h.postDelayed(evaluateRunnable, 450L); // let the system settle into doze
+                scheduleRaise();
             }
             else if (Intent.ACTION_SCREEN_ON.equals(a))
             {
@@ -457,6 +459,9 @@ public class overlayservice extends AccessibilityService
                     break;
                 case notificationobserver.ACTION_HIDE:
                     stopBurst(false, "cmdHide");
+                    break;
+                case notificationobserver.ACTION_RAISE:
+                    scheduleRaise();
                     break;
                 case notificationobserver.ACTION_REEVAL:
                     reevaluate();
@@ -1350,6 +1355,63 @@ public class overlayservice extends AccessibilityService
         cancelAlarm(ACTION_ALARM_END, REQ_ALARM_END);
         cancelAlarm(ACTION_ALARM_DRIFT, REQ_ALARM_DRIFT);
         cancelAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK);
+    }
+
+    // ---- stay on top of other AOD overlays -------------------------------------
+
+    /*
+     * Our window is added once and then only shown/hidden. Another app that
+     * draws its own AOD as an accessibility overlay (Essentials' music glance,
+     * for one) adds its window when the screen goes off or the music starts,
+     * and among overlays of the same type the newest one is on top: its black
+     * background then hides our icons. Adding our window again puts it back
+     * on top. Two passes, because the other app may add its window a moment
+     * after us (fade-in, media session lookup).
+     */
+    private static final long RAISE_FIRST_MS = 900L;
+    private static final long RAISE_SECOND_MS = 2500L;
+
+    private final Runnable raiseRunnable = this::raiseWindow;
+    private final Runnable raiseAgainRunnable = this::raiseWindow;
+
+    private void scheduleRaise()
+    {
+        if (!Prefs.stayOnTop(this) || screenOn) { return; }
+        h.removeCallbacks(raiseRunnable);
+        h.removeCallbacks(raiseAgainRunnable);
+        briefCpu(RAISE_SECOND_MS + 500L);
+        h.postDelayed(raiseRunnable, RAISE_FIRST_MS);
+        h.postDelayed(raiseAgainRunnable, RAISE_SECOND_MS);
+    }
+
+    private void raiseWindow()
+    {
+        if (!Prefs.stayOnTop(this) || screenOn || takeoverActive) { return; }
+        if (view == null || !viewAdded) { return; }
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) view.getLayoutParams();
+        if (lp == null) { return; }
+        try
+        {
+            wm.removeViewImmediate(view);
+            viewAdded = false;
+            wm.addView(view, lp);
+            viewAdded = true;
+            Dbg.log("overlay", "raised above other overlays " + state());
+        }
+        catch (Exception e)
+        {
+            Log.w(TAG, "raise: " + e);
+            if (!viewAdded)
+            {
+                // never stay without a window: rebuild it from scratch
+                view = null;
+                buildWindow();
+                refreshGeometry();
+                applyAppearance();
+            }
+        }
+        syncOverlay();
+        briefDraw(600L);
     }
 
     /** An alarm guarantees the CPU only while the receiver runs; drawing a

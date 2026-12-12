@@ -24,6 +24,7 @@ public final class Prefs
     public static final String CANVAS_FALLBACK = "canvas_fallback"; // dim activity canvas, phones without AOD
     public static final String BLACKOUT_FULL = "blackout_full";     // also cover the bottom third
     public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
+    public static final String STAY_ON_TOP = "stay_on_top";         // re-raise over other apps' AOD overlays
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
 
     // ---- appearance -----------------------------------------------------
@@ -173,6 +174,13 @@ public final class Prefs
     /** Off by default. On: the screen-off overlay stays transparent, so the
      *  phone's own always-on clock shows and only the items are drawn on top. */
     public static boolean showStockAod(Context c) { return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
+    /** Off by default. On (only with showStockAod): after the screen goes off
+     *  and after each new notification, the window is added again so it sits
+     *  above an AOD drawn by another app (e.g. Essentials) as an overlay. */
+    public static boolean stayOnTop(Context c)
+    {
+        return showStockAod(c) && get(c).getBoolean(STAY_ON_TOP, SettingsSchema.defBool(STAY_ON_TOP));
+    }
 
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }
     public static String anim(Context c) { return get(c).getString(ANIM, SettingsSchema.defString(ANIM)); }

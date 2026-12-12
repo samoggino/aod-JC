@@ -27,6 +27,8 @@
     <string name="ui_badge_new">Nuovo</string>
     <string name="ui_mode_offset">Icone sotto il bordo alto: %1$d dp</string>
     <string name="ui_mode_offset_sum">Sposta le icone appena sotto l\'orologio del telefono, poi controlla a schermo spento.</string>
+    <string name="ui_stay_on_top">Sopra altri AOD (es. Essentials)</string>
+    <string name="ui_stay_on_top_sum">Se un\'altra app disegna il suo AOD (es. Essentials con la musica), le icone di AoD restano sopra.</string>
     <string name="ui_warn_two_clocks">Anche l\'orologio di AoD \u00e8 attivo: vedresti due orologi.</string>
     <string name="ui_warn_two_clocks_fix">Spegni l\'orologio di AoD</string>
     <string name="ui_warn_style">Lo stile non \u00e8 \"Icone delle app\", quindi le icone non vengono disegnate.</string>

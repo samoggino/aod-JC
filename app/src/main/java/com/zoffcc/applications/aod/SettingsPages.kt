@@ -444,6 +444,12 @@ private fun ModeCard(store: PrefStore) {
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
             )
+            RowDivider()
+            PrefSwitch(
+                store, Prefs.STAY_ON_TOP,
+                stringResource(R.string.ui_stay_on_top),
+                stringResource(R.string.ui_stay_on_top_sum),
+            )
             if (store.string(Prefs.STYLE) != Prefs.STYLE_ICONS) {
                 FixRow(stringResource(R.string.ui_warn_style), stringResource(R.string.ui_warn_style_fix)) {
                     store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
