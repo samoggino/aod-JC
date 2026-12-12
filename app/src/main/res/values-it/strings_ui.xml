@@ -173,7 +173,7 @@
     <string name="ui_dnd">Rispetta Non disturbare</string>
     <string name="ui_dnd_sum">Niente viene mostrato con Non disturbare attivo</string>
     <string name="ui_battery_light">Luce della batteria</string>
-    <string name="ui_battery_light_sum">Luce per ricarica, carica completa e batteria scarica</string>
+    <string name="ui_battery_light_sum">Ricarica, carica completa e batteria scarica: una luce, o un punto colorato sotto le icone</string>
     <string name="ui_filter">Quali app</string>
     <string name="ui_filter_all">Tutte le app</string>
     <string name="ui_filter_selected">Solo le app che scelgo</string>
