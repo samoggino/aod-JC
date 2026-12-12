@@ -256,6 +256,7 @@ public class GlowRendererView extends View
      */
     public void setIcons(List<Bitmap> list, int[] counts, IconLayout cfg)
     {
+        int before = icons == null ? 0 : iconCount;
         this.icons = (list == null || list.isEmpty()) ? null : new ArrayList<>(list);
         this.iconCounts = counts;
         this.iconCfg = cfg == null ? new IconLayout() : cfg;
@@ -265,8 +266,30 @@ public class GlowRendererView extends View
         countAscent = -fm.ascent;
         countDescent = fm.descent;
         layoutIcons();
+        // newest first: icons that were not there before fade in briefly
+        if (iconCount > before)
+        {
+            fadeCount = iconCount - before;
+            fadeStart = SystemClock.elapsedRealtime();
+        }
         refreshClock();
         invalidate();
+    }
+
+    // Fade-in of newly added icons: a few frames once per change, drawn while
+    // the caller still holds its short draw lock; nothing runs afterwards.
+    private static final long FADE_MS = 350L;
+    private int fadeCount = 0;
+    private long fadeStart = 0L;
+
+    /** 0..255 alpha of icon i, or 255 when it is not fading. */
+    private int fadeAlpha(int i)
+    {
+        if (i >= fadeCount) { return 255; }
+        long t = SystemClock.elapsedRealtime() - fadeStart;
+        if (t >= FADE_MS) { fadeCount = 0; return 255; }
+        postInvalidateOnAnimation();
+        return (int) (255 * Math.max(0L, t) / FADE_MS);
     }
 
     /** Color of the battery dot under the icons (charging, full, low), or 0
@@ -495,7 +518,10 @@ public class GlowRendererView extends View
                 canvas.drawRoundRect(iconRect, corner + pad, corner + pad, platePaint);
             }
             iconRect.set(x, y, x + iconPx, y + iconPx);
+            int alpha = fadeAlpha(i);
+            if (alpha < 255) { iconPaint.setAlpha(alpha); }
             canvas.drawBitmap(b, null, iconRect, iconPaint);
+            if (alpha < 255) { iconPaint.setAlpha(255); }
 
             if (iconCfg.count && iconCounts != null && i < iconCounts.length)
             {
