@@ -1165,9 +1165,11 @@ private fun AdvancedPage(store: PrefStore, log: String) {
         PrefSwitch(store, Prefs.BLACKOUT_FULL, stringResource(R.string.ui_blackout),
             stringResource(R.string.ui_blackout_sum))
     }
-    var showLog by rememberSaveable { mutableStateOf(false) }
+    // UI state only ("sec_open_" keys are never exported): the log stays open
+    // across visits until it is switched off.
+    val showLog = store.bool("sec_open_log")
     SettingsGroup(null) {
-        SwitchRow(stringResource(R.string.ui_log), checked = showLog, onChange = { showLog = it },
+        SwitchRow(stringResource(R.string.ui_log), checked = showLog, onChange = { store.set("sec_open_log", it) },
             icon = Icons.Outlined.BugReport)
         if (showLog) {
             Text(
