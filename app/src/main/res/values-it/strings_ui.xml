@@ -266,4 +266,7 @@
     <string name="color_blue">Blu</string>
     <string name="color_white">Bianco</string>
     <string name="on">ATTIVO</string>
+    <string name="ui_tile_on">Attivo</string>
+    <string name="ui_tile_off">Spento</string>
+    <string name="ui_tile_needs_access">Serve l\'accessibilit\u00e0</string>
 </resources>
