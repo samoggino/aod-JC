@@ -155,12 +155,14 @@ public class notificationobserver extends NotificationListenerService
         try { if (focusReceiver != null) { unregisterReceiver(focusReceiver); } }
         catch (Exception ignored) {}
         focusReceiver = null;
+        scheduleAgeAlarm(Long.MAX_VALUE);
     }
 
     @Override
     public void onDestroy()
     {
         handler.removeCallbacksAndMessages(null);
+        scheduleAgeAlarm(Long.MAX_VALUE);
         super.onDestroy();
     }
 
@@ -632,6 +634,7 @@ public class notificationobserver extends NotificationListenerService
             {
                 list.addAll(items.values());
             }
+            dropOld(list);
             // newest first
             java.util.Collections.sort(list, (a, b) -> Long.compare(b.postTime, a.postTime));
         }
@@ -657,6 +660,51 @@ public class notificationobserver extends NotificationListenerService
                 + " convos=" + convos.size()
                 + " newest=" + (list.isEmpty() ? "-" : list.get(0).key)
                 + " summaryNumbers=" + numbers);
+    }
+
+    // ---- icon age limit -----------------------------------------------------------------
+
+    private final android.app.AlarmManager.OnAlarmListener ageAlarm = this::publish;
+    private boolean ageAlarmSet = false;
+
+    /**
+     * Optional (off by default): leave out notifications posted more than N
+     * hours ago. Only the post time is read. Battery events never expire.
+     * An alarm re-publishes when the next icon reaches the limit.
+     */
+    private void dropOld(ArrayList<NotificationItem> list)
+    {
+        long maxAge = Prefs.iconMaxAgeH(this) * 3600000L;
+        long next = Long.MAX_VALUE;
+        if (maxAge > 0)
+        {
+            long now = System.currentTimeMillis();
+            java.util.Iterator<NotificationItem> it = list.iterator();
+            while (it.hasNext())
+            {
+                NotificationItem i = it.next();
+                if (i.batteryEvent || i.postTime <= 0) { continue; }
+                long expires = i.postTime + maxAge;
+                if (expires <= now) { it.remove(); }
+                else if (expires < next) { next = expires; }
+            }
+        }
+        scheduleAgeAlarm(next);
+    }
+
+    private void scheduleAgeAlarm(long at)
+    {
+        try
+        {
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+            if (ageAlarmSet) { am.cancel(ageAlarm); ageAlarmSet = false; }
+            if (at == Long.MAX_VALUE) { return; }
+            // a few minutes late is fine; no exact-alarm permission needed
+            am.setWindow(android.app.AlarmManager.RTC_WAKEUP, at + 1000, 5 * 60 * 1000L,
+                    "aod:icon-age", ageAlarm, handler);
+            ageAlarmSet = true;
+        }
+        catch (Exception e) { Log.w(TAG, "age alarm: " + e); }
     }
 
     // ---- night boundary alarm ---------------------------------------------------------

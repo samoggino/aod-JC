@@ -110,6 +110,12 @@
     <string name="ui_icon_convo">Separate priority conversations</string>
     <string name="ui_icon_convo_sum">Android 11+: a priority conversation gets its own icon with the contact\'s picture</string>
     <string name="ui_icon_max">At most %1$d icons</string>
+    <string name="ui_icon_age_off">Show notifications of any age</string>
+    <string name="ui_icon_age_sum">Hide icons of notifications older than this. Left end: off</string>
+    <plurals name="ui_icon_age">
+        <item quantity="one">Hide after %1$d hour</item>
+        <item quantity="other">Hide after %1$d hours</item>
+    </plurals>
     <string name="ui_g_counters">Counters</string>
     <string name="ui_count">Show the number</string>
     <string name="ui_count_sum">How many notifications each app has, under its icon</string>
