@@ -139,7 +139,8 @@ public final class SettingsSchema
 
     /** Keys that exist in the store but are deliberately not part of a backup. */
     public static final String[] NOT_EXPORTED = {
-            Prefs.ACCESS_SEEN, Prefs.SEEN_PKGS, Prefs.IGNORE_PERSISTENT, Prefs.BRIGHTNESS
+            Prefs.ACCESS_SEEN, Prefs.SEEN_PKGS, Prefs.IGNORE_PERSISTENT, Prefs.BRIGHTNESS,
+            Prefs.SIM_ICONS   // test simulation, never restored
     };
 
     /**
