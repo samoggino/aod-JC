@@ -61,6 +61,7 @@ public final class SettingsSchema
             b(Prefs.DOUBLE_TAP_WAKE, false), b(Prefs.CLEAR_ON_UNLOCK, false),
             b(Prefs.RELIGHT_RELOCK, true), b(Prefs.CANVAS_FALLBACK, false),
             b(Prefs.BLACKOUT_FULL, true), b(Prefs.SHOW_STOCK_AOD, false),
+            b(Prefs.STAY_ON_TOP, false),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),
@@ -79,7 +80,8 @@ public final class SettingsSchema
             // suppression
             b(Prefs.NIGHT, false), i(Prefs.NIGHT_START, 0, 1439, 23 * 60),
             i(Prefs.NIGHT_END, 0, 1439, 7 * 60),
-            b(Prefs.RESPECT_DND, true), b(Prefs.BATTERY_LIGHT, false),
+            b(Prefs.RESPECT_DND, true), b(Prefs.HIDE_IN_FOCUS, false),
+            b(Prefs.BATTERY_LIGHT, false),
             s(Prefs.PERSISTENT_MODE, PersistentPolicy.CALLS_APPS,
                     PersistentPolicy.NONE, PersistentPolicy.CALLS,
                     PersistentPolicy.CALLS_APPS, PersistentPolicy.ALL),
@@ -107,6 +109,7 @@ public final class SettingsSchema
             i(Prefs.ICON_PER_ROW, 0, 8, 0), i(Prefs.ICON_GAP_DP, 0, 64, 12),
             i(Prefs.ICON_ROW_GAP_DP, 0, 96, 12),
             i(Prefs.ICON_MAX, 1, 24, 12), b(Prefs.ICON_CLIP, true),
+            i(Prefs.ICON_MAX_AGE_H, 0, 24, 0), i(Prefs.LOW_BAT_PAUSE, 0, 50, 0),
             // counters
             b(Prefs.ICON_COUNT, true), b(Prefs.ICON_COUNT_ALWAYS, false),
             i(Prefs.ICON_COUNT_SIZE_DP, 10, 28, 13),
@@ -139,7 +142,8 @@ public final class SettingsSchema
 
     /** Keys that exist in the store but are deliberately not part of a backup. */
     public static final String[] NOT_EXPORTED = {
-            Prefs.ACCESS_SEEN, Prefs.SEEN_PKGS, Prefs.IGNORE_PERSISTENT, Prefs.BRIGHTNESS
+            Prefs.ACCESS_SEEN, Prefs.SEEN_PKGS, Prefs.IGNORE_PERSISTENT, Prefs.BRIGHTNESS,
+            Prefs.SIM_ICONS   // test simulation, never restored
     };
 
     /**

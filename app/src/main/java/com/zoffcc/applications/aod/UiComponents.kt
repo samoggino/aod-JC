@@ -9,7 +9,15 @@ import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -169,6 +177,37 @@ fun RowDivider() {
     )
 }
 
+/** Text of the setting a search result pointed at, or null. */
+val LocalHighlight = compositionLocalOf<String?> { null }
+
+/**
+ * After a search, the row whose title or summary is the hit scrolls into
+ * view and pulses twice (like Pixel's settings search).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.searchHighlight(vararg texts: String?): Modifier {
+    val target = LocalHighlight.current
+    val hit = !target.isNullOrEmpty() &&
+        texts.any { it != null && it.startsWith(target, ignoreCase = true) }
+    val requester = remember { BringIntoViewRequester() }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(hit, target) {
+        if (!hit) return@LaunchedEffect
+        kotlinx.coroutines.delay(400)
+        requester.bringIntoView()
+        repeat(2) {
+            alpha.animateTo(0.30f, tween(300))
+            alpha.animateTo(0.08f, tween(400))
+        }
+        alpha.animateTo(0f, tween(700))
+    }
+    val color = MaterialTheme.colorScheme.primary
+    return this
+        .bringIntoViewRequester(requester)
+        .background(color.copy(alpha = alpha.value))
+}
+
 private val rowColors
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
@@ -183,7 +222,7 @@ fun SwitchRow(
 ) {
     ListItem(
         colors = rowColors,
-        modifier = Modifier.selectable(
+        modifier = Modifier.searchHighlight(title, summary).selectable(
             selected = checked,
             enabled = enabled,
             role = Role.Switch,
@@ -212,7 +251,7 @@ fun ChoiceRow(
     val current = choices.firstOrNull { it.value == selected } ?: choices.first()
     ListItem(
         colors = rowColors,
-        modifier = Modifier.clickable(enabled = enabled) { open = true },
+        modifier = Modifier.searchHighlight(title, *choices.flatMap { listOf(it.label, it.summary) }.toTypedArray()).clickable(enabled = enabled) { open = true },
         leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
         headlineContent = { Text(title) },
         supportingContent = {
@@ -282,7 +321,7 @@ fun SliderRow(
     endLabel: String? = null,
 ) {
     val last = (count - 1).coerceAtLeast(1)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.searchHighlight(label, summary).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
             label,
             style = MaterialTheme.typography.bodyLarge,
@@ -401,7 +440,7 @@ fun ActionRow(
 ) {
     ListItem(
         colors = rowColors,
-        modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
+        modifier = Modifier.searchHighlight(title, summary).clickable(enabled = enabled, onClick = onClick),
         leadingContent = icon?.let {
             {
                 Icon(

@@ -68,6 +68,9 @@ public class notificationobserver extends NotificationListenerService
     public static final String ACTION_AOD_SHOWN = "com.zoffcc.applications.aod.AOD_SHOWN";
     public static final String ACTION_AOD_GONE = "com.zoffcc.applications.aod.AOD_GONE";
     public static final String ACTION_WAKE = "com.zoffcc.applications.aod.WAKE";
+    /** any notification was posted: another app may have just put its own
+     *  AOD overlay above ours (e.g. Essentials when music starts) */
+    public static final String ACTION_RAISE = "com.zoffcc.applications.aod.RAISE";
     public static final String EXTRA_ITEMS = "items";
     public static final String EXTRA_APP_NUMBERS = "app_numbers";
     /** true while a screen-takeover notification (incoming call, alarm) is active */
@@ -92,7 +95,12 @@ public class notificationobserver extends NotificationListenerService
     private PowerManager.WakeLock briefLock;
     private battery_receiver batteryReceiver;
     private command_receiver commandReceiver;
+    private focus_receiver focusReceiver;
+    /** Focus mode (apps paused) seen on the last scan; only kept while the option is on */
+    private volatile boolean focusActive = false;
     private String batteryState = "";
+    /** Battery below the "pause on low battery" level and not plugged in: nothing is drawn */
+    private volatile boolean lowBatPaused = false;
     private boolean connected = false;
 
     private final Runnable publishRunnable = new Runnable()
@@ -116,6 +124,7 @@ public class notificationobserver extends NotificationListenerService
         briefLock.setReferenceCounted(false);
 
         syncBatteryReceiver();
+        syncFocusReceiver();
 
         commandReceiver = new command_receiver();
         IntentFilter cf = new IntentFilter();
@@ -145,12 +154,17 @@ public class notificationobserver extends NotificationListenerService
         try { if (commandReceiver != null) { unregisterReceiver(commandReceiver); } }
         catch (Exception ignored) {}
         commandReceiver = null;
+        try { if (focusReceiver != null) { unregisterReceiver(focusReceiver); } }
+        catch (Exception ignored) {}
+        focusReceiver = null;
+        scheduleAgeAlarm(Long.MAX_VALUE);
     }
 
     @Override
     public void onDestroy()
     {
         handler.removeCallbacksAndMessages(null);
+        scheduleAgeAlarm(Long.MAX_VALUE);
         super.onDestroy();
     }
 
@@ -170,6 +184,13 @@ public class notificationobserver extends NotificationListenerService
         {
             handler.removeCallbacks(publishRunnable);
             handler.post(publishRunnable);
+        }
+        if (Prefs.stayOnTop(this) && !getPackageName().equals(sbn.getPackageName()))
+        {
+            // package-free signal: the overlay decides (screen off only)
+            Intent raise = new Intent(ACTION_RAISE);
+            raise.setPackage(getPackageName());
+            sendBroadcast(raise);
         }
     }
 
@@ -209,26 +230,77 @@ public class notificationobserver extends NotificationListenerService
     }
 
     /**
+     * Focus mode pauses apps; the system announces it with
+     * ACTION_PACKAGES_SUSPENDED / UNSUSPENDED (protected broadcasts, delivered
+     * to runtime receivers even when not exported). The receiver exists only
+     * while "Hide in Focus mode" is on.
+     */
+    private void syncFocusReceiver()
+    {
+        boolean want = Prefs.hideInFocus(this);
+        if (want && focusReceiver == null)
+        {
+            focusReceiver = new focus_receiver();
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_PACKAGES_SUSPENDED);
+            f.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);
+            androidx.core.content.ContextCompat.registerReceiver(this, focusReceiver, f,
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+            Dbg.log("observer", "focus receiver: registered");
+        }
+        else if (!want && focusReceiver != null)
+        {
+            try { unregisterReceiver(focusReceiver); } catch (Exception ignored) {}
+            focusReceiver = null;
+            Dbg.log("observer", "focus receiver: unregistered");
+        }
+        focusActive = want && FocusMode.anyAppPaused(this);
+    }
+
+    private class focus_receiver extends BroadcastReceiver
+    {
+        @Override
+        public void onReceive(Context context, Intent intent)
+        {
+            boolean now = FocusMode.anyAppPaused(context);
+            Dbg.log("observer", "focus: " + intent.getAction() + " active=" + now);
+            if (now != focusActive)
+            {
+                focusActive = now;
+                handler.removeCallbacks(publishRunnable);
+                handler.post(publishRunnable);
+            }
+        }
+    }
+
+    /**
      * ACTION_BATTERY_CHANGED is broadcast on every level and charge change.
      * Listening to it while the battery light is switched off only wakes this
      * process for nothing, so the receiver exists only when it is used.
      */
     private void syncBatteryReceiver()
     {
-        boolean want = Prefs.batteryLight(this);
+        boolean want = Prefs.batteryLight(this) || Prefs.lowBatPause(this) > 0;
+        IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         if (want && batteryReceiver == null)
         {
             batteryReceiver = new battery_receiver();
-            IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
             Intent sticky = registerReceiver(batteryReceiver, f);
             if (sticky != null) { handleBattery(sticky); }
-            Dbg.log("observer", "battery receiver: registered (battery light on)");
+            Dbg.log("observer", "battery receiver: registered");
         }
-        else if (!want && batteryReceiver != null)
+        else if (want)
+        {
+            // options changed: apply them to the last known battery state now
+            Intent sticky = registerReceiver(null, f);
+            if (sticky != null) { handleBattery(sticky); }
+        }
+        else if (batteryReceiver != null)
         {
             try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
             batteryReceiver = null;
             batteryState = "";
+            lowBatPaused = false;
             // take any battery light that is on screen off again
             synchronized (items)
             {
@@ -497,6 +569,15 @@ public class notificationobserver extends NotificationListenerService
             boolean charging = plugged != 0 && status == BatteryManager.BATTERY_STATUS_CHARGING;
             boolean full = plugged != 0 && (status == BatteryManager.BATTERY_STATUS_FULL || pct >= 100);
             boolean low = plugged == 0 && pct <= 15;
+            int pauseAt = Prefs.lowBatPause(this);
+            boolean paused = pauseAt > 0 && plugged == 0 && pct < pauseAt;
+            if (paused != lowBatPaused)
+            {
+                lowBatPaused = paused;
+                Dbg.log("observer", "lowBatPaused=" + paused + " (" + pct + "% < " + pauseAt + "%)");
+                handler.removeCallbacks(publishRunnable);
+                handler.post(publishRunnable);
+            }
 
             String newState = !Prefs.batteryLight(this) ? "" : full ? PKG_FULL : charging ? PKG_CHARGING : low ? PKG_LOW : "";
             if (newState.equals(batteryState)) { return; }
@@ -565,12 +646,13 @@ public class notificationobserver extends NotificationListenerService
     private void publish()
     {
         ArrayList<NotificationItem> list = new ArrayList<>();
-        if (!dndSuppressed())
+        if (!dndSuppressed() && !focusActive && !lowBatPaused)
         {
             synchronized (items)
             {
                 list.addAll(items.values());
             }
+            dropOld(list);
             // newest first
             java.util.Collections.sort(list, (a, b) -> Long.compare(b.postTime, a.postTime));
         }
@@ -592,9 +674,56 @@ public class notificationobserver extends NotificationListenerService
         Log.i(TAG, "publish: " + list.size() + " item(s)");
         Dbg.log("observer", "publish n=" + list.size() + " takeover=" + takeover.active()
                 + " dnd=" + dndSuppressed()
+                + " focus=" + focusActive
+                + " lowBat=" + lowBatPaused
                 + " convos=" + convos.size()
                 + " newest=" + (list.isEmpty() ? "-" : list.get(0).key)
                 + " summaryNumbers=" + numbers);
+    }
+
+    // ---- icon age limit -----------------------------------------------------------------
+
+    private final android.app.AlarmManager.OnAlarmListener ageAlarm = this::publish;
+    private boolean ageAlarmSet = false;
+
+    /**
+     * Optional (off by default): leave out notifications posted more than N
+     * hours ago. Only the post time is read. Battery events never expire.
+     * An alarm re-publishes when the next icon reaches the limit.
+     */
+    private void dropOld(ArrayList<NotificationItem> list)
+    {
+        long maxAge = Prefs.iconMaxAgeH(this) * 3600000L;
+        long next = Long.MAX_VALUE;
+        if (maxAge > 0)
+        {
+            long now = System.currentTimeMillis();
+            java.util.Iterator<NotificationItem> it = list.iterator();
+            while (it.hasNext())
+            {
+                NotificationItem i = it.next();
+                if (i.batteryEvent || i.postTime <= 0) { continue; }
+                long expires = i.postTime + maxAge;
+                if (expires <= now) { it.remove(); }
+                else if (expires < next) { next = expires; }
+            }
+        }
+        scheduleAgeAlarm(next);
+    }
+
+    private void scheduleAgeAlarm(long at)
+    {
+        try
+        {
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+            if (ageAlarmSet) { am.cancel(ageAlarm); ageAlarmSet = false; }
+            if (at == Long.MAX_VALUE) { return; }
+            // a few minutes late is fine; no exact-alarm permission needed
+            am.setWindow(android.app.AlarmManager.RTC_WAKEUP, at + 1000, 5 * 60 * 1000L,
+                    "aod:icon-age", ageAlarm, handler);
+            ageAlarmSet = true;
+        }
+        catch (Exception e) { Log.w(TAG, "age alarm: " + e); }
     }
 
     // ---- night boundary alarm ---------------------------------------------------------
@@ -654,9 +783,10 @@ public class notificationobserver extends NotificationListenerService
             }
             else if (ACTION_REEVAL.equals(a))
             {
-                syncBatteryReceiver();
-                iconColorCache.clear();
                 batteryState = "";
+                syncBatteryReceiver();
+                syncFocusReceiver();
+                iconColorCache.clear();
                 reloadActive();
                 handler.removeCallbacks(publishRunnable);
                 handler.post(publishRunnable);

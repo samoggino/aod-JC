@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -150,7 +151,9 @@ fun AodApp(
 ) {
     var pageName by rememberSaveable { mutableStateOf(startPage.name) }
     val page = Page.valueOf(pageName)
-    BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name }
+    // the setting a search result pointed at, highlighted on its page
+    var highlight by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name; highlight = null }
     androidx.compose.runtime.CompositionLocalProvider(LocalNotifPkgs provides items.distinct()) {
 
     AnimatedContent(
@@ -159,10 +162,13 @@ fun AodApp(
         label = "page",
     ) { p ->
         if (p == Page.HOME) {
-            HomeScreen(store, perms, items, actions) { pageName = it.name }
+            HomeScreen(store, perms, items, actions,
+                openHit = { pg, text -> highlight = text; pageName = pg.name },
+            ) { pageName = it.name; highlight = null }
         } else {
             val cat = CATEGORIES.first { it.page == p }
-            SubScreen(stringResource(cat.title), onBack = { pageName = Page.HOME.name }) {
+            SubScreen(stringResource(cat.title), onBack = { pageName = Page.HOME.name; highlight = null }) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalHighlight provides highlight) {
                 when (p) {
                     Page.STYLE -> StylePage(store)
                     Page.ICONS -> IconsPage(store)
@@ -175,6 +181,7 @@ fun AodApp(
                     Page.BACKUP -> BackupPage(actions)
                     Page.ADVANCED -> AdvancedPage(store, log)
                     Page.HOME -> Unit
+                }
                 }
             }
         }
@@ -221,6 +228,7 @@ private fun HomeScreen(
     perms: Perms,
     items: List<String>,
     actions: UiActions,
+    openHit: (Page, String) -> Unit,
     open: (Page) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -271,7 +279,7 @@ private fun HomeScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (query.isNotBlank()) {
-                SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), open)
+                SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), openHit)
             } else {
             SetupCard(perms, actions)
             MasterCard(store)
@@ -444,6 +452,19 @@ private fun ModeCard(store: PrefStore) {
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
             )
+            if (!PixelLook.applied(store)) {
+                FixRow(
+                    stringResource(R.string.ui_pixel_look),
+                    stringResource(R.string.ui_pixel_look_fix),
+                    Icons.Outlined.AutoAwesome,
+                ) { PixelLook.apply(store) }
+            }
+            RowDivider()
+            PrefSwitch(
+                store, Prefs.STAY_ON_TOP,
+                stringResource(R.string.ui_stay_on_top),
+                stringResource(R.string.ui_stay_on_top_sum),
+            )
             if (store.string(Prefs.STYLE) != Prefs.STYLE_ICONS) {
                 FixRow(stringResource(R.string.ui_warn_style), stringResource(R.string.ui_warn_style_fix)) {
                     store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
@@ -458,10 +479,45 @@ private fun ModeCard(store: PrefStore) {
     }
 }
 
+/**
+ * Icon look that sits naturally under the Pixel's own AOD clock: small,
+ * tight, centred, no plates or badges. Only size and spacing are touched;
+ * position (the offset slider above) and colors stay the user's.
+ */
+private object PixelLook {
+    private val ints = listOf(
+        Prefs.ICON_SIZE_DP to 24,
+        Prefs.ICON_GAP_DP to 8,
+        Prefs.ICON_ROW_GAP_DP to 8,
+        Prefs.ICON_OFFSET_X_DP to 0,
+        Prefs.ICON_PER_ROW to 0,
+        Prefs.ICON_COUNT_SIZE_DP to 11,
+    )
+    private val bools = listOf(
+        Prefs.ICON_PLATE to false,
+        Prefs.ICON_CENTER_H to true,
+        Prefs.ICON_LAST_ROW_CENTER to true,
+        Prefs.ICON_COUNT_BADGE to false,
+    )
+
+    fun applied(store: PrefStore) =
+        ints.all { (k, v) -> store.int(k) == v } && bools.all { (k, v) -> store.bool(k) == v }
+
+    fun apply(store: PrefStore) {
+        ints.forEach { (k, v) -> store.set(k, v) }
+        bools.forEach { (k, v) -> store.set(k, v) }
+    }
+}
+
 @Composable
-private fun FixRow(text: String, fix: String, onFix: () -> Unit) {
+private fun FixRow(
+    text: String,
+    fix: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Warning,
+    onFix: () -> Unit,
+) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-        NoteRow(text, Icons.Outlined.Warning)
+        NoteRow(text, icon)
         FilledTonalButton(onClick = onFix, modifier = Modifier.padding(start = 32.dp)) { Text(fix) }
     }
 }
@@ -577,6 +633,13 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
                 Text(stringResource(R.string.ui_hide))
             }
         }
+        SwitchRow(
+            stringResource(R.string.ui_sim),
+            stringResource(R.string.ui_sim_sum),
+            checked = store.let { it.tick; Prefs.simIcons(ctx) },
+            onChange = { store.set(Prefs.SIM_ICONS, it) },
+            icon = Icons.Outlined.Science,
+        )
     }
     val pkg = colorFor
     if (pkg != null) {
@@ -625,6 +688,8 @@ private fun StylePage(store: PrefStore) {
         RowDivider()
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.searchHighlight(
+                stringResource(R.string.ui_fixed_color), stringResource(R.string.ui_fixed_color_sum)),
             headlineContent = { Text(stringResource(R.string.ui_fixed_color)) },
             supportingContent = { Text(stringResource(R.string.ui_fixed_color_sum)) },
         )
@@ -720,6 +785,14 @@ private fun IconsPage(store: PrefStore) {
         )
         RowDivider()
         IntPrefSlider(store, Prefs.ICON_MAX, 1, 24, label = { stringResource(R.string.ui_icon_max, it) })
+        RowDivider()
+        IntPrefSlider(
+            store, Prefs.ICON_MAX_AGE_H, 0, 24,
+            label = { if (it == 0) stringResource(R.string.ui_icon_age_off)
+                      else ctx.resources.getQuantityString(R.plurals.ui_icon_age, it, it) },
+            summary = stringResource(R.string.ui_icon_age_sum),
+            onChanged = { store.reeval() },
+        )
         RowDivider()
         PrefSwitch(store, Prefs.ICON_PLATE, stringResource(R.string.ui_icon_plate),
             stringResource(R.string.ui_icon_plate_sum))
@@ -910,6 +983,9 @@ private fun WhenPage(store: PrefStore) {
         RowDivider()
         PrefSwitch(store, Prefs.RESPECT_DND, stringResource(R.string.ui_dnd), stringResource(R.string.ui_dnd_sum))
         RowDivider()
+        PrefSwitch(store, Prefs.HIDE_IN_FOCUS, stringResource(R.string.ui_focus),
+            stringResource(R.string.ui_focus_sum), onChanged = { store.reeval() })
+        RowDivider()
         PrefSwitch(store, Prefs.BATTERY_LIGHT, stringResource(R.string.ui_battery_light),
             stringResource(R.string.ui_battery_light_sum))
     }
@@ -1015,6 +1091,14 @@ private fun BatteryPage(store: PrefStore) {
         val stock = store.bool(Prefs.SHOW_STOCK_AOD)
         PrefSwitch(store, Prefs.AWAKE_PANEL, stringResource(R.string.ui_awake),
             stringResource(if (stock) R.string.ui_not_with_stock else R.string.ui_awake_sum), enabled = !stock)
+        RowDivider()
+        IntPrefSlider(
+            store, Prefs.LOW_BAT_PAUSE, 0, 50,
+            label = { if (it == 0) stringResource(R.string.ui_low_bat_off)
+                      else stringResource(R.string.ui_low_bat, it) },
+            summary = stringResource(R.string.ui_low_bat_sum),
+            onChanged = { store.reeval() },
+        )
     }
     SettingsGroup(stringResource(R.string.ui_g_burnin)) {
         val shift = store.bool(Prefs.ICON_SHIFT)
@@ -1098,9 +1182,11 @@ private fun AdvancedPage(store: PrefStore, log: String) {
         PrefSwitch(store, Prefs.BLACKOUT_FULL, stringResource(R.string.ui_blackout),
             stringResource(R.string.ui_blackout_sum))
     }
-    var showLog by rememberSaveable { mutableStateOf(false) }
+    // UI state only ("sec_open_" keys are never exported): the log stays open
+    // across visits until it is switched off.
+    val showLog = store.bool("sec_open_log")
     SettingsGroup(null) {
-        SwitchRow(stringResource(R.string.ui_log), checked = showLog, onChange = { showLog = it },
+        SwitchRow(stringResource(R.string.ui_log), checked = showLog, onChange = { store.set("sec_open_log", it) },
             icon = Icons.Outlined.BugReport)
         if (showLog) {
             Text(
@@ -1118,12 +1204,12 @@ private fun AdvancedPage(store: PrefStore, log: String) {
 /** Every label and explanation of each page, for the settings search. */
 private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.STYLE to listOf(R.string.ui_g_style, R.string.ui_style, R.string.ui_style_icons, R.string.ui_style_icons_sum, R.string.ui_style_ring, R.string.ui_style_ring_sum, R.string.ui_style_edge, R.string.ui_style_edge_sum, R.string.ui_style_dot, R.string.ui_style_dot_sum, R.string.ui_g_color, R.string.ui_auto_color, R.string.ui_auto_color_sum, R.string.ui_fixed_color, R.string.ui_fixed_color_sum, R.string.ui_g_anim, R.string.ui_g_anim_sum, R.string.ui_anim, R.string.ui_anim_pulse, R.string.ui_anim_rotate, R.string.ui_anim_flash, R.string.ui_anim_steady, R.string.ui_speed, R.string.ui_stroke, R.string.ui_eco, R.string.ui_eco_sum),
-    Page.ICONS to listOf(R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
+    Page.ICONS to listOf(R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
     Page.POSITION to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),
     Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_g_time, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
     Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
     Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps),
-    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
+    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
     Page.RING to listOf(R.string.ui_ring_note, R.string.ui_detect, R.string.ui_detect_sum, R.string.ui_ring_x, R.string.ui_ring_y, R.string.ui_ring_scale),
     Page.BACKUP to listOf(R.string.ui_export, R.string.ui_export_sum, R.string.ui_export_other, R.string.ui_import, R.string.ui_import_sum),
     Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_log),
@@ -1161,7 +1247,7 @@ private fun searchSettings(c: android.content.Context, query: String, stock: Boo
 }
 
 @Composable
-private fun SearchResults(query: String, stock: Boolean, open: (Page) -> Unit) {
+private fun SearchResults(query: String, stock: Boolean, open: (Page, String) -> Unit) {
     val ctx = LocalContext.current
     val hits = remember(query, stock) { searchSettings(ctx, query, stock) }
     if (hits.isEmpty()) {
@@ -1175,7 +1261,7 @@ private fun SearchResults(query: String, stock: Boolean, open: (Page) -> Unit) {
                 stringResource(cat.title),
                 icon = cat.icon,
                 trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            ) { open(h.page) }
+            ) { open(h.page, h.text) }
         }
     }
 }

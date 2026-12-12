@@ -27,6 +27,10 @@
     <string name="ui_badge_new">New</string>
     <string name="ui_mode_offset">Icons below the top: %1$d dp</string>
     <string name="ui_mode_offset_sum">Move the icons just below the phone\'s clock, then check with the screen off.</string>
+    <string name="ui_pixel_look">Make the icons look like the phone\'s own: small, tight, centred.</string>
+    <string name="ui_pixel_look_fix">Use Pixel look</string>
+    <string name="ui_stay_on_top">Over other AODs (e.g. Essentials)</string>
+    <string name="ui_stay_on_top_sum">If another app draws its own AOD (e.g. Essentials while music plays), AoD\'s icons stay on top of it.</string>
     <string name="ui_warn_two_clocks">AoD\'s own clock is on too: you would see two clocks.</string>
     <string name="ui_warn_two_clocks_fix">Turn AoD\'s clock off</string>
     <string name="ui_warn_style">The style is not \"App icons\", so no icons are drawn.</string>
@@ -37,6 +41,8 @@
     <string name="ui_now_hint">Long press an icon to choose its color.</string>
     <string name="ui_test">Test</string>
     <string name="ui_hide">Hide</string>
+    <string name="ui_sim">Simulate icons (test)</string>
+    <string name="ui_sim_sum">Shows a few fake app icons, also with the screen off, until switched off. Ignores timeout and quiet hours.</string>
     <string name="ui_settings">Settings</string>
     <string name="ui_cat_style">Style and color</string>
     <string name="ui_cat_style_sum">Icons, ring, edge or dot; color and animation</string>
@@ -106,6 +112,12 @@
     <string name="ui_icon_convo">Separate priority conversations</string>
     <string name="ui_icon_convo_sum">Android 11+: a priority conversation gets its own icon with the contact\'s picture</string>
     <string name="ui_icon_max">At most %1$d icons</string>
+    <string name="ui_icon_age_off">Show notifications of any age</string>
+    <string name="ui_icon_age_sum">Hide icons of notifications older than this. Left end: off</string>
+    <plurals name="ui_icon_age">
+        <item quantity="one">Hide after %1$d hour</item>
+        <item quantity="other">Hide after %1$d hours</item>
+    </plurals>
     <string name="ui_g_counters">Counters</string>
     <string name="ui_count">Show the number</string>
     <string name="ui_count_sum">How many notifications each app has, under its icon</string>
@@ -172,8 +184,13 @@
     <string name="ui_night_end">End</string>
     <string name="ui_dnd">Respect Do Not Disturb</string>
     <string name="ui_dnd_sum">Nothing is shown while Do Not Disturb is on</string>
+    <string name="ui_focus">Hide in Focus mode</string>
+    <string name="ui_focus_sum">Nothing is shown while Focus mode pauses apps (a paused app counts too)</string>
+    <string name="ui_low_bat">Pause below %1$d%% battery</string>
+    <string name="ui_low_bat_off">Pause on low battery: off</string>
+    <string name="ui_low_bat_sum">Draws nothing below this level while not charging</string>
     <string name="ui_battery_light">Battery light</string>
-    <string name="ui_battery_light_sum">Light for charging, full and low battery</string>
+    <string name="ui_battery_light_sum">Charging, full and low battery: a light, or a colored dot under the icons</string>
     <string name="ui_filter">Which apps</string>
     <string name="ui_filter_all">All apps</string>
     <string name="ui_filter_selected">Only the apps I choose</string>
@@ -239,4 +256,7 @@
     <string name="ui_search">Search settings</string>
     <string name="ui_search_none">No setting matches. Try one short word.</string>
     <string name="ui_clear_search">Clear search</string>
+    <string name="ui_tile_on">On</string>
+    <string name="ui_tile_off">Off</string>
+    <string name="ui_tile_needs_access">Needs accessibility</string>
 </resources>

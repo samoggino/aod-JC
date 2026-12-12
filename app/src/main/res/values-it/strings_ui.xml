@@ -27,6 +27,10 @@
     <string name="ui_badge_new">Nuovo</string>
     <string name="ui_mode_offset">Icone sotto il bordo alto: %1$d dp</string>
     <string name="ui_mode_offset_sum">Sposta le icone appena sotto l\'orologio del telefono, poi controlla a schermo spento.</string>
+    <string name="ui_pixel_look">Rendi le icone simili a quelle del telefono: piccole, vicine, centrate.</string>
+    <string name="ui_pixel_look_fix">Usa stile Pixel</string>
+    <string name="ui_stay_on_top">Sopra altri AOD (es. Essentials)</string>
+    <string name="ui_stay_on_top_sum">Se un\'altra app disegna il suo AOD (es. Essentials con la musica), le icone di AoD restano sopra.</string>
     <string name="ui_warn_two_clocks">Anche l\'orologio di AoD \u00e8 attivo: vedresti due orologi.</string>
     <string name="ui_warn_two_clocks_fix">Spegni l\'orologio di AoD</string>
     <string name="ui_warn_style">Lo stile non \u00e8 \"Icone delle app\", quindi le icone non vengono disegnate.</string>
@@ -37,6 +41,8 @@
     <string name="ui_now_hint">Tieni premuta un\'icona per sceglierne il colore.</string>
     <string name="ui_test">Prova</string>
     <string name="ui_hide">Nascondi</string>
+    <string name="ui_sim">Simula icone (test)</string>
+    <string name="ui_sim_sum">Mostra alcune icone finte, anche a schermo spento, finch\u00e9 non lo disattivi. Ignora timeout e orario notturno.</string>
     <string name="ui_settings">Impostazioni</string>
     <string name="ui_cat_style">Stile e colore</string>
     <string name="ui_cat_style_sum">Icone, anello, bordo o punto; colore e animazione</string>
@@ -106,6 +112,12 @@
     <string name="ui_icon_convo">Separa le conversazioni prioritarie</string>
     <string name="ui_icon_convo_sum">Android 11+: una conversazione prioritaria ha la sua icona, con la foto del contatto</string>
     <string name="ui_icon_max">Al massimo %1$d icone</string>
+    <string name="ui_icon_age_off">Mostra notifiche di qualsiasi et\u00e0</string>
+    <string name="ui_icon_age_sum">Nasconde le icone delle notifiche pi\u00f9 vecchie di cos\u00ec. Tutto a sinistra: spento</string>
+    <plurals name="ui_icon_age">
+        <item quantity="one">Nascondi dopo %1$d ora</item>
+        <item quantity="other">Nascondi dopo %1$d ore</item>
+    </plurals>
     <string name="ui_g_counters">Contatori</string>
     <string name="ui_count">Mostra il numero</string>
     <string name="ui_count_sum">Quante notifiche ha ogni app, sotto la sua icona</string>
@@ -172,8 +184,13 @@
     <string name="ui_night_end">Fine</string>
     <string name="ui_dnd">Rispetta Non disturbare</string>
     <string name="ui_dnd_sum">Niente viene mostrato con Non disturbare attivo</string>
+    <string name="ui_focus">Nascondi in modalit\u00e0 Concentrazione</string>
+    <string name="ui_focus_sum">Niente viene mostrato mentre la modalit\u00e0 Concentrazione mette in pausa le app (conta anche un\'app messa in pausa a mano)</string>
+    <string name="ui_low_bat">Pausa sotto il %1$d%% di batteria</string>
+    <string name="ui_low_bat_off">Pausa con batteria scarica: off</string>
+    <string name="ui_low_bat_sum">Sotto questo livello non disegna nulla, se non in carica</string>
     <string name="ui_battery_light">Luce della batteria</string>
-    <string name="ui_battery_light_sum">Luce per ricarica, carica completa e batteria scarica</string>
+    <string name="ui_battery_light_sum">Ricarica, carica completa e batteria scarica: una luce, o un punto colorato sotto le icone</string>
     <string name="ui_filter">Quali app</string>
     <string name="ui_filter_all">Tutte le app</string>
     <string name="ui_filter_selected">Solo le app che scelgo</string>
@@ -260,4 +277,7 @@
     <string name="color_blue">Blu</string>
     <string name="color_white">Bianco</string>
     <string name="on">ATTIVO</string>
+    <string name="ui_tile_on">Attivo</string>
+    <string name="ui_tile_off">Spento</string>
+    <string name="ui_tile_needs_access">Serve l\'accessibilit\u00e0</string>
 </resources>

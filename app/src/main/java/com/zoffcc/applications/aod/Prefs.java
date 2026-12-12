@@ -24,7 +24,11 @@ public final class Prefs
     public static final String CANVAS_FALLBACK = "canvas_fallback"; // dim activity canvas, phones without AOD
     public static final String BLACKOUT_FULL = "blackout_full";     // also cover the bottom third
     public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
+    public static final String STAY_ON_TOP = "stay_on_top";         // re-raise over other apps' AOD overlays
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
+    /** Test only: fake icons until switched off. Not in SettingsSchema, so
+     *  it is never exported or imported. */
+    public static final String SIM_ICONS = "sim_icons";
 
     // ---- appearance -----------------------------------------------------
     public static final String STYLE = "style";                     // ring | edge | dot | icons
@@ -50,6 +54,7 @@ public final class Prefs
     public static final String NIGHT_START = "night_start";         // minutes since midnight
     public static final String NIGHT_END = "night_end";
     public static final String RESPECT_DND = "respect_dnd";
+    public static final String HIDE_IN_FOCUS = "hide_in_focus";     // nothing shown while Focus mode pauses apps
     public static final String BATTERY_LIGHT = "battery_light";     // charging / full / low battery
     public static final String IGNORE_PERSISTENT = "ignore_persistent"; // legacy switch, migrated
     public static final String PERSISTENT_MODE = "persistent_mode";   // see PersistentPolicy
@@ -82,6 +87,8 @@ public final class Prefs
     public static final String ICON_ROW_GAP_DP = "icon_row_gap_dp"; // 0..96 dp between rows
     public static final String ICON_MAX = "icon_max";               // 1..24 icons at most
     public static final String ICON_CLIP = "icon_clip";             // stay inside the black field
+    public static final String LOW_BAT_PAUSE = "low_bat_pause";     // 0 = off, else draw nothing below N % when not plugged in
+    public static final String ICON_MAX_AGE_H = "icon_max_age_h";   // 0 = off, else hide notifications older than N hours
 
     // ---- per-app notification count under the icon ------------------------
     public static final String ICON_COUNT = "icon_count";           // draw the number below the icon
@@ -173,10 +180,18 @@ public final class Prefs
     /** Off by default. On: the screen-off overlay stays transparent, so the
      *  phone's own always-on clock shows and only the items are drawn on top. */
     public static boolean showStockAod(Context c) { return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
+    /** Off by default. On (only with showStockAod): after the screen goes off
+     *  and after each new notification, the window is added again so it sits
+     *  above an AOD drawn by another app (e.g. Essentials) as an overlay. */
+    public static boolean stayOnTop(Context c)
+    {
+        return showStockAod(c) && get(c).getBoolean(STAY_ON_TOP, SettingsSchema.defBool(STAY_ON_TOP));
+    }
 
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }
     public static String anim(Context c) { return get(c).getString(ANIM, SettingsSchema.defString(ANIM)); }
     public static boolean eco(Context c) { return get(c).getBoolean(ECO, SettingsSchema.defBool(ECO)); }
+    public static boolean simIcons(Context c) { return get(c).getBoolean(SIM_ICONS, false); }
     public static int color(Context c) { return get(c).getInt(COLOR, SettingsSchema.defInt(COLOR)); }
     public static boolean autoColor(Context c) { return get(c).getBoolean(AUTO_COLOR, SettingsSchema.defBool(AUTO_COLOR)); }
     /**
@@ -237,6 +252,8 @@ public final class Prefs
     public static int iconGapDp(Context c) { return get(c).getInt(ICON_GAP_DP, SettingsSchema.defInt(ICON_GAP_DP)); }
     public static int iconRowGapDp(Context c) { return get(c).getInt(ICON_ROW_GAP_DP, SettingsSchema.defInt(ICON_ROW_GAP_DP)); }
     public static int iconMax(Context c) { return get(c).getInt(ICON_MAX, SettingsSchema.defInt(ICON_MAX)); }
+    public static int lowBatPause(Context c) { return get(c).getInt(LOW_BAT_PAUSE, SettingsSchema.defInt(LOW_BAT_PAUSE)); }
+    public static int iconMaxAgeH(Context c) { return get(c).getInt(ICON_MAX_AGE_H, SettingsSchema.defInt(ICON_MAX_AGE_H)); }
     public static boolean iconClip(Context c) { return get(c).getBoolean(ICON_CLIP, SettingsSchema.defBool(ICON_CLIP)); }
 
     public static boolean iconCount(Context c) { return get(c).getBoolean(ICON_COUNT, SettingsSchema.defBool(ICON_COUNT)); }
@@ -288,6 +305,7 @@ public final class Prefs
     public static int nightStart(Context c) { return get(c).getInt(NIGHT_START, SettingsSchema.defInt(NIGHT_START)); }
     public static int nightEnd(Context c) { return get(c).getInt(NIGHT_END, SettingsSchema.defInt(NIGHT_END)); }
     public static boolean respectDnd(Context c) { return get(c).getBoolean(RESPECT_DND, SettingsSchema.defBool(RESPECT_DND)); }
+    public static boolean hideInFocus(Context c) { return get(c).getBoolean(HIDE_IN_FOCUS, SettingsSchema.defBool(HIDE_IN_FOCUS)); }
     public static boolean batteryLight(Context c) { return get(c).getBoolean(BATTERY_LIGHT, SettingsSchema.defBool(BATTERY_LIGHT)); }
     /**
      * Persistent-notification policy. Migrates the old on/off switch once:
@@ -297,8 +315,11 @@ public final class Prefs
     public static String persistentMode(Context c)
     {
         SharedPreferences p = get(c);
-        String mode = p.getString(PERSISTENT_MODE, SettingsSchema.defString(PERSISTENT_MODE));
+        String mode = p.getString(PERSISTENT_MODE, null);
         if (PersistentPolicy.valid(mode)) { return mode; }
+        // nothing to migrate: an untouched store keeps no entry, so a later
+        // change of the default still applies
+        if (!p.contains(IGNORE_PERSISTENT)) { return SettingsSchema.defString(PERSISTENT_MODE); }
         String migrated = p.getBoolean(IGNORE_PERSISTENT, true)
                 ? PersistentPolicy.CALLS_APPS : PersistentPolicy.ALL;
         p.edit().putString(PERSISTENT_MODE, migrated).apply();

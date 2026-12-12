@@ -96,6 +96,13 @@ public class GlowRendererView extends View
     private float countDescent = 0f;
     private final RectF iconRect = new RectF();
     private final RectF badgeRect = new RectF();
+    // Battery state (charging / full / low) as a small dot under the icons;
+    // 0 = no dot. Placed by layoutIcons, drawn with the icons.
+    private int batteryDot = 0;
+    private float dotCx = 0f;
+    private float dotCy = 0f;
+    private float dotR = 0f;
+    private final Paint batteryPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // Clock above the icons: pre-formatted strings, drawn only while icons
     // are visible, refreshed once per minute. An idle black panel gets no
@@ -249,6 +256,7 @@ public class GlowRendererView extends View
      */
     public void setIcons(List<Bitmap> list, int[] counts, IconLayout cfg)
     {
+        int before = icons == null ? 0 : iconCount;
         this.icons = (list == null || list.isEmpty()) ? null : new ArrayList<>(list);
         this.iconCounts = counts;
         this.iconCfg = cfg == null ? new IconLayout() : cfg;
@@ -258,13 +266,44 @@ public class GlowRendererView extends View
         countAscent = -fm.ascent;
         countDescent = fm.descent;
         layoutIcons();
+        // newest first: icons that were not there before fade in briefly
+        if (iconCount > before)
+        {
+            fadeCount = iconCount - before;
+            fadeStart = SystemClock.elapsedRealtime();
+        }
         refreshClock();
         invalidate();
+    }
+
+    // Fade-in of newly added icons: a few frames once per change, drawn while
+    // the caller still holds its short draw lock; nothing runs afterwards.
+    private static final long FADE_MS = 350L;
+    private int fadeCount = 0;
+    private long fadeStart = 0L;
+
+    /** 0..255 alpha of icon i, or 255 when it is not fading. */
+    private int fadeAlpha(int i)
+    {
+        if (i >= fadeCount) { return 255; }
+        long t = SystemClock.elapsedRealtime() - fadeStart;
+        if (t >= FADE_MS) { fadeCount = 0; return 255; }
+        postInvalidateOnAnimation();
+        return (int) (255 * Math.max(0L, t) / FADE_MS);
+    }
+
+    /** Color of the battery dot under the icons (charging, full, low), or 0
+     *  for none. Only drawn in the icon style; call before setIcons. */
+    public void setBatteryDot(int color)
+    {
+        batteryDot = color;
+        batteryPaint.setColor(color);
     }
 
     /** Nothing to show: an idle screen must stay completely black. */
     public void clearIcons()
     {
+        batteryDot = 0;
         icons = null;
         iconCounts = null;
         iconCount = 0;
@@ -363,9 +402,14 @@ public class GlowRendererView extends View
     {
         iconsBottom = 0f;
         iconCount = 0;
-        if (icons == null) { return; }
         float density = getResources().getDisplayMetrics().density;
         float margin = 16f * density;
+        if (icons == null)
+        {
+            // battery dot alone: where the first icon row would start
+            if (batteryDot != 0) { placeBatteryDot(iconTopFor(0f, density, 0f), 0f, density); }
+            return;
+        }
 
         iconGap = Math.max(0f, iconCfg.gapPx);
         iconRowGap = Math.max(0f, iconCfg.rowGapPx);
@@ -400,6 +444,22 @@ public class GlowRendererView extends View
         iconCount = Math.min(icons.size(), rows * cols);
         iconTop = top;
         iconsBottom = top + blockH;
+        if (batteryDot != 0)
+        {
+            float fullRowW = cols * iconPx + (cols - 1) * iconGap;
+            placeBatteryDot(iconsBottom + 8f * density, fullRowW, density);
+        }
+    }
+
+    /** Dot under a row of width rowW starting at top, centred on that row
+     *  (or on the screen when the icons are centred). */
+    private void placeBatteryDot(float top, float rowW, float density)
+    {
+        dotR = Math.max(4f * density, iconPx * 0.09f);
+        float start = IconMath.rowStartX(screenW, rowW, rowW, iconCfg.centerH,
+                false, iconCfg.lastRowCenter, iconCfg.offsetXPx, 16f * density);
+        dotCx = rowW > 0f || iconCfg.centerH ? start + rowW / 2f : start + dotR;
+        dotCy = Math.min(top + dotR, screenH - dotR);
     }
 
     /** Vertical start of the icon block. For the top and camera anchors the
@@ -448,15 +508,20 @@ public class GlowRendererView extends View
             float base = IconMath.rowStartX(screenW, rowW, fullRowW, iconCfg.centerH,
                     shortLast, iconCfg.lastRowCenter, iconCfg.offsetXPx, 16f * density);
 
-            float x = base + col * (iconPx + iconGap) + shiftX;
-            float y = iconTop + row * (iconPx + iconBadgeH + iconRowGap) + shiftY;
+            // whole pixels: a fractional start (centring, burn-in shift)
+            // makes the bitmap filter blur the icon by half a pixel
+            float x = Math.round(base + col * (iconPx + iconGap) + shiftX);
+            float y = Math.round(iconTop + row * (iconPx + iconBadgeH + iconRowGap) + shiftY);
             if (pad > 0f)
             {
                 iconRect.set(x - pad, y - pad, x + iconPx + pad, y + iconPx + pad);
                 canvas.drawRoundRect(iconRect, corner + pad, corner + pad, platePaint);
             }
             iconRect.set(x, y, x + iconPx, y + iconPx);
+            int alpha = fadeAlpha(i);
+            if (alpha < 255) { iconPaint.setAlpha(alpha); }
             canvas.drawBitmap(b, null, iconRect, iconPaint);
+            if (alpha < 255) { iconPaint.setAlpha(255); }
 
             if (iconCfg.count && iconCounts != null && i < iconCounts.length)
             {
@@ -480,12 +545,20 @@ public class GlowRendererView extends View
         {
             drawIcons(canvas);
             drawClock(canvas);
+            drawBatteryDot(canvas);
             return;
         }
         int save = canvas.saveLayerAlpha(null, Math.round(255 * elementVisibility));
         drawIcons(canvas);
         drawClock(canvas);
+        drawBatteryDot(canvas);
         canvas.restoreToCount(save);
+    }
+
+    private void drawBatteryDot(Canvas canvas)
+    {
+        if (batteryDot == 0 || dotR <= 0f) { return; }
+        canvas.drawCircle(dotCx + shiftX, dotCy + shiftY, dotR, batteryPaint);
     }
 
     /** The number of notifications of one app, centered under its icon. */
@@ -532,9 +605,9 @@ public class GlowRendererView extends View
             {
                 canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
             }
-            if (running && icons != null) { drawItems(canvas); }
+            if (running && (icons != null || batteryDot != 0)) { drawItems(canvas); }
         }
-        else if (running && icons != null && iconCfg.overUi)
+        else if (running && (icons != null || batteryDot != 0) && iconCfg.overUi)
         {
             // "Test light" while the app is on screen: show the icons as they
             // would look, without painting a black field over the UI
