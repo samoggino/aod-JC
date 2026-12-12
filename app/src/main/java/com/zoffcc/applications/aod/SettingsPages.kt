@@ -688,6 +688,8 @@ private fun StylePage(store: PrefStore) {
         RowDivider()
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.searchHighlight(
+                stringResource(R.string.ui_fixed_color), stringResource(R.string.ui_fixed_color_sum)),
             headlineContent = { Text(stringResource(R.string.ui_fixed_color)) },
             supportingContent = { Text(stringResource(R.string.ui_fixed_color_sum)) },
         )

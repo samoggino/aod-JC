@@ -251,7 +251,7 @@ fun ChoiceRow(
     val current = choices.firstOrNull { it.value == selected } ?: choices.first()
     ListItem(
         colors = rowColors,
-        modifier = Modifier.searchHighlight(title, current.label).clickable(enabled = enabled) { open = true },
+        modifier = Modifier.searchHighlight(title, *choices.flatMap { listOf(it.label, it.summary) }.toTypedArray()).clickable(enabled = enabled) { open = true },
         leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
         headlineContent = { Text(title) },
         supportingContent = {
