@@ -37,6 +37,8 @@
     <string name="ui_now_hint">Tieni premuta un\'icona per sceglierne il colore.</string>
     <string name="ui_test">Prova</string>
     <string name="ui_hide">Nascondi</string>
+    <string name="ui_sim">Simula icone (test)</string>
+    <string name="ui_sim_sum">Mostra alcune icone finte, anche a schermo spento, finch\u00e9 non lo disattivi. Ignora timeout e orario notturno.</string>
     <string name="ui_settings">Impostazioni</string>
     <string name="ui_cat_style">Stile e colore</string>
     <string name="ui_cat_style_sum">Icone, anello, bordo o punto; colore e animazione</string>

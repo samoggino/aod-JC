@@ -127,6 +127,10 @@ public class overlayservice extends AccessibilityService
     private int testColor = Prefs.DEFAULT_COLOR;
 
     private List<NotificationItem> items = new ArrayList<>();
+    private List<NotificationItem> realItems = new ArrayList<>();
+    private List<NotificationItem> simItems = null;
+    /** A simulated burst lasts until the simulation is switched off. */
+    private static final long SIM_BURST_MS = 8L * 3600L * 1000L;
     private String lastBurstKey = "";
     private CountDownTimer timeoutTimer;
     private int shiftIndex = 0;
@@ -165,6 +169,7 @@ public class overlayservice extends AccessibilityService
         {
             prefs = Prefs.get(this);
             prefs.registerOnSharedPreferenceChangeListener(this);
+            items = withSim(realItems);   // a simulation left on survives a restart
             km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
             wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
@@ -437,7 +442,8 @@ public class overlayservice extends AccessibilityService
                 {
                     ArrayList<NotificationItem> list =
                             intent.getParcelableArrayListExtra(notificationobserver.EXTRA_ITEMS);
-                    items = list != null ? list : new ArrayList<>();
+                    realItems = list != null ? list : new ArrayList<>();
+                    items = withSim(realItems);
                     appNumbers = readAppNumbers(intent);
                     boolean tak = intent.getBooleanExtra(notificationobserver.EXTRA_TAKEOVER, false);
                     if (tak != takeoverActive)
@@ -676,6 +682,8 @@ public class overlayservice extends AccessibilityService
     {
         // an incoming call (or alarm) owns the screen: stay out of its way
         if (takeoverActive) { return true; }
+        // the simulation is for testing at any hour
+        if (Prefs.simIcons(this)) { return false; }
         Calendar now = Calendar.getInstance();
         int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         return Prefs.inNightWindow(this, minute);
@@ -735,6 +743,64 @@ public class overlayservice extends AccessibilityService
             Dbg.log("overlay", "handleUnlock: clearOnUnlock -> CLEAR");
             sendLocal(notificationobserver.ACTION_CLEAR);
         }
+    }
+
+    // ---- simulation (test only) ---------------------------------------------------
+
+    /** The real notifications, plus a few fake ones while the simulation is
+     *  on. Fake items carry only a package, a key and demo numbers. */
+    private List<NotificationItem> withSim(List<NotificationItem> real)
+    {
+        if (!Prefs.simIcons(this)) { simItems = null; return real; }
+        if (simItems == null) { simItems = buildSimItems(); }
+        List<NotificationItem> all = new ArrayList<>(real);
+        all.addAll(simItems);
+        return all;
+    }
+
+    private List<NotificationItem> buildSimItems()
+    {
+        List<NotificationItem> out = new ArrayList<>();
+        List<String> pkgs = new ArrayList<>();
+        String[] preferred = {
+                "com.whatsapp", "org.telegram.messenger", "com.google.android.gm",
+                "com.google.android.apps.messaging", "com.instagram.android",
+                "com.google.android.calendar", "com.google.android.youtube"};
+        android.content.pm.PackageManager pm = getPackageManager();
+        for (String p : preferred)
+        {
+            if (pm.getLaunchIntentForPackage(p) != null) { pkgs.add(p); }
+        }
+        if (pkgs.size() < 4)
+        {
+            try
+            {
+                Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0))
+                {
+                    String p = ri.activityInfo.packageName;
+                    if (pkgs.size() >= 4) { break; }
+                    if (!p.equals(getPackageName()) && !pkgs.contains(p)) { pkgs.add(p); }
+                }
+            }
+            catch (Exception ignored) {}
+        }
+        int[] nums = {3, 1, 12, 2};
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < pkgs.size() && i < 4; i++)
+        {
+            String p = pkgs.get(i);
+            NotificationItem it = new NotificationItem();
+            it.pkg = p;
+            it.key = "sim|" + p;
+            it.postTime = now - i * 60000L;
+            it.number = nums[i];
+            int c = Prefs.appColor(this, p);
+            it.color = c != android.graphics.Color.TRANSPARENT ? c : Prefs.color(this);
+            out.add(it);
+        }
+        Dbg.log("overlay", "simulation items: " + pkgs);
+        return out;
     }
 
     private void onItemsChanged()
@@ -816,7 +882,7 @@ public class overlayservice extends AccessibilityService
         { Dbg.log("overlay", "onScreenOff: disabled or aodLight off"); return; }
         if (items.isEmpty() || suppressed())
         { Dbg.log("overlay", "onScreenOff: no items or night-suppressed"); return; }
-        if (!(lightActive || burstPending || Prefs.relightRelock(this)))
+        if (!(lightActive || burstPending || Prefs.simIcons(this) || Prefs.relightRelock(this)))
         { Dbg.log("overlay", "onScreenOff: no relight condition met"); return; }
 
         boolean locked = km == null || km.isKeyguardLocked();
@@ -900,6 +966,7 @@ public class overlayservice extends AccessibilityService
             { Dbg.log("overlay", "startBurst REFUSED: landscape"); return; }
         }
         catch (Exception ignored) {}
+        if (!testMode && Prefs.simIcons(this)) { durationMs = Math.max(durationMs, SIM_BURST_MS); }
         cancelTimers();
         awakeTried = false;
 
@@ -1772,6 +1839,17 @@ public class overlayservice extends AccessibilityService
                 || Prefs.ICON_PRIORITY_CONVO.equals(key))
         {
             sendLocal(notificationobserver.ACTION_REEVAL);
+        }
+        if (Prefs.SIM_ICONS.equals(key))
+        {
+            boolean on = Prefs.simIcons(this);
+            Dbg.log("overlay", "simulation " + (on ? "ON" : "OFF"));
+            simItems = null;
+            items = withSim(realItems);
+            lastBurstKey = "";
+            if (!on && lightActive) { stopBurst(false, "simOff"); }
+            onItemsChanged();
+            return;
         }
         if (Prefs.AOD_VISIBILITY.equals(key) && view != null)
         {

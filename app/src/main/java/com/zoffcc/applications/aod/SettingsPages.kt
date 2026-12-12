@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -577,6 +578,13 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
                 Text(stringResource(R.string.ui_hide))
             }
         }
+        SwitchRow(
+            stringResource(R.string.ui_sim),
+            stringResource(R.string.ui_sim_sum),
+            checked = store.let { it.tick; Prefs.simIcons(ctx) },
+            onChange = { store.set(Prefs.SIM_ICONS, it) },
+            icon = Icons.Outlined.Science,
+        )
     }
     val pkg = colorFor
     if (pkg != null) {

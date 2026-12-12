@@ -1,8 +1,8 @@
 name: Release test APK
 
-# Builds the debug APK of a work branch and publishes it as the rolling
-# pre-release "test-latest" (replaced on every run), so the newest test build
-# can always be downloaded from the same link on the phone.
+# Builds the debug APK of a work branch and publishes it as the pre-release
+# "test-<branch>" (claude/ prefix dropped, replaced on every push), so each
+# branch has its own fixed download link on the phone.
 # Never touches the "nightly" tag.
 on:
   push:
@@ -78,8 +78,10 @@ jobs:
       - name: Publish pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: test-latest
         run: |
+          # one pre-release per branch, so test builds do not replace each other
+          TAG="test-${GITHUB_REF_NAME#claude/}"
+          TAG="${TAG//\//-}"
           cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
           # Deleting the tag is not instantly visible to "create": retry.
           for i in 1 2 3 4 5; do
