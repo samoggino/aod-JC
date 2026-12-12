@@ -1,8 +1,11 @@
 name: Release test APK
 
-# Builds the debug APK of a work branch and publishes it as the rolling
-# pre-release "test-latest" (replaced on every run), so the newest test build
-# can always be downloaded from the same link on the phone.
+# Builds the debug APK of a work branch and publishes it as the pre-release
+# "test-<id>" of that branch (claude/project-thread-abc123 -> test-abc123),
+# replaced on every push of the branch. Each branch/PR keeps its own stable
+# link, so parallel PRs don't overwrite each other:
+#   releases/download/test-<id>/aod-test-<id>.apk
+# cleanup_test_apk.yml deletes it when the PR is closed or the branch deleted.
 # Never touches the "nightly" tag.
 on:
   push:
@@ -15,9 +18,9 @@ on:
 permissions:
   contents: write
 
-# One publisher at a time: two branches pushing together would race on the tag.
+# One publisher at a time per branch: two pushes would race on the tag.
 concurrency:
-  group: release-test-latest
+  group: release-test-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -78,17 +81,22 @@ jobs:
       - name: Publish pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: test-latest
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "aod-$TAG.apk"
+          TAG="$(tools/test_tag.sh "$GITHUB_REF_NAME")"
+          APK="aod-$TAG.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          # Open PR of this branch, if any, for the title.
+          PR="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[0] | select(.) | "PR #\(.number): \(.title)"' || true)"
+          TITLE="$TAG (${PR:-$GITHUB_REF_NAME})"
           # Deleting the tag is not instantly visible to "create": retry.
           for i in 1 2 3 4 5; do
             gh release delete "$TAG" --cleanup-tag --yes || true
             sleep $((i * 5))
-            if gh release create "$TAG" "aod-$TAG.apk" \
+            if gh release create "$TAG" "$APK" \
                 --target "$GITHUB_SHA" --prerelease \
-                --title "$TAG (debug build of $GITHUB_REF_NAME)" \
+                --title "$TITLE" \
                 --notes "Debug build of branch $GITHUB_REF_NAME at $GITHUB_SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
+              echo "APK: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$APK" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           done

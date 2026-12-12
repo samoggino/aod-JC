@@ -1,0 +1,32 @@
+name: Delete test APK
+
+# Removes the "test-<id>" pre-release of a work branch (see release_apk.yml)
+# when its PR is closed (merged or not) or the branch is deleted.
+on:
+  pull_request:
+    types: [closed]
+  delete:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    if: >-
+      (github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'claude/')) ||
+      (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'claude/'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-test-${{ github.event.pull_request.head.ref || github.event.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+      - name: Delete pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
+        run: |
+          TAG="$(tools/test_tag.sh "$BRANCH")"
+          gh release delete "$TAG" --cleanup-tag --yes -R "$GITHUB_REPOSITORY" || echo "no release $TAG"
