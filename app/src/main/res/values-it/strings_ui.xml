@@ -220,6 +220,8 @@
     <string name="ui_pers_calls_apps">Chiamate e app scelte</string>
     <string name="ui_pers_all">Sempre</string>
     <string name="ui_pers_apps">App sempre ammesse</string>
+    <string name="ui_takeover_limit">Limita i messaggi a schermo intero</string>
+    <string name="ui_takeover_limit_sum">Alcune app inviano un messaggio come se fosse una chiamata, e AoD resta nascosta finch\u00e9 non lo cancelli. Cos\u00ec si nasconde al massimo per un minuto. Chiamate e sveglie vere non cambiano.</string>
     <string name="ui_g_duration">Durata</string>
     <string name="ui_timeout">Resta accesa per %1$s</string>
     <string name="ui_timeout_sum">Dopo l\'ultima notifica. Pi\u00f9 a lungo consuma pi\u00f9 batteria.</string>

@@ -220,6 +220,8 @@
     <string name="ui_pers_calls_apps">Calls and chosen apps</string>
     <string name="ui_pers_all">Always</string>
     <string name="ui_pers_apps">Always allowed apps</string>
+    <string name="ui_takeover_limit">Limit full-screen messages</string>
+    <string name="ui_takeover_limit_sum">Some apps post a message like an incoming call, which hides AoD until you swipe it away. With this on, one minute at most. Real calls and alarms are not affected.</string>
     <string name="ui_g_duration">Duration</string>
     <string name="ui_timeout">Stays on for %1$s</string>
     <string name="ui_timeout_sum">After the last notification. Longer uses more battery.</string>
