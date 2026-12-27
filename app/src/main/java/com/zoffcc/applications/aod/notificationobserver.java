@@ -90,6 +90,10 @@ public class notificationobserver extends NotificationListenerService
     /** Group summaries: never shown as an icon, but their Notification.number
      *  is often the only place an app publishes its app-wide unread total. */
     private final LinkedHashMap<String, NotificationItem> summaries = new LinkedHashMap<>();
+    /** Notification key -> was it a priority conversation when last checked.
+     *  Filled only while an option needs it; tells a ranking update that
+     *  changes something from the many that do not. Main thread only. */
+    private final HashMap<String, Boolean> priorityChecked = new HashMap<>();
     private final HashMap<String, Integer> iconColorCache = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock briefLock;
@@ -207,6 +211,7 @@ public class notificationobserver extends NotificationListenerService
         {
             if (summaries.remove(sbn.getKey()) != null) { changed = true; }
         }
+        priorityChecked.remove(sbn.getKey());
         boolean takeoverChanged = takeover.remove(sbn.getKey());
         if (takeoverChanged)
         {
@@ -218,6 +223,29 @@ public class notificationobserver extends NotificationListenerService
         {
             handler.removeCallbacks(publishRunnable);
             handler.postDelayed(publishRunnable, 300); // coalesce removal bursts
+        }
+    }
+
+    /**
+     * The user can mark a chat as priority (or stop) while its notification is
+     * already there: nothing is posted again, only the ranking changes.
+     */
+    @Override
+    public void onNotificationRankingUpdate(RankingMap map)
+    {
+        if (Build.VERSION.SDK_INT < 30 || priorityChecked.isEmpty()) { return; }
+        for (java.util.Map.Entry<String, Boolean> e : priorityChecked.entrySet())
+        {
+            Ranking r = new Ranking();
+            if (map == null || !map.getRanking(e.getKey(), r)) { continue; }
+            android.app.NotificationChannel ch = r.getChannel();
+            boolean now = ch != null && ch.isImportantConversation();
+            if (now == e.getValue()) { continue; }
+            Dbg.log("observer", "priority changed key=" + e.getKey() + " now=" + now);
+            reloadActive();
+            handler.removeCallbacks(publishRunnable);
+            handler.post(publishRunnable);
+            return;
         }
     }
 
@@ -365,6 +393,19 @@ public class notificationobserver extends NotificationListenerService
             Notification n = sbn.getNotification();
             if (n == null) { return false; }
 
+            // "Only priority conversations", chosen per app. The group summary
+            // goes too: its counter would include the chats that are hidden.
+            if (Build.VERSION.SDK_INT >= 30 && Prefs.priorityOnly(this, pkg))
+            {
+                boolean summary = (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+                if (summary || priorityChannel(sbn) == null)
+                {
+                    Dbg.log("observer", "not a priority conversation, dropped key=" + sbn.getKey());
+                    // an update of a chat that was priority until now
+                    synchronized (items) { return items.remove(sbn.getKey()) != null; }
+                }
+            }
+
             if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0)
             {
                 return rememberSummary(sbn.getKey(), pkg, n.number);
@@ -444,19 +485,36 @@ public class notificationobserver extends NotificationListenerService
     /**
      * Is this notification part of a conversation the user marked as
      * priority (Android 11+, long press on a chat notification)? Answered by
-     * the system's own ranking: the conversation's channel says so. Returns a
-     * hash of package and conversation id (never kept as text), or 0.
+     * the system's own ranking: the conversation's channel says so. Returns
+     * that channel, or null when it is not a priority conversation.
+     */
+    @androidx.annotation.RequiresApi(30)
+    private android.app.NotificationChannel priorityChannel(StatusBarNotification sbn)
+    {
+        android.app.NotificationChannel ch = null;
+        try
+        {
+            RankingMap map = getCurrentRanking();
+            Ranking r = new Ranking();
+            if (map != null && map.getRanking(sbn.getKey(), r)) { ch = r.getChannel(); }
+            if (ch != null && !ch.isImportantConversation()) { ch = null; }
+        }
+        catch (Exception e) { ch = null; }
+        priorityChecked.put(sbn.getKey(), ch != null);
+        return ch;
+    }
+
+    /**
+     * A hash of package and conversation id (never kept as text) for a
+     * priority conversation, or 0 for anything else.
      */
     @androidx.annotation.RequiresApi(30)
     private int priorityConversation(StatusBarNotification sbn, Notification n)
     {
         try
         {
-            RankingMap map = getCurrentRanking();
-            Ranking r = new Ranking();
-            if (map == null || !map.getRanking(sbn.getKey(), r)) { return 0; }
-            android.app.NotificationChannel ch = r.getChannel();
-            if (ch == null || !ch.isImportantConversation()) { return 0; }
+            android.app.NotificationChannel ch = priorityChannel(sbn);
+            if (ch == null) { return 0; }
             String id = ch.getConversationId();
             if (id == null || id.isEmpty()) { id = n.getShortcutId(); }
             if (id == null || id.isEmpty()) { return 0; }
@@ -628,6 +686,7 @@ public class notificationobserver extends NotificationListenerService
     {
         synchronized (items) { items.clear(); }
         synchronized (summaries) { summaries.clear(); }
+        priorityChecked.clear();
         ConversationAvatars.clear();
         takeover.clear();
         if (!connected) { return; }

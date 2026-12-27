@@ -63,6 +63,7 @@ public final class Prefs
     // ---- app filter -----------------------------------------------------
     public static final String FILTER_MODE = "filter_mode";         // all | selected
     public static final String FILTER_APPS = "filter_apps";         // set of package names
+    public static final String PRIORITY_ONLY_APPS = "priority_only_apps"; // show only priority conversations of these packages
     public static final String SEEN_PKGS = "seen_pkgs";             // packages that ever notified
     public static final String PICKER_FILTER = "picker_filter";      // all | selected | unselected
     public static final String APP_COLORS = "app_colors";           // "pkg=#AARRGGBB;..." overrides
@@ -427,6 +428,12 @@ public final class Prefs
     {
         if (!filterSelected(c)) { return true; }
         return get(c).getStringSet(FILTER_APPS, new java.util.HashSet<>()).contains(pkg);
+    }
+
+    /** Only the priority conversations of this app may light up. */
+    public static boolean priorityOnly(Context c, String pkg)
+    {
+        return get(c).getStringSet(PRIORITY_ONLY_APPS, new java.util.HashSet<>()).contains(pkg);
     }
 
     /** Per-app color override, or {@link Color#TRANSPARENT} when none is stored. */

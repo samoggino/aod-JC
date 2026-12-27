@@ -1,6 +1,7 @@
 package com.zoffcc.applications.aod
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,14 +26,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -62,6 +66,8 @@ import java.util.concurrent.Executors
  * Full-screen app selection: every launchable app plus every app that has
  * posted a notification since install (some have no launcher icon), with
  * search, a selected / not-selected view, and a per-app color on long press.
+ * The star on a row limits that app to its priority conversations. While all
+ * apps light up there is nothing to select: only star and color are offered.
  * Selection is saved at once.
  */
 class AppPickerActivity : ComponentActivity() {
@@ -71,7 +77,9 @@ class AppPickerActivity : ComponentActivity() {
     }
 
     private var persistent = false
+    private var selectable = true
     private val selected = mutableStateListOf<String>()
+    private val priorityOnly = mutableStateListOf<String>()
     private val all = mutableStateListOf<Entry>()
     private var loaded by mutableStateOf(false)
     private var colorTick by mutableIntStateOf(0)
@@ -86,6 +94,8 @@ class AppPickerActivity : ComponentActivity() {
             if (persistent) Prefs.persistentApps(this)
             else prefs.getStringSet(Prefs.FILTER_APPS, HashSet()) ?: emptySet(),
         )
+        selectable = persistent || Prefs.filterSelected(this)
+        priorityOnly.addAll(prefs.getStringSet(Prefs.PRIORITY_ONLY_APPS, HashSet()) ?: emptySet())
         loadApps()
         setContent { AodTheme { Picker() } }
     }
@@ -128,6 +138,12 @@ class AppPickerActivity : ComponentActivity() {
             .apply()
     }
 
+    private fun togglePriorityOnly(pkg: String) {
+        if (!priorityOnly.remove(pkg)) priorityOnly.add(pkg)
+        Prefs.get(this).edit().putStringSet(Prefs.PRIORITY_ONLY_APPS, HashSet(priorityOnly)).apply()
+        reeval()
+    }
+
     private fun reeval() = PrefStore.sendLocal(this, notificationobserver.ACTION_REEVAL)
 
     override fun onDestroy() {
@@ -145,10 +161,13 @@ class AppPickerActivity : ComponentActivity() {
 
         val q = query.trim().lowercase(Locale.ROOT)
         val sel = selected.toHashSet()
+        val starred = priorityOnly.toHashSet()
+        // conversations can be marked as priority since Android 11
+        val canStar = !persistent && Build.VERSION.SDK_INT >= 30
         val shown = all.filter { e ->
             val picked = sel.contains(e.pkg)
-            (mode != Prefs.PICKER_SELECTED || picked) &&
-                (mode != Prefs.PICKER_UNSELECTED || !picked) &&
+            (!selectable || mode != Prefs.PICKER_SELECTED || picked) &&
+                (!selectable || mode != Prefs.PICKER_UNSELECTED || !picked) &&
                 (q.isEmpty() || e.searchKey.contains(q))
         }
 
@@ -193,7 +212,7 @@ class AppPickerActivity : ComponentActivity() {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                 )
-                Row(
+                if (selectable) Row(
                     Modifier.padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -212,7 +231,7 @@ class AppPickerActivity : ComponentActivity() {
                         )
                     }
                 }
-                Row(
+                if (selectable) Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 8.dp),
@@ -236,7 +255,13 @@ class AppPickerActivity : ComponentActivity() {
                     }) { Text(stringResource(R.string.ui_picker_clear)) }
                 }
                 SmallCaption(
-                    stringResource(if (persistent) R.string.ui_picker_persistent_sum else R.string.ui_picker_hint),
+                    stringResource(
+                        when {
+                            persistent -> R.string.ui_picker_persistent_sum
+                            canStar -> R.string.ui_picker_hint_star
+                            else -> R.string.ui_picker_hint
+                        },
+                    ),
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -253,19 +278,28 @@ class AppPickerActivity : ComponentActivity() {
                         items(shown, key = { it.pkg }) { e ->
                             val picked = sel.contains(e.pkg)
                             colorTick
+                            val star = canStar && starred.contains(e.pkg)
                             val override = Prefs.appColor(this@AppPickerActivity, e.pkg)
                             ListItem(
                                 modifier = Modifier.combinedClickable(
                                     onClick = {
-                                        if (picked) selected.remove(e.pkg) else selected.add(e.pkg)
-                                        persist()
+                                        if (selectable) {
+                                            if (picked) selected.remove(e.pkg) else selected.add(e.pkg)
+                                            persist()
+                                        } else {
+                                            colorFor = e.pkg
+                                        }
                                     },
                                     onLongClick = { colorFor = e.pkg },
                                 ),
                                 leadingContent = { AppIcon(e.pkg, 40.dp) },
                                 headlineContent = { Text(e.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
-                                    Text(e.pkg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (star) stringResource(R.string.ui_priority_only) else e.pkg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 },
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,7 +312,19 @@ class AppPickerActivity : ComponentActivity() {
                                             )
                                             Spacer(Modifier.width(8.dp))
                                         }
-                                        Checkbox(checked = picked, onCheckedChange = null)
+                                        // an app that is not picked shows nothing at all
+                                        if (canStar && (picked || !selectable)) {
+                                            IconToggleButton(
+                                                checked = star,
+                                                onCheckedChange = { togglePriorityOnly(e.pkg) },
+                                            ) {
+                                                Icon(
+                                                    if (star) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                                    stringResource(R.string.ui_priority_only),
+                                                )
+                                            }
+                                        }
+                                        if (selectable) Checkbox(checked = picked, onCheckedChange = null)
                                     }
                                 },
                             )
