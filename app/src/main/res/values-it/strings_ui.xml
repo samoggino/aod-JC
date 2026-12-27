@@ -206,6 +206,8 @@
     <string name="ui_filter_selected">Solo le app che scelgo</string>
     <string name="ui_choose_apps">Scegli le app</string>
     <string name="ui_choose_apps_sum">%1$d scelte</string>
+    <string name="ui_choose_apps_all_sum">Colore e conversazioni prioritarie di ogni app</string>
+    <string name="ui_priority_only">Solo conversazioni prioritarie</string>
     <string name="ui_g_persistent">Notifiche persistenti</string>
     <string name="ui_g_persistent_sum">Notifiche che non si possono cancellare: musica, download, navigatore, chiamate.</string>
     <string name="ui_persistent">Mostrale</string>
@@ -262,6 +264,7 @@
     <string name="ui_picker_select_all">Seleziona tutte</string>
     <string name="ui_picker_clear">Deseleziona</string>
     <string name="ui_picker_hint">Tieni premuta un\'app per sceglierne il colore.</string>
+    <string name="ui_picker_hint_star">Stella: l\'app mostra solo le chat segnate come prioritarie in Android, nient\'altro (nemmeno le chiamate). Pressione lunga: colore.</string>
     <string name="ui_picker_empty">Nessuna app qui.</string>
     <string name="ui_search">Cerca nelle impostazioni</string>
     <string name="ui_search_none">Nessuna impostazione trovata. Prova con una parola sola.</string>

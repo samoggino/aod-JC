@@ -88,7 +88,7 @@ public final class SettingsSchema
             set(Prefs.PERSISTENT_APPS),
             // app filter
             s(Prefs.FILTER_MODE, "all", "all", "selected"),
-            set(Prefs.FILTER_APPS),
+            set(Prefs.FILTER_APPS), set(Prefs.PRIORITY_ONLY_APPS),
             s(Prefs.PICKER_FILTER, Prefs.PICKER_ALL,
                     Prefs.PICKER_ALL, Prefs.PICKER_SELECTED, Prefs.PICKER_UNSELECTED),
             s(Prefs.APP_COLORS, ""),

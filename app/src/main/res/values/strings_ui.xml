@@ -206,6 +206,8 @@
     <string name="ui_filter_selected">Only the apps I choose</string>
     <string name="ui_choose_apps">Choose apps</string>
     <string name="ui_choose_apps_sum">%1$d chosen</string>
+    <string name="ui_choose_apps_all_sum">Color and priority conversations of each app</string>
+    <string name="ui_priority_only">Priority conversations only</string>
     <string name="ui_g_persistent">Ongoing notifications</string>
     <string name="ui_g_persistent_sum">Notifications you cannot swipe away: music, downloads, navigation, calls.</string>
     <string name="ui_persistent">Show them</string>
@@ -262,6 +264,7 @@
     <string name="ui_picker_select_all">Select all</string>
     <string name="ui_picker_clear">Clear</string>
     <string name="ui_picker_hint">Long press an app to choose its color.</string>
+    <string name="ui_picker_hint_star">Star: this app shows only the chats marked as priority in Android, nothing else (calls included). Long press: color.</string>
     <string name="ui_picker_empty">No apps here.</string>
     <string name="ui_search">Search settings</string>
     <string name="ui_search_none">No setting matches. Try one short word.</string>
