@@ -78,6 +78,12 @@ cat > "$TMPXML" <<'XML'
     <int name="timeout_sec" value="300" />
     <string name="clock_mode">time_date</string>
     <string name="clock_face">chunky</string>
+    <int name="clock_time_offset_dp" value="61" />
+    <int name="clock_date_offset_dp" value="12" />
+    <int name="clock_date_size_dp" value="16" />
+    <string name="clock_date_font">medium</string>
+    <string name="icon_y_anchor">top</string>
+    <int name="icon_offset_y_dp" value="262" />
 </map>
 XML
 adb push "$TMPXML" /data/local/tmp/aod_settings.xml || true

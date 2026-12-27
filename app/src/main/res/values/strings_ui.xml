@@ -168,6 +168,8 @@
     <string name="ui_face_outline">Outline</string>
     <string name="ui_face_analog">Analog</string>
     <string name="ui_face_width">Digit width: %1$d</string>
+    <string name="ui_pixel_clock">Same size and place as the Pixel lock screen clock. The icons move below it.</string>
+    <string name="ui_pixel_clock_fix">Match the Pixel clock</string>
     <string name="ui_not_with_stock">Not used with the phone\'s AOD</string>
     <string name="ui_g_time">Time</string>
     <string name="ui_g_date">Date</string>

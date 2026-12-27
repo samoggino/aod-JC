@@ -26,6 +26,10 @@ public final class ClockFace
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] advance = new float[10];
+    // chunky face: center of each digit's ink, relative to its text origin
+    private final float[] inkX = new float[10];
+    private final float[] inkY = new float[10];
+    private float cell = 0f;
     private float digitH;
     private float tracking = 0f;
     private float rowGap = 0f;
@@ -84,7 +88,7 @@ public final class ClockFace
     {
         if (Prefs.FACE_CHUNKY.equals(style))
         {
-            return "'wght' 800, 'wdth' " + Math.max(25, Math.min(150, widthAxis)) + ", 'ROND' 5";
+            return "'wght' 800, 'wdth' " + Math.max(25, Math.min(150, widthAxis)) + ", 'ROND' 100";
         }
         if (Prefs.FACE_BUBBLE.equals(style)) { return "'wght' 1000, 'wdth' 110, 'ROND' 100"; }
         if (Prefs.FACE_OUTLINE.equals(style)) { return "'wght' 700, 'wdth' 60, 'ROND' 100"; }
@@ -111,7 +115,17 @@ public final class ClockFace
         Rect r = new Rect();
         fill.setTextSize(1000f);
         fill.getTextBounds("0", 0, 1, r);
-        fill.setTextSize(1000f * digitH / Math.max(1, r.height()));
+        float scale = digitH / Math.max(1, r.height());
+        float widestInk = 0f;
+        for (int i = 0; i < 10; i++)
+        {
+            fill.getTextBounds(Integer.toString(i), 0, 1, r);
+            inkX[i] = r.exactCenterX() * scale;
+            inkY[i] = r.exactCenterY() * scale;
+            widestInk = Math.max(widestInk, r.width() * scale);
+        }
+        cell = widestInk + 0.007f * digitH;
+        fill.setTextSize(1000f * scale);
         float widest = 0f;
         for (int i = 0; i < 10; i++)
         {
@@ -119,7 +133,8 @@ public final class ClockFace
             widest = Math.max(widest, advance[i]);
         }
         // the widest possible row, so the face keeps its place all day
-        if (!Prefs.FACE_ANALOG.equals(style)) { width = 2f * widest + tracking; }
+        if (Prefs.FACE_CHUNKY.equals(style)) { width = 2f * cell; }
+        else if (!Prefs.FACE_ANALOG.equals(style)) { width = 2f * widest + tracking; }
     }
 
     // ---- drawing ------------------------------------------------------------
@@ -129,6 +144,15 @@ public final class ClockFace
     {
         int a = value / 10 % 10;
         int b = value % 10;
+        if (Prefs.FACE_CHUNKY.equals(style))
+        {
+            // like the Pixel lock screen (measured on a Pixel 9): equal
+            // cells, each digit centered in its cell by its own ink
+            float cy = baseline - digitH / 2f;
+            canvas.drawText(Integer.toString(a), left + cell / 2f - inkX[a], cy - inkY[a], fill);
+            canvas.drawText(Integer.toString(b), left + cell * 1.5f - inkX[b], cy - inkY[b], fill);
+            return;
+        }
         float x = left + (width - advance[a] - tracking - advance[b]) / 2f;
         drawDigit(canvas, a, x, baseline);
         drawDigit(canvas, b, x + advance[a] + tracking, baseline);

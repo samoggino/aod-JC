@@ -68,6 +68,15 @@ public class ClockFaceTest
         }
     }
 
+    /** Pixel 9 lock screen at 420 dpi: digits 718 px tall, 351 px wide. */
+    @Test
+    public void chunkyMatchesThePixelClock()
+    {
+        ClockFace f = new ClockFace(c, Prefs.FACE_CHUNKY, 275f * 2.625f, 30, 5000f);
+        assertEquals(718f, f.height(), 6f);
+        assertEquals(356f, f.width(), 5f);   // two cells of 178 px
+    }
+
     @Test
     public void aFaceTooWideForThePanelShrinks()
     {
