@@ -101,6 +101,8 @@ android {
             // Robolectric: real SharedPreferences, org.json and Color on the
             // JVM, for the Prefs and SettingsIo tests. No emulator needed.
             includeAndroidResources = true
+            // the reason of a failure, readable in the CI log
+            all { testLogging { exceptionFormat = 'full' } }
         }
     }
 

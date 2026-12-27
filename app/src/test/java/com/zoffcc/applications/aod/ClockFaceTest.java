@@ -74,7 +74,19 @@ public class ClockFaceTest
     {
         ClockFace f = new ClockFace(c, Prefs.FACE_CHUNKY, 275f * 2.625f, 30, 5000f);
         assertEquals(718f, f.height(), 6f);
-        assertEquals(356f, f.width(), 5f);   // two cells of 178 px
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setTypeface(new android.graphics.Typeface.Builder(c.getAssets(),
+                "fonts/google_sans_flex_digits.ttf")
+                .setFontVariationSettings("'wght' 800, 'wdth' 30, 'ROND' 100").build());
+        p.setTextSize(1000f);
+        StringBuilder dbg = new StringBuilder();
+        for (int i = 0; i < 10; i++)
+        {
+            android.graphics.Rect r = new android.graphics.Rect();
+            p.getTextBounds("" + i, 0, 1, r);
+            dbg.append(i).append(r.toShortString()).append(p.measureText("" + i)).append(' ');
+        }
+        assertEquals(dbg.toString(), 356f, f.width(), 5f);
     }
 
     @Test
