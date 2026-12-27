@@ -888,7 +888,6 @@ private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActio
 private fun ClockPage(store: PrefStore) {
     val mode = store.string(Prefs.CLOCK_MODE)
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
-    PreviewHeader(store)
     SettingsGroup(null, note = if (stock) stringResource(R.string.ui_clock_stock_note) else null) {
         PrefChoice(
             store, Prefs.CLOCK_MODE, stringResource(R.string.ui_clock_mode),
@@ -910,6 +909,8 @@ private fun ClockPage(store: PrefStore) {
             )
         }
     }
+    // right above the styles, so a choice and its effect are seen together
+    PreviewHeader(store)
     if (stock) return
     val fontVals = listOf("normal", "light", "medium", "condensed", "serif", "monospace",
         "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette")
