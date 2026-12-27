@@ -4,7 +4,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Rect;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 
@@ -112,16 +113,16 @@ public final class ClockFace
             rowGap = digitH * gap;
             tracking = Prefs.FACE_BUBBLE.equals(style) ? -0.09f * digitH : 0f;
         }
-        Rect r = new Rect();
+        RectF r = new RectF();
         fill.setTextSize(1000f);
-        fill.getTextBounds("0", 0, 1, r);
-        float scale = digitH / Math.max(1, r.height());
+        ink(0, r);
+        float scale = digitH / Math.max(1f, r.height());
         float widestInk = 0f;
         for (int i = 0; i < 10; i++)
         {
-            fill.getTextBounds(Integer.toString(i), 0, 1, r);
-            inkX[i] = r.exactCenterX() * scale;
-            inkY[i] = r.exactCenterY() * scale;
+            ink(i, r);
+            inkX[i] = r.centerX() * scale;
+            inkY[i] = r.centerY() * scale;
             widestInk = Math.max(widestInk, r.width() * scale);
         }
         cell = widestInk + 0.007f * digitH;
@@ -135,6 +136,15 @@ public final class ClockFace
         // the widest possible row, so the face keeps its place all day
         if (Prefs.FACE_CHUNKY.equals(style)) { width = 2f * cell; }
         else if (!Prefs.FACE_ANALOG.equals(style)) { width = 2f * widest + tracking; }
+    }
+
+    /** Exact outline bounds of a digit. Paint.getTextBounds is no use here:
+     *  for large text it rounds to steps of 1/64 of the size. */
+    private void ink(int digit, RectF out)
+    {
+        Path p = new Path();
+        fill.getTextPath(Integer.toString(digit), 0, 1, 0f, 0f, p);
+        p.computeBounds(out, true);
     }
 
     // ---- drawing ------------------------------------------------------------
