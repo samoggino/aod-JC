@@ -20,6 +20,10 @@ public final class ClockLayout
     public boolean showDate = false;
     public float timeSizePx = 28f;
     public float dateSizePx = 16f;
+    /** Prefs.FACE_*: the plain line of text or one of the large faces. */
+    public String face = Prefs.FACE_TEXT;
+    public float faceSizePx = 0f;
+    public int faceWidth = 30;
     public String timeFont = "normal";
     public String dateFont = "normal";
     public String timeAlign = "center";
@@ -38,6 +42,9 @@ public final class ClockLayout
         // text follows the font scale like the counter numbers do
         l.timeSizePx = Math.max(8f, Prefs.clockTimeSizeDp(c) * dm.scaledDensity);
         l.dateSizePx = Math.max(8f, Prefs.clockDateSizeDp(c) * dm.scaledDensity);
+        l.face = Prefs.clockFace(c);
+        l.faceSizePx = Prefs.clockFaceSizeDp(c) * d;
+        l.faceWidth = Prefs.clockFaceWidth(c);
         l.timeFont = Prefs.clockTimeFont(c);
         l.dateFont = Prefs.clockDateFont(c);
         l.timeAlign = Prefs.clockTimeAlign(c);

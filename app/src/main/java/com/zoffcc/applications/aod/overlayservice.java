@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.CountDownTimer;
 import android.os.Handler;
@@ -121,6 +122,8 @@ public class overlayservice extends AccessibilityService
     private boolean screenOn = true;
     private boolean canvasShown = false;      // AodScreenActivity currently resumed
     private boolean lightActive = false;
+    // the clock is on the dark screen by itself, with no burst running
+    private boolean idleClock = false;
     private boolean burstPending = false;     // consumed on next screen-off
     private boolean testMode = false;
     private long lastLockAt = 0L;
@@ -453,7 +456,7 @@ public class overlayservice extends AccessibilityService
                         takeoverActive = tak;
                         Dbg.log("overlay", "screen takeover " + (tak ? "ACTIVE -> step aside" : "ended -> re-evaluate"));
                         if (tak) { stopBurst(false, "screenTakeover"); }
-                        else { reevaluate(); }
+                        else { syncOverlay(); reevaluate(); }
                     }
                     onItemsChanged();
                     break;
@@ -1133,6 +1136,7 @@ public class overlayservice extends AccessibilityService
         release(partialLock);
         cpuLockHeld = false;
         release(drawLock);
+        if (idleClock) { briefDraw(1500L); }   // the clock stays: let it draw
         if (!keepCanvas && canvasShown)
         {
             Dbg.log("overlay", "stopBurst -> send HIDE (canvas shown)");
@@ -1143,6 +1147,7 @@ public class overlayservice extends AccessibilityService
     private void cancelTimers()
     {
         cancelAlarms();
+        idleClock = false;   // its alarms are gone too; syncOverlay restarts it
         if (timeoutTimer != null) { timeoutTimer.cancel(); timeoutTimer = null; }
         h.removeCallbacks(shiftRunnable);
         h.removeCallbacks(clockRunnable);
@@ -1180,7 +1185,7 @@ public class overlayservice extends AccessibilityService
     /** Move the light one slot and arm the next move. */
     private void driftStep()
     {
-        if (!lightActive || view == null) { return; }
+        if ((!lightActive && !idleClock) || view == null) { return; }
         if (pinned()) { return; }
         applyShift();
         armNextShift();
@@ -1217,7 +1222,13 @@ public class overlayservice extends AccessibilityService
 
     private void clockStep()
     {
-        if (!lightActive || view == null) { return; }
+        if (view == null) { return; }
+        if (!lightActive)
+        {
+            // also ends the clock when the quiet hours begin, and back
+            syncIdleClock(effectiveScreenOff());
+            return;
+        }
         briefDraw(800L);
         view.refreshClock();
         armNextClock();
@@ -1227,7 +1238,7 @@ public class overlayservice extends AccessibilityService
     {
         h.removeCallbacks(clockRunnable);
         cancelAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK);
-        if (!lightActive || view == null) { return; }
+        if ((!lightActive && !idleClock) || view == null) { return; }
         if (!Prefs.STYLE_ICONS.equals(Prefs.style(this))) { return; }
         long delay = ClockMath.nextRefreshMs(Prefs.clockMode(this), System.currentTimeMillis());
         if (delay <= 0L) { return; }   // clock off: no periodic wake
@@ -1237,6 +1248,80 @@ public class overlayservice extends AccessibilityService
             return;
         }
         h.postDelayed(clockRunnable, delay);
+    }
+
+    // ---- clock without notifications ------------------------------------------
+
+    // While the clock pauses (quiet hours, low battery) look again this often.
+    private static final long IDLE_CLOCK_RETRY_MS = 10L * 60000L;
+
+    /** The settings ask for a clock that stays without notifications. Not
+     *  over the phone's own AOD, which has a clock already. */
+    private boolean clockAlwaysWanted()
+    {
+        return Prefs.clockAlways(this) && Prefs.enabled(this) && Prefs.aodLight(this)
+                && Prefs.STYLE_ICONS.equals(Prefs.style(this)) && !Prefs.showStockAod(this)
+                && !Prefs.CLOCK_NONE.equals(Prefs.clockMode(this));
+    }
+
+    private boolean idleClockPaused()
+    {
+        if (suppressed()) { return true; }
+        int pauseAt = Prefs.lowBatPause(this);
+        if (pauseAt <= 0) { return false; }
+        try
+        {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b == null || b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) { return false; }
+            int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, scale);
+            return scale > 0 && level * 100 / scale < pauseAt;
+        }
+        catch (Exception e) { return false; }
+    }
+
+    /**
+     * Show, refresh or remove the clock that stands alone on the dark screen.
+     * It runs only on exact alarms: without them the CPU would sleep through
+     * the minutes, and a clock showing an old time is worse than none.
+     */
+    private void syncIdleClock(boolean off)
+    {
+        if (lightActive || view == null) { return; }
+        boolean wanted = off && !takeoverActive && clockAlwaysWanted() && canExactAlarms();
+        if (wanted && !idleClockPaused())
+        {
+            briefDraw(1500L);
+            if (!idleClock)
+            {
+                idleClock = true;
+                timersViaAlarm = true;
+                Dbg.log("overlay", "idle clock ON");
+                view.configure(Prefs.style(this), Prefs.anim(this), Prefs.color(this),
+                        Prefs.eco(this), Prefs.speedMs(this),
+                        Prefs.strokeDp(this) * getResources().getDisplayMetrics().density,
+                        Prefs.dotX(this));
+                view.setElementVisibility(Prefs.visibility(this) / 100f);
+                view.setClock(ClockLayout.from(this));
+                armShift();
+            }
+            view.showClockOnly(IconLayout.from(this));
+            armNextClock();
+            return;
+        }
+        if (idleClock)
+        {
+            idleClock = false;
+            Dbg.log("overlay", "idle clock OFF");
+            briefDraw(800L);
+            h.removeCallbacks(shiftRunnable);
+            cancelAlarm(ACTION_ALARM_DRIFT, REQ_ALARM_DRIFT);
+        }
+        view.stop();
+        view.clearIcons();
+        h.removeCallbacks(clockRunnable);
+        cancelAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK);
+        if (wanted) { setAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK, IDLE_CLOCK_RETRY_MS); }
     }
 
     /** True when the icons style is switched to "pinned to one spot". */
@@ -1502,7 +1587,7 @@ public class overlayservice extends AccessibilityService
     {
         // An animating style already holds the lock for its whole run, and a
         // non-reference-counted acquire would *shorten* that hold.
-        if (animating()) { return; }
+        if (lightActive && animating()) { return; }
         try { if (drawCapable && drawLock != null) { drawLock.acquire(ms); } }
         catch (Exception ignored) {}
     }
@@ -1565,6 +1650,7 @@ public class overlayservice extends AccessibilityService
             // Our window sits above every app window, so the calling screen
             // can only become visible when we hide ourselves completely.
             Dbg.log("overlay", "syncOverlay: screen takeover -> hidden");
+            syncIdleClock(false);
             view.stop();
             view.clearIcons();
             view.setBlackout(false);
@@ -1578,16 +1664,11 @@ public class overlayservice extends AccessibilityService
         if (off)
         {
             view.setVisibility(android.view.View.VISIBLE);
-            if (!lightActive)
-            {
-                view.stop();
-                view.clearIcons();
-            }
+            syncIdleClock(true);
         }
         else if (!lightActive)
         {
-            view.stop();
-            view.clearIcons();
+            syncIdleClock(false);
             view.setVisibility(android.view.View.GONE);
         }
         else
@@ -1738,6 +1819,7 @@ public class overlayservice extends AccessibilityService
         briefDraw(1200L);   // rasterising and drawing the icons
         view.setBatteryDot(batteryDot);
         view.setIcons(list, nums, cfg);
+        view.setClockAlone(!testMode && clockAlwaysWanted());
         Dbg.log("overlay", "icons: apps=" + perApp.size() + " drawn=" + list.size()
                 + " tint=" + tint + " iconSrc=" + (notifIcons ? "notification" : "app")
                 + " px=" + cfg.sizePx + " plate=" + cfg.plate

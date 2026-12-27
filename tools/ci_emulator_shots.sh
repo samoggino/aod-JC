@@ -76,6 +76,8 @@ cat > "$TMPXML" <<'XML'
     <boolean name="relight_relock" value="true" />
     <string name="style">icons</string>
     <int name="timeout_sec" value="300" />
+    <string name="clock_mode">time_date</string>
+    <string name="clock_face">chunky</string>
 </map>
 XML
 adb push "$TMPXML" /data/local/tmp/aod_settings.xml || true
@@ -120,7 +122,7 @@ start .MainActivity
 sleep 10
 shot aod_nightly_settings.png
 
-for page in style icons position when battery
+for page in style icons position clock when battery
 do
     say "settings page $page"
     adb shell am force-stop "$PKG" || true

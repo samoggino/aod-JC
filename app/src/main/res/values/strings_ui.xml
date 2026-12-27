@@ -158,6 +158,16 @@
     <string name="ui_clock_time_date">Time and date</string>
     <string name="ui_clock_date">Date only</string>
     <string name="ui_clock_stock_note">You keep the phone\'s AOD, which has its own clock, so AoD\'s clock is off.</string>
+    <string name="ui_clock_always">Keep it without notifications</string>
+    <string name="ui_clock_always_sum">The clock stays on the dark screen all the time and wakes the phone once a minute, so it uses more battery. Quiet hours and the low battery pause turn it off. Needs the battery exemption.</string>
+    <string name="ui_face">Clock style</string>
+    <string name="ui_face_text">Text</string>
+    <string name="ui_face_chunky">Chunky</string>
+    <string name="ui_face_round">Round</string>
+    <string name="ui_face_bubble">Bubbles</string>
+    <string name="ui_face_outline">Outline</string>
+    <string name="ui_face_analog">Analog</string>
+    <string name="ui_face_width">Digit width: %1$d</string>
     <string name="ui_not_with_stock">Not used with the phone\'s AOD</string>
     <string name="ui_g_time">Time</string>
     <string name="ui_g_date">Date</string>

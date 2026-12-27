@@ -120,6 +120,12 @@ public final class SettingsSchema
             // clock above the icons
             s(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE,
                     Prefs.CLOCK_NONE, Prefs.CLOCK_TIME, Prefs.CLOCK_TIME_DATE, Prefs.CLOCK_DATE),
+            b(Prefs.CLOCK_ALWAYS, false),
+            s(Prefs.CLOCK_FACE, Prefs.FACE_TEXT,
+                    Prefs.FACE_TEXT, Prefs.FACE_CHUNKY, Prefs.FACE_ROUND,
+                    Prefs.FACE_BUBBLE, Prefs.FACE_OUTLINE, Prefs.FACE_ANALOG),
+            i(Prefs.CLOCK_FACE_SIZE_DP, 80, 480, 300),
+            i(Prefs.CLOCK_FACE_WIDTH, 25, 150, 30),
             i(Prefs.CLOCK_TIME_SIZE_DP, 8, 100, 50),
             s(Prefs.CLOCK_TIME_FONT, "normal",
                     "normal", "light", "medium", "condensed", "serif", "monospace",

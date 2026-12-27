@@ -104,6 +104,16 @@ public final class Prefs
     public static final String CLOCK_TIME = "time";
     public static final String CLOCK_TIME_DATE = "time_date";
     public static final String CLOCK_DATE = "date";
+    public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
+    public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
+    public static final String FACE_TEXT = "text";
+    public static final String FACE_CHUNKY = "chunky";
+    public static final String FACE_ROUND = "round";
+    public static final String FACE_BUBBLE = "bubble";
+    public static final String FACE_OUTLINE = "outline";
+    public static final String FACE_ANALOG = "analog";
+    public static final String CLOCK_FACE_SIZE_DP = "clock_face_size_dp";    // 80..480 dp, whole face
+    public static final String CLOCK_FACE_WIDTH = "clock_face_width";        // 25..150, chunky digits
     public static final String CLOCK_TIME_SIZE_DP = "clock_time_size_dp";     // 8..100 dp text
     public static final String CLOCK_TIME_FONT = "clock_time_font";           // normal | light | ... | bundled assets/fonts
     public static final String CLOCK_TIME_ALIGN = "clock_time_align";         // left | center | right
@@ -274,6 +284,10 @@ public final class Prefs
     public static boolean iconCountAdd(Context c) { return get(c).getBoolean(ICON_COUNT_ADD, SettingsSchema.defBool(ICON_COUNT_ADD)); }
 
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
+    public static boolean clockAlways(Context c) { return get(c).getBoolean(CLOCK_ALWAYS, SettingsSchema.defBool(CLOCK_ALWAYS)); }
+    public static String clockFace(Context c) { return get(c).getString(CLOCK_FACE, SettingsSchema.defString(CLOCK_FACE)); }
+    public static int clockFaceSizeDp(Context c) { return get(c).getInt(CLOCK_FACE_SIZE_DP, SettingsSchema.defInt(CLOCK_FACE_SIZE_DP)); }
+    public static int clockFaceWidth(Context c) { return get(c).getInt(CLOCK_FACE_WIDTH, SettingsSchema.defInt(CLOCK_FACE_WIDTH)); }
     public static int clockTimeSizeDp(Context c) { return get(c).getInt(CLOCK_TIME_SIZE_DP, SettingsSchema.defInt(CLOCK_TIME_SIZE_DP)); }
     public static String clockTimeFont(Context c) { return get(c).getString(CLOCK_TIME_FONT, SettingsSchema.defString(CLOCK_TIME_FONT)); }
     public static String clockTimeAlign(Context c) { return get(c).getString(CLOCK_TIME_ALIGN, SettingsSchema.defString(CLOCK_TIME_ALIGN)); }

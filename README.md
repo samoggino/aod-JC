@@ -20,6 +20,8 @@ on the lock screen and on the always-on display. No root, no Xposed.
   "Use Pixel look" preset; "Over other AODs" (e.g. Essentials).
 - Separate icon per priority conversation; battery dot under the icons.
 - Optional: hide icons older than N hours, hide in Focus mode.
+- **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
+  shown without notifications too.
 - Quick Settings tile to switch AoD on/off.
 - **Simulate icons (test)**: fake icons on the AOD until switched off.
 
