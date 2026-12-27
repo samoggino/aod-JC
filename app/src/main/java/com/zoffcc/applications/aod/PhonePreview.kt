@@ -356,6 +356,7 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
             fontFamily = fontFor(state.timeFont),
             fontWeight = weightFor(state.timeFont),
             fontSize = sp(state.timeSizeDp.toFloat()),
+            lineHeight = sp(state.timeSizeDp * 1.2f),   // the theme's own would push it down
             maxLines = 1,
             modifier = Modifier
                 .alpha(alpha)
@@ -371,6 +372,7 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
             fontFamily = fontFor(state.dateFont),
             fontWeight = weightFor(state.dateFont),
             fontSize = sp(state.dateSizeDp.toFloat()),
+            lineHeight = sp(state.dateSizeDp * 1.2f),   // the theme's own would push it down
             maxLines = 1,
             modifier = Modifier
                 .alpha(alpha)
