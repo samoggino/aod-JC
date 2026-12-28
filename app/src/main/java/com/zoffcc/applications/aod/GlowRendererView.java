@@ -105,6 +105,13 @@ public class GlowRendererView extends View
     private float dotR = 0f;
     private final Paint batteryPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    // The phone's own fingerprint symbol is hidden by the black field, so it
+    // is drawn again over the sensor while no icon is shown.
+    private static final float FP_SIZE_DP = 42f;
+    private android.graphics.drawable.Drawable fpIcon = null;
+    private boolean fpSpot = false;
+    private float fpCenterY = 0f;   // fraction of the panel height
+
     // Clock above the icons: pre-formatted strings, drawn only while icons
     // are visible, refreshed once per minute. An idle black panel gets no
     // timer and no redraws at all.
@@ -330,6 +337,32 @@ public class GlowRendererView extends View
         iconsBottom = 0f;
         refreshClock();
         invalidate();
+    }
+
+    /** Show the fingerprint symbol, centered at this fraction of the height. */
+    public void setFingerprintSpot(boolean on, float centerY)
+    {
+        if (fpSpot == on && fpCenterY == centerY) { return; }
+        fpSpot = on;
+        fpCenterY = centerY;
+        if (on && fpIcon == null)
+        {
+            fpIcon = getContext().getDrawable(R.drawable.ic_fingerprint);
+        }
+        invalidate();
+    }
+
+    /** Only on the black field, never next to icons or an animated light. */
+    private void drawFingerprintSpot(Canvas canvas)
+    {
+        if (!fpSpot || fpIcon == null || transparentOff || icons != null) { return; }
+        if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
+        int half = Math.round(FP_SIZE_DP * getResources().getDisplayMetrics().density / 2f);
+        int cx = Math.round(screenW / 2f + shiftX);
+        int cy = Math.round(screenH * fpCenterY + shiftY);
+        fpIcon.setBounds(cx - half, cy - half, cx + half, cy + half);
+        fpIcon.setAlpha(Math.round(255 * elementVisibility));
+        fpIcon.draw(canvas);
     }
 
     /** Draw the clock even while there is no icon. Reset by clearIcons. */
@@ -684,6 +717,7 @@ public class GlowRendererView extends View
             {
                 canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
             }
+            drawFingerprintSpot(canvas);
             if (running && (icons != null || batteryDot != 0 || clockAlone)) { drawItems(canvas); }
         }
         else if (running && (icons != null || batteryDot != 0) && iconCfg.overUi)

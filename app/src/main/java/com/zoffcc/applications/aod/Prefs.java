@@ -108,6 +108,8 @@ public final class Prefs
     public static final String CLOCK_TIME = "time";
     public static final String CLOCK_TIME_DATE = "time_date";
     public static final String CLOCK_DATE = "date";
+    public static final String FP_SPOT = "fp_spot";                 // fingerprint symbol while no icon shows
+    public static final String FP_SPOT_Y = "fp_spot_y";             // its center, per mille of the panel height
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
     public static final String FACE_TEXT = "text";
@@ -300,6 +302,8 @@ public final class Prefs
     public static boolean iconCountAdd(Context c) { return get(c).getBoolean(ICON_COUNT_ADD, SettingsSchema.defBool(ICON_COUNT_ADD)); }
 
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
+    public static boolean fpSpot(Context c) { return get(c).getBoolean(FP_SPOT, SettingsSchema.defBool(FP_SPOT)); }
+    public static int fpSpotY(Context c) { return get(c).getInt(FP_SPOT_Y, SettingsSchema.defInt(FP_SPOT_Y)); }
     public static boolean clockAlways(Context c) { return get(c).getBoolean(CLOCK_ALWAYS, SettingsSchema.defBool(CLOCK_ALWAYS)); }
     public static String clockFace(Context c) { return get(c).getString(CLOCK_FACE, SettingsSchema.defString(CLOCK_FACE)); }
     public static int clockFaceSizeDp(Context c) { return get(c).getInt(CLOCK_FACE_SIZE_DP, SettingsSchema.defInt(CLOCK_FACE_SIZE_DP)); }

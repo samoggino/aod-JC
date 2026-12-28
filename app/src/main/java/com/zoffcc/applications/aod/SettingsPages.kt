@@ -1340,6 +1340,18 @@ private fun AdvancedPage(store: PrefStore, log: String) {
         RowDivider()
         PrefSwitch(store, Prefs.BLACKOUT_FULL, stringResource(R.string.ui_blackout),
             stringResource(R.string.ui_blackout_sum))
+        // where the phone's own symbol stays visible there is nothing to replace
+        if (!stock && store.bool(Prefs.BLACKOUT_FULL)) {
+            RowDivider()
+            PrefSwitch(store, Prefs.FP_SPOT, stringResource(R.string.ui_fp_spot),
+                stringResource(R.string.ui_fp_spot_sum))
+            if (store.bool(Prefs.FP_SPOT)) {
+                RowDivider()
+                IntPrefSlider(store, Prefs.FP_SPOT_Y, 500, 950, step = 5,
+                    label = { stringResource(R.string.ui_fp_spot_y, it / 10f) },
+                    summary = stringResource(R.string.ui_fp_spot_y_sum))
+            }
+        }
     }
     // UI state only ("sec_open_" keys are never exported): the log stays open
     // across visits until it is switched off.
@@ -1371,7 +1383,7 @@ private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_icon_vis_own, R.string.ui_icon_vis_own_sum, R.string.ui_icon_vis, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min, R.string.ui_shift_30s, R.string.ui_shift_30s_sum),
     Page.RING to listOf(R.string.ui_ring_note, R.string.ui_detect, R.string.ui_detect_sum, R.string.ui_ring_x, R.string.ui_ring_y, R.string.ui_ring_scale),
     Page.BACKUP to listOf(R.string.ui_export, R.string.ui_export_sum, R.string.ui_export_other, R.string.ui_import, R.string.ui_import_sum),
-    Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_log),
+    Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_fp_spot, R.string.ui_fp_spot_sum, R.string.ui_fp_spot_y, R.string.ui_log),
 )
 
 private class Hit(val page: Page, val text: String)
@@ -1383,7 +1395,7 @@ private fun fold(t: String): String =
 
 /** Labels without their number placeholders: "Size: %1$d dp" -> "Size". */
 private fun clean(t: String): String =
-    t.replace(Regex(":?\\s*%\\d\\$[ds]%*.*$"), "").replace(Regex("%\\d\\$[ds]"), "").trim()
+    t.replace(Regex(":?\\s*%\\d\\$(?:[ds]|\\.\\df)%*.*$"), "").replace(Regex("%\\d\\$[ds]"), "").trim()
 
 private fun searchSettings(c: android.content.Context, query: String, stock: Boolean): List<Hit> {
     val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }

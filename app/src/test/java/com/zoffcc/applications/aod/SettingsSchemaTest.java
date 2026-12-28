@@ -215,6 +215,8 @@ public class SettingsSchemaTest
         assertFalse(SettingsSchema.defBool(Prefs.AWAKE_PANEL));
         assertFalse(SettingsSchema.defBool(Prefs.SHOW_STOCK_AOD));
         assertFalse(SettingsSchema.defBool(Prefs.STAY_ON_TOP));
+        assertTrue(SettingsSchema.defBool(Prefs.FP_SPOT));
+        assertEquals(730, SettingsSchema.defInt(Prefs.FP_SPOT_Y));
         assertFalse(SettingsSchema.defBool(Prefs.ICON_COUNT_BADGE));
         assertEquals(Prefs.CLOCK_NONE, SettingsSchema.defString(Prefs.CLOCK_MODE));
         assertEquals(Prefs.FACE_TEXT, SettingsSchema.defString(Prefs.CLOCK_FACE));

@@ -260,6 +260,10 @@
     <string name="ui_double_tap_sum">Works only with the option above</string>
     <string name="ui_blackout">Black out the whole screen</string>
     <string name="ui_blackout_sum">Off: only the top two thirds are covered</string>
+    <string name="ui_fp_spot">Fingerprint symbol</string>
+    <string name="ui_fp_spot_sum">Marks the sensor on the black screen while no icon is shown. Quiet hours and the low battery pause turn it off. Needs the battery exemption.</string>
+    <string name="ui_fp_spot_y">Symbol height: %1$.1f%%</string>
+    <string name="ui_fp_spot_y_sum">0% is the top edge. The default fits the Pixel 9</string>
     <string name="ui_log">Debug log</string>
     <string name="ui_log_empty">Nothing logged yet.</string>
     <string name="ui_color_for">Color for %1$s</string>
