@@ -1786,8 +1786,9 @@ public class overlayservice extends AccessibilityService
         Dbg.log("overlay", "syncOverlay blackout=" + off + " lightActive=" + lightActive);
         view.setBlackout(off);
         // only a full black field may be opaque: everywhere else the lock
-        // screen or the lower part of the system AOD must stay visible
-        setWindowOpaque(off && Prefs.blackoutFull(this));
+        // screen, the lower part of the system AOD or, in stock AOD mode, the
+        // phone's own clock must stay visible
+        setWindowOpaque(off && Prefs.blackoutFull(this) && !Prefs.showStockAod(this));
         if (off)
         {
             view.setVisibility(android.view.View.VISIBLE);
