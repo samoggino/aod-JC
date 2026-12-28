@@ -135,7 +135,8 @@ fun PhonePreview(
             .background(Color.Black)
             .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)),
     ) {
-        if (stockAod || !store.bool(Prefs.BLACKOUT_FULL) || !(store.bool(Prefs.ENABLED) || sample)) {
+        val phoneShows = !store.bool(Prefs.ICONS_ONLY) && (stockAod || !store.bool(Prefs.BLACKOUT_FULL))
+        if (phoneShows || !(store.bool(Prefs.ENABLED) || sample)) {
             PhoneAod(now, store.int(Prefs.FP_SPOT_Y) / 1000f)
         }
         AndroidView(

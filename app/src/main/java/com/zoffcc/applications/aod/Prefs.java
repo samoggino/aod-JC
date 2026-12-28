@@ -24,6 +24,7 @@ public final class Prefs
     public static final String CANVAS_FALLBACK = "canvas_fallback"; // dim activity canvas, phones without AOD
     public static final String BLACKOUT_FULL = "blackout_full";     // also cover the bottom third
     public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
+    public static final String ICONS_ONLY = "icons_only";           // nothing but the icons, on a full black field
     public static final String STAY_ON_TOP = "stay_on_top";         // re-raise over other apps' AOD overlays
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
     /** Test only: fake icons until switched off. Not in SettingsSchema, so
@@ -192,16 +193,21 @@ public final class Prefs
     public static boolean canvasFallback(Context c) { return get(c).getBoolean(CANVAS_FALLBACK, SettingsSchema.defBool(CANVAS_FALLBACK)); }
     /** On by default: the whole panel is covered. Switching it off leaves
      *  the bottom third exactly as the phone draws it. */
-    public static boolean blackoutFull(Context c) { return get(c).getBoolean(BLACKOUT_FULL, SettingsSchema.defBool(BLACKOUT_FULL)); }
+    public static boolean blackoutFull(Context c) { return iconsOnly(c) || get(c).getBoolean(BLACKOUT_FULL, SettingsSchema.defBool(BLACKOUT_FULL)); }
+    /** Off by default. On: no clock and no fingerprint symbol, neither AoD's
+     *  nor the phone's own (hence blackoutFull and showStockAod above and
+     *  below). The settings it overrides keep their values. */
+    public static boolean iconsOnly(Context c) { return get(c).getBoolean(ICONS_ONLY, SettingsSchema.defBool(ICONS_ONLY)); }
     /** Off by default. On: the screen-off overlay stays transparent, so the
      *  phone's own always-on clock shows and only the items are drawn on top. */
-    public static boolean showStockAod(Context c) { return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
-    /** Off by default. On (only with showStockAod): after the screen goes off
+    public static boolean showStockAod(Context c) { return !iconsOnly(c) && get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
+    /** Off by default. On (only in stock AOD mode): after the screen goes off
      *  and after each new notification, the window is added again so it sits
      *  above an AOD drawn by another app (e.g. Essentials) as an overlay. */
     public static boolean stayOnTop(Context c)
     {
-        return showStockAod(c) && get(c).getBoolean(STAY_ON_TOP, SettingsSchema.defBool(STAY_ON_TOP));
+        return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD))
+                && get(c).getBoolean(STAY_ON_TOP, SettingsSchema.defBool(STAY_ON_TOP));
     }
 
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }

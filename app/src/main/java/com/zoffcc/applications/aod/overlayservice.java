@@ -1290,7 +1290,7 @@ public class overlayservice extends AccessibilityService
             setAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK, IDLE_RETRY_MS);
             return;
         }
-        if (!Prefs.STYLE_ICONS.equals(Prefs.style(this))) { return; }
+        if (!Prefs.STYLE_ICONS.equals(Prefs.style(this)) || Prefs.iconsOnly(this)) { return; }
         long delay = ClockMath.nextRefreshMs(Prefs.clockMode(this), System.currentTimeMillis());
         if (delay <= 0L) { return; }   // clock off: no periodic wake
         Dbg.log("overlay", "clock: next refresh in " + (delay / 1000L) + "s");
@@ -2015,6 +2015,14 @@ public class overlayservice extends AccessibilityService
                     + " stockAod=" + Prefs.showStockAod(this));
             refreshGeometry();
             syncOverlay();
+        }
+        if (Prefs.ICONS_ONLY.equals(key))
+        {
+            Dbg.log("overlay", "icons only: " + Prefs.iconsOnly(this));
+            refreshGeometry();
+            applyAppearance();
+            syncOverlay();
+            armNextClock();
         }
         // every icon setting (appearance, position, spacing, counts) is an
         // "icon_*" key, so one branch covers them all

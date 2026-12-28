@@ -75,7 +75,7 @@ final class AodScene
      *  always-on screen, which has a clock already. */
     static boolean clockAlwaysWanted(Context c, boolean stockAod, String clockMode)
     {
-        return Prefs.clockAlways(c) && Prefs.enabled(c) && Prefs.aodLight(c)
+        return Prefs.clockAlways(c) && !Prefs.iconsOnly(c) && Prefs.enabled(c) && Prefs.aodLight(c)
                 && Prefs.STYLE_ICONS.equals(Prefs.style(c)) && !stockAod
                 && !Prefs.CLOCK_NONE.equals(clockMode);
     }
@@ -84,7 +84,7 @@ final class AodScene
      *  needed where the black field covers that. */
     static boolean fpSpotWanted(Context c, boolean stockAod)
     {
-        return Prefs.fpSpot(c) && Prefs.enabled(c) && Prefs.aodLight(c)
+        return Prefs.fpSpot(c) && !Prefs.iconsOnly(c) && Prefs.enabled(c) && Prefs.aodLight(c)
                 && Prefs.blackoutFull(c) && !stockAod;
     }
 
@@ -101,6 +101,7 @@ final class AodScene
     static boolean preview(Context c, GlowRendererView v, boolean stockAod, AodModes.Place place,
                            List<NotificationItem> real, Map<String, Integer> appNumbers, boolean sample)
     {
+        if (Prefs.iconsOnly(c)) { stockAod = false; }
         boolean on = Prefs.enabled(c);
         v.setGeometry(CutoutLocator.cameraRect(c), CutoutLocator.realSize(c));
         v.setBlackoutFull(Prefs.blackoutFull(c));

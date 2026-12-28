@@ -428,6 +428,13 @@ private fun MasterCard(store: PrefStore) {
 private fun ModeCard(store: PrefStore) {
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
     SettingsGroup(stringResource(R.string.ui_mode_title)) {
+        PrefSwitch(
+            store, Prefs.ICONS_ONLY,
+            stringResource(R.string.ui_icons_only),
+            stringResource(R.string.ui_icons_only_sum),
+            icon = Icons.Outlined.VisibilityOff,
+        )
+        RowDivider()
         Row(
             Modifier
                 .fillMaxWidth()
@@ -473,7 +480,7 @@ private fun ModeCard(store: PrefStore) {
                     store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
                 }
             }
-            if (store.string(Prefs.CLOCK_MODE) != Prefs.CLOCK_NONE) {
+            if (store.string(Prefs.CLOCK_MODE) != Prefs.CLOCK_NONE && !store.bool(Prefs.ICONS_ONLY)) {
                 FixRow(stringResource(R.string.ui_warn_two_clocks), stringResource(R.string.ui_warn_two_clocks_fix)) {
                     store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
                 }
@@ -554,6 +561,15 @@ private fun FixRow(
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         NoteRow(text, icon)
         FilledTonalButton(onClick = onFix, modifier = Modifier.padding(start = 32.dp)) { Text(fix) }
+    }
+}
+
+/** On pages whose settings "icons only" leaves without effect. */
+@Composable
+private fun IconsOnlyNote(store: PrefStore) {
+    if (!store.bool(Prefs.ICONS_ONLY)) return
+    FixRow(stringResource(R.string.ui_icons_only_note), stringResource(R.string.ui_icons_only_off)) {
+        store.set(Prefs.ICONS_ONLY, false)
     }
 }
 
@@ -916,6 +932,7 @@ private fun PositionPage(store: PrefStore, actions: UiActions) {
 private fun ClockPage(store: PrefStore) {
     val mode = store.string(Prefs.CLOCK_MODE)
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+    IconsOnlyNote(store)
     SettingsGroup(null, note = if (stock) stringResource(R.string.ui_clock_stock_note) else null) {
         PrefChoice(
             store, Prefs.CLOCK_MODE, stringResource(R.string.ui_clock_mode),
@@ -1313,6 +1330,7 @@ private fun BackupPage(actions: UiActions) {
 
 @Composable
 private fun AdvancedPage(store: PrefStore, log: String) {
+    IconsOnlyNote(store)
     SettingsGroup(null) {
         val canvas = store.bool(Prefs.CANVAS_FALLBACK)
         val stock = store.bool(Prefs.SHOW_STOCK_AOD)

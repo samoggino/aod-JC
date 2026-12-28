@@ -436,7 +436,7 @@ public class GlowRendererView extends View
      */
     public void refreshClock()
     {
-        if (!running || (icons == null && !clockAlone) || (!clockCfg.showTime && !clockCfg.showDate)) { return; }
+        if (clockCfg.hidden || !running || (icons == null && !clockAlone) || (!clockCfg.showTime && !clockCfg.showDate)) { return; }
         formatClockTexts();
         invalidate();
     }
@@ -468,7 +468,7 @@ public class GlowRendererView extends View
     /** Time and date above the icon block, drifting with it against burn-in. */
     private void drawClock(Canvas canvas)
     {
-        if (iconCount <= 0 && !clockAlone) { return; }
+        if (clockCfg.hidden || (iconCount <= 0 && !clockAlone)) { return; }
         float density = getResources().getDisplayMetrics().density;
         float margin = 16f * density;
         if (clockFace != null && timeText != null)

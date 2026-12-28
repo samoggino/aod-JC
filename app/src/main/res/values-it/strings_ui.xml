@@ -24,6 +24,10 @@
     <string name="ui_mode_stock_sum">Resta l\'orologio del telefono, sotto compaiono le icone delle app.</string>
     <string name="ui_mode_black">Schermo nero di AoD</string>
     <string name="ui_mode_black_sum">AoD copre lo schermo di nero e disegna i suoi elementi.</string>
+    <string name="ui_icons_only">Solo icone</string>
+    <string name="ui_icons_only_sum">Nasconde orologio e impronta, anche quelli del telefono. Senza notifiche lo schermo \u00e8 nero. Se lo spegni torna tutto com\'era.</string>
+    <string name="ui_icons_only_note">Solo icone \u00e8 attivo: orologio e impronta sono nascosti.</string>
+    <string name="ui_icons_only_off">Disattiva</string>
     <string name="ui_mode_offset">Icone sotto il bordo alto: %1$d dp</string>
     <string name="ui_mode_offset_sum">Sposta le icone appena sotto l\'orologio del telefono, poi controlla a schermo spento.</string>
     <string name="ui_pixel_look">Rendi le icone simili a quelle del telefono: piccole, vicine, centrate.</string>

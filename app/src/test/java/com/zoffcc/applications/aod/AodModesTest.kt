@@ -103,6 +103,47 @@ class AodModesTest {
         assertFalse(litAtSensor(render()))
     }
 
+    /** One switch leaves only the icons, where they were, in both modes. */
+    @Test
+    fun iconsOnlyHidesClockAndFingerprint() {
+        store.set(Prefs.CLOCK_ALWAYS, true)
+        store.set(Prefs.ICON_SIZE_DP, 24)
+        store.set(Prefs.ICON_COUNT, false)
+        store.set(Prefs.SIM_ICONS, true)
+        val pm = org.robolectric.Shadows.shadowOf(store.context.packageManager)
+        val whatsapp = android.content.ComponentName("com.whatsapp", "Main")
+        pm.addActivityIfNotPresent(whatsapp)
+        pm.addIntentFilterForActivity(whatsapp, android.content.IntentFilter(android.content.Intent.ACTION_MAIN).apply {
+            addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        })
+        for (stock in listOf(false, true)) {
+            AodModes.select(store, stock)
+            store.set(Prefs.ICONS_ONLY, false)
+            val before = render()
+            assertTrue(litAtSensor(before))
+            assertTrue(litRows(before, 100, 560))
+            store.set(Prefs.ICONS_ONLY, true)
+            val after = render()
+            assertFalse(litAtSensor(after))
+            assertFalse(litRows(after, 30, 590))
+            assertTrue(litRows(after, 598, 622))     // the icons did not move
+            assertFalse(litRows(after, 630, 915))
+        }
+        // what it hides is only hidden
+        assertTrue(store.bool(Prefs.SHOW_STOCK_AOD))
+        AodModes.select(store, false)
+        assertEquals(Prefs.CLOCK_TIME, store.string(Prefs.CLOCK_MODE))
+        assertTrue(store.bool(Prefs.FP_SPOT))
+    }
+
+    /** Anything drawn between these heights of the panel, in dp. */
+    private fun litRows(b: Bitmap, from: Int, to: Int): Boolean {
+        val dp = b.height / 923f
+        return ((from * dp).toInt() until (to * dp).toInt()).any { y ->
+            (b.width / 8 until b.width * 7 / 8).any { b.getPixel(it, y) and 0xFFFFFF != 0 }
+        }
+    }
+
     private fun litAtSensor(b: Bitmap): Boolean {
         val cy = (b.height * 0.73f).toInt()
         return (cy - 15..cy + 15).any { y ->
@@ -113,7 +154,7 @@ class AodModesTest {
     private fun render(): Bitmap {
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         a.setContent { Box(Modifier.width(206.dp)) { PhonePreview(store) } }
-        shadowOf(a.mainLooper).idle()
+        shadowOf(a.mainLooper).idleFor(java.time.Duration.ofSeconds(1))   // past the fade-in
         val content = a.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
         val w = (206 * a.resources.displayMetrics.density).toInt()
         val b = Bitmap.createBitmap(w, w * 923 / 411, Bitmap.Config.ARGB_8888)

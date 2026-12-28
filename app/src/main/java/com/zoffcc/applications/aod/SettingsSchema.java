@@ -61,7 +61,7 @@ public final class SettingsSchema
             b(Prefs.DOUBLE_TAP_WAKE, false), b(Prefs.CLEAR_ON_UNLOCK, false),
             b(Prefs.RELIGHT_RELOCK, true), b(Prefs.CANVAS_FALLBACK, false),
             b(Prefs.BLACKOUT_FULL, true), b(Prefs.SHOW_STOCK_AOD, false),
-            b(Prefs.STAY_ON_TOP, false),
+            b(Prefs.STAY_ON_TOP, false), b(Prefs.ICONS_ONLY, false),
             // 730: measured on a Pixel 9 (sensor center at 1770 of 2424 px)
             b(Prefs.FP_SPOT, true), i(Prefs.FP_SPOT_Y, 500, 950, 730),
             // appearance

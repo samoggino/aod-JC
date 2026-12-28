@@ -18,6 +18,8 @@ public final class ClockLayout
 {
     public boolean showTime = false;
     public boolean showDate = false;
+    /** Not drawn, but its room is kept: the icons stay where they are. */
+    public boolean hidden = false;
     public float timeSizePx = 28f;
     public float dateSizePx = 16f;
     /** Prefs.FACE_*: the plain line of text or one of the large faces. */
@@ -39,6 +41,7 @@ public final class ClockLayout
         String mode = Prefs.clockMode(c);
         l.showTime = ClockMath.showTime(mode);
         l.showDate = ClockMath.showDate(mode);
+        l.hidden = Prefs.iconsOnly(c);
         // text follows the font scale like the counter numbers do
         l.timeSizePx = Math.max(8f, Prefs.clockTimeSizeDp(c) * dm.scaledDensity);
         l.dateSizePx = Math.max(8f, Prefs.clockDateSizeDp(c) * dm.scaledDensity);

@@ -23,6 +23,7 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - Optional: hide icons older than N hours, hide in Focus mode.
 - **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
   shown without notifications too.
+- **Icons only** switch: hides clock and fingerprint symbol at once, and brings them back.
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
 - Optional: messages that pose as an incoming call hide AoD for one minute at
   most, not until they are swiped away.
