@@ -14,8 +14,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -428,6 +430,7 @@ private fun ModeCard(store: PrefStore) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .height(IntrinsicSize.Max)   // both cards as tall as the taller one
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -435,21 +438,19 @@ private fun ModeCard(store: PrefStore) {
                 store, stockMode = true, selected = stock,
                 title = stringResource(R.string.ui_mode_stock),
                 summary = stringResource(R.string.ui_mode_stock_sum),
-                badge = stringResource(R.string.ui_badge_new),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ModeOption(
                 store, stockMode = false, selected = !stock,
                 title = stringResource(R.string.ui_mode_black),
                 summary = stringResource(R.string.ui_mode_black_sum),
-                badge = null,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
         if (stock) {
             RowDivider()
             IntPrefSlider(
-                store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+                store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
             )
@@ -562,7 +563,6 @@ private fun ModeOption(
     selected: Boolean,
     title: String,
     summary: String,
-    badge: String?,
     modifier: Modifier,
 ) {
     val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
@@ -571,19 +571,13 @@ private fun ModeOption(
             .clip(RoundedCornerShape(20.dp))
             .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
             .selectable(selected = selected, role = Role.RadioButton) {
-                store.set(Prefs.SHOW_STOCK_AOD, stockMode)
-                if (stockMode) {
-                    // the phone draws its own clock and screen: AoD's clock
-                    // and black canvases would only cover them
-                    store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
-                    store.set(Prefs.CANVAS_FALLBACK, false)
-                    store.set(Prefs.AWAKE_PANEL, false)
-                }
+                AodModes.select(store, stockMode)
             }
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.width(96.dp)) {
+        // fixed size: the cards measure their height before the miniature does
+        Box(Modifier.size(96.dp, 96.dp * (PHONE_H / PHONE_W))) {
             PhonePreview(PreviewState.from(store, stockAod = stockMode), Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(10.dp))
@@ -591,20 +585,6 @@ private fun ModeOption(
             RadioButton(selected = selected, onClick = null)
             Spacer(Modifier.width(6.dp))
             Text(title, style = MaterialTheme.typography.titleSmall)
-        }
-        if (badge != null) {
-            Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.padding(top = 4.dp),
-            ) {
-                Text(
-                    badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -810,7 +790,7 @@ private fun IconsPage(store: PrefStore) {
             ),
         )
         RowDivider()
-        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
             label = { stringResource(R.string.ui_offset_y, it) },
             summary = stringResource(R.string.ui_offset_y_sum))
         // the clock keeps its place at the top of the group, so its distance
@@ -1232,6 +1212,15 @@ private fun BatteryPage(store: PrefStore) {
         IntPrefSlider(store, Prefs.AOD_VISIBILITY, 0, 100,
             label = { stringResource(R.string.ui_visibility, it) },
             summary = stringResource(R.string.ui_visibility_sum))
+        if (store.string(Prefs.STYLE) == Prefs.STYLE_ICONS) {
+            RowDivider()
+            PrefSwitch(store, Prefs.ICON_VISIBILITY_OWN, stringResource(R.string.ui_icon_vis_own),
+                stringResource(R.string.ui_icon_vis_own_sum))
+            if (store.bool(Prefs.ICON_VISIBILITY_OWN)) {
+                IntPrefSlider(store, Prefs.ICON_VISIBILITY, 0, 100,
+                    label = { stringResource(R.string.ui_icon_vis, it) })
+            }
+        }
         RowDivider()
         val stock = store.bool(Prefs.SHOW_STOCK_AOD)
         PrefSwitch(store, Prefs.AWAKE_PANEL, stringResource(R.string.ui_awake),
@@ -1250,8 +1239,13 @@ private fun BatteryPage(store: PrefStore) {
         PrefSwitch(store, Prefs.ICON_SHIFT, stringResource(R.string.ui_shift), stringResource(R.string.ui_shift_sum))
         RowDivider()
         val idx = ShiftMinutes.nearestIndex(store.int(Prefs.ICON_SHIFT_MIN))
+        val half = ShiftMinutes.min(idx) == ShiftMinutes.HALF_MINUTE
         SliderRow(
-            label = stringResource(R.string.ui_shift_min, ShiftMinutes.min(idx)),
+            label = if (half) stringResource(R.string.ui_shift_30s)
+                    else stringResource(R.string.ui_shift_min, ShiftMinutes.min(idx)),
+            // a dozing phone allows an app 72 alarms an hour unless it is
+            // exempt from battery optimization; the clock ticks share them
+            summary = if (half) stringResource(R.string.ui_shift_30s_sum) else null,
             position = idx,
             count = ShiftMinutes.count(),
             onPosition = { store.set(Prefs.ICON_SHIFT_MIN, ShiftMinutes.min(it)) },
@@ -1326,6 +1320,18 @@ private fun AdvancedPage(store: PrefStore, log: String) {
         RowDivider()
         PrefSwitch(store, Prefs.BLACKOUT_FULL, stringResource(R.string.ui_blackout),
             stringResource(R.string.ui_blackout_sum))
+        // where the phone's own symbol stays visible there is nothing to replace
+        if (!stock && store.bool(Prefs.BLACKOUT_FULL)) {
+            RowDivider()
+            PrefSwitch(store, Prefs.FP_SPOT, stringResource(R.string.ui_fp_spot),
+                stringResource(R.string.ui_fp_spot_sum))
+            if (store.bool(Prefs.FP_SPOT)) {
+                RowDivider()
+                IntPrefSlider(store, Prefs.FP_SPOT_Y, 500, 950, step = 5,
+                    label = { stringResource(R.string.ui_fp_spot_y, it / 10f) },
+                    summary = stringResource(R.string.ui_fp_spot_y_sum))
+            }
+        }
     }
     // UI state only ("sec_open_" keys are never exported): the log stays open
     // across visits until it is switched off.
@@ -1354,10 +1360,10 @@ private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
     Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
     Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_choose_apps_all_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps, R.string.ui_takeover_limit, R.string.ui_takeover_limit_sum),
-    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
+    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_icon_vis_own, R.string.ui_icon_vis_own_sum, R.string.ui_icon_vis, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min, R.string.ui_shift_30s, R.string.ui_shift_30s_sum),
     Page.RING to listOf(R.string.ui_ring_note, R.string.ui_detect, R.string.ui_detect_sum, R.string.ui_ring_x, R.string.ui_ring_y, R.string.ui_ring_scale),
     Page.BACKUP to listOf(R.string.ui_export, R.string.ui_export_sum, R.string.ui_export_other, R.string.ui_import, R.string.ui_import_sum),
-    Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_log),
+    Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_fp_spot, R.string.ui_fp_spot_sum, R.string.ui_fp_spot_y, R.string.ui_log),
 )
 
 private class Hit(val page: Page, val text: String)
@@ -1369,7 +1375,7 @@ private fun fold(t: String): String =
 
 /** Labels without their number placeholders: "Size: %1$d dp" -> "Size". */
 private fun clean(t: String): String =
-    t.replace(Regex(":?\\s*%\\d\\$[ds]%*.*$"), "").replace(Regex("%\\d\\$[ds]"), "").trim()
+    t.replace(Regex(":?\\s*%\\d\\$(?:[ds]|\\.\\df)%*.*$"), "").replace(Regex("%\\d\\$[ds]"), "").trim()
 
 private fun searchSettings(c: android.content.Context, query: String, stock: Boolean): List<Hit> {
     val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }

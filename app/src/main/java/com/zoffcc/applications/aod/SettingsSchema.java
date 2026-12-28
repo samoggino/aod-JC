@@ -62,6 +62,8 @@ public final class SettingsSchema
             b(Prefs.RELIGHT_RELOCK, true), b(Prefs.CANVAS_FALLBACK, false),
             b(Prefs.BLACKOUT_FULL, true), b(Prefs.SHOW_STOCK_AOD, false),
             b(Prefs.STAY_ON_TOP, false),
+            // 730: measured on a Pixel 9 (sensor center at 1770 of 2424 px)
+            b(Prefs.FP_SPOT, true), i(Prefs.FP_SPOT_Y, 500, 950, 730),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),
@@ -100,13 +102,14 @@ public final class SettingsSchema
                     Prefs.ICON_TINT_COLOR, Prefs.ICON_TINT_WHITE, Prefs.ICON_TINT_BLACK),
             i(Prefs.ICON_SIZE_DP, 5, 96, 40), b(Prefs.ICON_PLATE, false), b(Prefs.ICON_SHIFT, true),
             b(Prefs.ICON_PRIORITY_CONVO, false),
-            i(Prefs.ICON_SHIFT_MIN, 1, 20, 10),
+            i(Prefs.ICON_SHIFT_MIN, ShiftMinutes.HALF_MINUTE, 20, 10),
+            b(Prefs.ICON_VISIBILITY_OWN, false), i(Prefs.ICON_VISIBILITY, 0, 100, 100),
             // icon layout
             b(Prefs.ICON_CENTER_H, true), b(Prefs.ICON_LAST_ROW_CENTER, true),
             i(Prefs.ICON_OFFSET_X_DP, -200, 200, 0),
             s(Prefs.ICON_Y_ANCHOR, Prefs.ICON_Y_CAMERA,
                     Prefs.ICON_Y_CAMERA, Prefs.ICON_Y_TOP, Prefs.ICON_Y_BOTTOM),
-            i(Prefs.ICON_OFFSET_Y_DP, 0, 600, 92),
+            i(Prefs.ICON_OFFSET_Y_DP, 0, 800, 92),
             i(Prefs.ICON_PER_ROW, 0, 8, 0), i(Prefs.ICON_GAP_DP, 0, 64, 12),
             i(Prefs.ICON_ROW_GAP_DP, 0, 96, 12),
             i(Prefs.ICON_MAX, 1, 24, 12), b(Prefs.ICON_CLIP, true),

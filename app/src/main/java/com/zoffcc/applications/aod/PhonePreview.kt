@@ -1,6 +1,7 @@
 package com.zoffcc.applications.aod
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -70,6 +72,7 @@ class PreviewState(
     val countSizeDp: Int,
     val countBadge: Boolean,
     val clockMode: String,
+    val clockAboveDp: Float,
     val clockFace: String,
     val faceSizeDp: Int,
     val faceWidth: Int,
@@ -82,9 +85,18 @@ class PreviewState(
     val dateAlign: String,
     val dateOffsetDp: Int,
     val visibility: Int,
+    val iconVisibility: Int,
+    val fpSpot: Boolean,
+    val fpSpotY: Float,
 ) {
     companion object {
-        fun from(store: PrefStore, stockAod: Boolean = store.bool(Prefs.SHOW_STOCK_AOD)) = PreviewState(
+        fun from(store: PrefStore, stockAod: Boolean = store.bool(Prefs.SHOW_STOCK_AOD)): PreviewState {
+            val place = AodModes.place(store, stockAod)
+            // over the phone's AOD, AoD's own clock is never drawn
+            return from(store, stockAod, place, if (stockAod) Prefs.CLOCK_NONE else place.clockMode)
+        }
+
+        private fun from(store: PrefStore, stockAod: Boolean, place: AodModes.Place, clockMode: String) = PreviewState(
             stockAod = stockAod,
             blackoutFull = store.bool(Prefs.BLACKOUT_FULL),
             style = store.string(Prefs.STYLE),
@@ -96,8 +108,8 @@ class PreviewState(
             rowGapDp = store.int(Prefs.ICON_ROW_GAP_DP),
             perRow = store.int(Prefs.ICON_PER_ROW),
             maxIcons = store.int(Prefs.ICON_MAX),
-            anchor = store.string(Prefs.ICON_Y_ANCHOR),
-            offsetYDp = store.int(Prefs.ICON_OFFSET_Y_DP),
+            anchor = place.anchor,
+            offsetYDp = place.offsetYDp,
             offsetXDp = store.int(Prefs.ICON_OFFSET_X_DP),
             centered = store.bool(Prefs.ICON_CENTER_H),
             lastRowCentered = store.bool(Prefs.ICON_LAST_ROW_CENTER),
@@ -105,8 +117,8 @@ class PreviewState(
             countAlways = store.bool(Prefs.ICON_COUNT_ALWAYS),
             countSizeDp = store.int(Prefs.ICON_COUNT_SIZE_DP),
             countBadge = store.bool(Prefs.ICON_COUNT_BADGE),
-            // over the phone's AOD, AoD's own clock is never drawn
-            clockMode = if (stockAod) Prefs.CLOCK_NONE else store.string(Prefs.CLOCK_MODE),
+            clockMode = clockMode,
+            clockAboveDp = AodModes.clockAboveDp(store, clockMode),
             clockFace = store.string(Prefs.CLOCK_FACE),
             faceSizeDp = store.int(Prefs.CLOCK_FACE_SIZE_DP),
             faceWidth = store.int(Prefs.CLOCK_FACE_WIDTH),
@@ -119,14 +131,24 @@ class PreviewState(
             dateAlign = store.string(Prefs.CLOCK_DATE_ALIGN),
             dateOffsetDp = store.int(Prefs.CLOCK_DATE_OFFSET_DP),
             visibility = store.int(Prefs.AOD_VISIBILITY),
+            iconVisibility = store.int(
+                if (store.bool(Prefs.ICON_VISIBILITY_OWN)) Prefs.ICON_VISIBILITY else Prefs.AOD_VISIBILITY,
+            ),
+            fpSpot = store.bool(Prefs.FP_SPOT) && !stockAod && store.bool(Prefs.BLACKOUT_FULL),
+            fpSpotY = store.int(Prefs.FP_SPOT_Y) / 1000f,
         )
     }
 }
 
-private const val PHONE_W = 412f   // a typical phone, in dp
-private const val PHONE_H = 915f
-private const val CAMERA_BOTTOM = 44f
-private const val SIDE = 16f
+/** Never fully invisible in the preview, so the layout can still be seen. */
+private fun previewAlpha(visibility: Int): Float =
+    (visibility.coerceIn(0, 100) / 100f).coerceAtLeast(0.15f)
+
+internal const val PHONE_W = 412f   // a typical phone, in dp
+internal const val PHONE_H = 915f
+// where the camera anchor starts, as in GlowRendererView
+internal const val CAMERA_ANCHOR = PHONE_H * 0.10f
+internal const val SIDE = 16f
 
 private val DEMO_COLORS = listOf(
     0xFF25D366.toInt(), 0xFF2979FF.toInt(), 0xFFFFC400.toInt(),
@@ -197,7 +219,7 @@ fun PhonePreview(
         fun d(v: Float): Dp = (v * s).dp
         val density = LocalDensity.current
         fun sp(v: Float) = with(density) { d(v).toSp() }
-        val alpha = (state.visibility.coerceIn(0, 100) / 100f).coerceAtLeast(0.15f)
+        val alpha = previewAlpha(state.visibility)
         val now = Date()
         val timeText = DateFormat.getTimeInstance(DateFormat.SHORT).format(now)
         val dateText = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(now)
@@ -216,14 +238,7 @@ fun PhonePreview(
             }
         }
         if (state.stockAod || !state.blackoutFull) {
-            // fingerprint spot and shortcuts of the stock lock screen
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = d(-110f))
-                    .size(d(40f))
-                    .border(d(2f).coerceAtLeast(1.dp), Color(0xFF616161), CircleShape),
-            )
+            // shortcuts of the stock lock screen
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -249,6 +264,21 @@ fun PhonePreview(
                     .fillMaxWidth()
                     .height(1.dp)
                     .background(Color(0xFF303030)),
+            )
+        }
+
+        // the phone's own fingerprint symbol, or AoD's in its place
+        val lit = state.style != Prefs.STYLE_ICONS
+        if (state.stockAod || !state.blackoutFull || (state.fpSpot && !lit)) {
+            val size = GlowRendererView.FP_SIZE_DP
+            Image(
+                painterResource(R.drawable.ic_fingerprint),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = d(PHONE_H * state.fpSpotY - size / 2f))
+                    .size(d(size))
+                    .alpha(if (state.fpSpot) alpha else 0.6f),
             )
         }
 
@@ -301,6 +331,18 @@ private fun androidx.compose.foundation.layout.BoxScope.LightStyle(
     }
 }
 
+/** The top of an icon block that leaves the fingerprint symbol free, by the
+ *  same rule as GlowRendererView; unchanged when there is no room. */
+internal fun clearOfFingerprint(
+    top: Float, blockH: Float, left: Float, rowW: Float, spotY: Float, minTop: Float,
+): Float {
+    val half = GlowRendererView.FP_SIZE_DP / 2f + GlowRendererView.FP_GAP_DP
+    if (left >= PHONE_W / 2f + half || left + rowW <= PHONE_W / 2f - half) return top
+    val cy = PHONE_H * spotY
+    val free = IconMath.clearOf(top, blockH, cy - half, cy + half, minTop, PHONE_H - SIDE)
+    return if (free.isNaN()) top else free
+}
+
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
     state: PreviewState,
@@ -327,27 +369,34 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
     val showDate = state.clockMode == Prefs.CLOCK_DATE || state.clockMode == Prefs.CLOCK_TIME_DATE
     val largeFace = ClockFace.isFace(state.clockFace)
     val timeH = if (largeFace) state.faceSizeDp.toFloat() else state.timeSizeDp * 1.2f
-    val clockAbove = maxOf(
-        if (showTime) state.timeOffsetDp + timeH else 0f,
-        if (showDate) state.dateOffsetDp + state.dateSizeDp * 1.2f else 0f,
-    )
     val anchorTop = when (state.anchor) {
         Prefs.ICON_Y_TOP -> state.offsetYDp.toFloat()
         Prefs.ICON_Y_BOTTOM -> PHONE_H - state.offsetYDp - blockH
-        else -> CAMERA_BOTTOM + state.offsetYDp
+        else -> CAMERA_ANCHOR + state.offsetYDp
     }
-    val iconsTop = (anchorTop + if (state.anchor == Prefs.ICON_Y_BOTTOM) 0f else clockAbove)
+    val clockBase = (anchorTop + if (state.anchor == Prefs.ICON_Y_BOTTOM) 0f else state.clockAboveDp)
         .coerceIn(0f, (PHONE_H - blockH).coerceAtLeast(0f))
 
-    // ---- AoD's own clock lines, above the icon block
+    val iconsTop = if (state.fpSpot) {
+        val rowW = minOf(perRow, n) * (size + gap) - gap
+        val left = IconMath.rowStartX(
+            PHONE_W, rowW, rowW, state.centered, false, state.lastRowCentered, state.offsetXDp.toFloat(), SIDE,
+        )
+        clearOfFingerprint(clockBase, blockH, left, rowW, state.fpSpotY, if (state.clockAboveDp > 0f) clockBase else SIDE)
+    } else {
+        clockBase
+    }
+
+    // ---- AoD's own clock lines, above the icon block. alpha() also clips to
+    // its bounds, so it has to come after offset().
     if (showTime && largeFace) {
         ClockFaceView(
             state.clockFace, d(timeH), state.faceWidth, d(PHONE_W - 2 * SIDE),
             Modifier
-                .alpha(alpha)
                 .align(alignFor(state.timeAlign))
                 .padding(horizontal = d(SIDE))
-                .offset(y = d((iconsTop - state.timeOffsetDp - timeH).coerceAtLeast(0f))),
+                .offset(y = d((clockBase - state.timeOffsetDp - timeH).coerceAtLeast(0f)))
+                .alpha(alpha),
         )
     } else if (showTime) {
         Text(
@@ -359,10 +408,10 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
             lineHeight = sp(state.timeSizeDp * 1.2f),   // the theme's own would push it down
             maxLines = 1,
             modifier = Modifier
-                .alpha(alpha)
                 .align(alignFor(state.timeAlign))
                 .padding(horizontal = d(SIDE))
-                .offset(y = d((iconsTop - state.timeOffsetDp - state.timeSizeDp * 1.2f).coerceAtLeast(0f))),
+                .offset(y = d((clockBase - state.timeOffsetDp - state.timeSizeDp * 1.2f).coerceAtLeast(0f)))
+                .alpha(alpha),
         )
     }
     if (showDate) {
@@ -375,10 +424,10 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
             lineHeight = sp(state.dateSizeDp * 1.2f),   // the theme's own would push it down
             maxLines = 1,
             modifier = Modifier
-                .alpha(alpha)
                 .align(alignFor(state.dateAlign))
                 .padding(horizontal = d(SIDE))
-                .offset(y = d((iconsTop - state.dateOffsetDp - state.dateSizeDp * 1.2f).coerceAtLeast(0f))),
+                .offset(y = d((clockBase - state.dateOffsetDp - state.dateSizeDp * 1.2f).coerceAtLeast(0f)))
+                .alpha(alpha),
         )
     }
 
@@ -403,11 +452,11 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
         }
         Row(
             Modifier
-                .alpha(alpha)
                 .offset(
                     x = d(left.coerceIn(0f, (PHONE_W - rowW).coerceAtLeast(0f))),
                     y = d(iconsTop + r * (rowH + state.rowGapDp)),
-                ),
+                )
+                .alpha(previewAlpha(state.iconVisibility)),
             horizontalArrangement = Arrangement.spacedBy(d(gap)),
         ) {
             for (i in first until first + inRow) {
@@ -450,6 +499,7 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
                             num.toString(),
                             color = Color.White,
                             fontSize = sp(state.countSizeDp.toFloat()),
+                            lineHeight = sp(state.countSizeDp * 1.2f),
                             maxLines = 1,
                             modifier = Modifier
                                 .padding(top = d(2f))

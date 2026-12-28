@@ -24,7 +24,6 @@
     <string name="ui_mode_stock_sum">The phone\'s clock stays, the app icons appear below it.</string>
     <string name="ui_mode_black">AoD black screen</string>
     <string name="ui_mode_black_sum">AoD covers the screen with black and draws its own items.</string>
-    <string name="ui_badge_new">New</string>
     <string name="ui_mode_offset">Icons below the top: %1$d dp</string>
     <string name="ui_mode_offset_sum">Move the icons just below the phone\'s clock, then check with the screen off.</string>
     <string name="ui_pixel_look">Make the icons look like the phone\'s own: small, tight, centred.</string>
@@ -228,6 +227,9 @@
     <string name="ui_g_visibility">Visibility</string>
     <string name="ui_visibility">Visibility: %1$d%%</string>
     <string name="ui_visibility_sum" formatted="false">Fades AoD\'s items. 0% hides them.</string>
+    <string name="ui_icon_vis_own">Separate icon brightness</string>
+    <string name="ui_icon_vis_own_sum">The icons ignore the visibility above, the clock keeps following it</string>
+    <string name="ui_icon_vis">Icons: %1$d%%</string>
     <string name="ui_awake">Keep the panel awake</string>
     <string name="ui_awake_sum">Normal brightness instead of the dim AOD level. Uses more battery.</string>
     <string name="ui_interval">Slow blinking</string>
@@ -237,6 +239,8 @@
     <string name="ui_g_burnin">Burn-in protection</string>
     <string name="ui_shift">Move the icons slightly</string>
     <string name="ui_shift_sum">A tiny jump now and then, so no pixel stays lit for long</string>
+    <string name="ui_shift_30s">Every 30 s</string>
+    <string name="ui_shift_30s_sum">Uses more battery. Turn off battery optimization for AoD, or Android may delay the moves and the clock.</string>
     <string name="ui_shift_min">Every %1$d min</string>
     <string name="ui_ring_note">Only used by the Camera ring style.</string>
     <string name="ui_detect">Detect the camera</string>
@@ -255,6 +259,10 @@
     <string name="ui_double_tap_sum">Works only with the option above</string>
     <string name="ui_blackout">Black out the whole screen</string>
     <string name="ui_blackout_sum">Off: only the top two thirds are covered</string>
+    <string name="ui_fp_spot">Fingerprint symbol</string>
+    <string name="ui_fp_spot_sum">Marks the sensor on the black screen. Icons that would cover it move below or above. Quiet hours and the low battery pause turn it off. Needs the battery exemption.</string>
+    <string name="ui_fp_spot_y">Symbol height: %1$.1f%%</string>
+    <string name="ui_fp_spot_y_sum">0% is the top edge. The default fits the Pixel 9</string>
     <string name="ui_log">Debug log</string>
     <string name="ui_log_empty">Nothing logged yet.</string>
     <string name="ui_color_for">Color for %1$s</string>

@@ -71,6 +71,18 @@ public class PrefsTest
         assertFalse(p.contains(Prefs.TIMEOUT_SEC));
     }
 
+    // ---- icon visibility ---------------------------------------------------
+
+    @Test
+    public void iconsFollowTheCommonVisibilityUntilTheyHaveTheirOwn()
+    {
+        p.edit().putInt(Prefs.AOD_VISIBILITY, 30).putInt(Prefs.ICON_VISIBILITY, 90).commit();
+        assertEquals(30, Prefs.iconVisibility(c));
+        p.edit().putBoolean(Prefs.ICON_VISIBILITY_OWN, true).commit();
+        assertEquals(90, Prefs.iconVisibility(c));
+        assertEquals(30, Prefs.visibility(c));
+    }
+
     // ---- legacy brightness -> aod_visibility -----------------------------
 
     @Test

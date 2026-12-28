@@ -1,0 +1,103 @@
+package com.zoffcc.applications.aod
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The two modes keep their own clock and icon height; the miniatures show them. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h923dp-420dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class AodModesTest {
+    private lateinit var store: PrefStore
+
+    @Before
+    fun setUp() {
+        store = PrefStore(ApplicationProvider.getApplicationContext())
+        store.prefs.edit().clear().commit()
+        // the "Match the Pixel clock" layout: digits from 262 to 537 dp
+        store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_TIME)
+        store.set(Prefs.CLOCK_FACE, Prefs.FACE_CHUNKY)
+        store.set(Prefs.CLOCK_FACE_SIZE_DP, 275)
+        store.set(Prefs.CLOCK_TIME_OFFSET_DP, 61)
+        store.set(Prefs.ICON_Y_ANCHOR, Prefs.ICON_Y_TOP)
+        store.set(Prefs.ICON_OFFSET_Y_DP, 262)
+        store.set(Prefs.AOD_VISIBILITY, 50)
+    }
+
+    @Test
+    fun iconsStayBelowTheClockInStockMode() {
+        // 598 is where they are, but the fingerprint symbol is there
+        store.set(Prefs.ICON_SIZE_DP, 64)
+        assertEquals(695, AodModes.place(store, true).offsetYDp)
+        store.set(Prefs.ICON_SIZE_DP, 24)
+        store.set(Prefs.ICON_COUNT, false)
+        assertEquals(598, AodModes.place(store, true).offsetYDp)
+        AodModes.select(store, true)
+        assertTrue(store.bool(Prefs.SHOW_STOCK_AOD))
+        assertEquals(598, store.int(Prefs.ICON_OFFSET_Y_DP))
+        assertEquals(Prefs.CLOCK_NONE, store.string(Prefs.CLOCK_MODE))
+    }
+
+    @Test
+    fun eachModeKeepsItsOwnPlace() {
+        AodModes.select(store, true)
+        store.set(Prefs.ICON_OFFSET_Y_DP, 400)
+        AodModes.select(store, false)
+        assertEquals(262, store.int(Prefs.ICON_OFFSET_Y_DP))
+        assertEquals(Prefs.CLOCK_TIME, store.string(Prefs.CLOCK_MODE))
+        AodModes.select(store, true)
+        assertEquals(400, store.int(Prefs.ICON_OFFSET_Y_DP))
+    }
+
+    @Test
+    fun bottomAnchorIsNotMovedByTheClock() {
+        store.set(Prefs.ICON_Y_ANCHOR, Prefs.ICON_Y_BOTTOM)
+        assertEquals(262, AodModes.place(store, true).offsetYDp)
+    }
+
+    /** A clock dimmer than 100% was cut off where it stood before its offset. */
+    @Test
+    fun dimmedClockIsNotCutOff() {
+        val b = render()
+        val dp = b.width / 412f
+        var top = -1
+        var bottom = -1
+        for (y in (240 * dp).toInt() until (560 * dp).toInt()) {
+            val lit = (b.width / 4 until b.width * 3 / 4).any { b.getPixel(it, y) and 0xFF > 40 }
+            if (lit) {
+                if (top < 0) top = y
+                bottom = y
+            }
+        }
+        assertEquals(262f, top / dp, 6f)
+        assertEquals(537f, bottom / dp, 6f)
+    }
+
+    private fun render(): Bitmap {
+        val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        a.setContent { Box(Modifier.width(206.dp)) { PhonePreview(PreviewState.from(store)) } }
+        shadowOf(a.mainLooper).idle()
+        val content = a.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+        val w = (206 * a.resources.displayMetrics.density).toInt()
+        val b = Bitmap.createBitmap(w, w * 915 / 412, Bitmap.Config.ARGB_8888)
+        content.draw(Canvas(b))
+        return b
+    }
+}

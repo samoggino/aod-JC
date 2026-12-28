@@ -76,14 +76,16 @@ public final class Prefs
     public static final String ICON_PLATE = "icon_plate";           // rounded plate behind each icon
     public static final String ICON_PRIORITY_CONVO = "icon_priority_convo"; // own icon per priority conversation
     public static final String ICON_SHIFT = "icon_shift";           // slow drift against burn-in
-    public static final String ICON_SHIFT_MIN = "icon_shift_min";   // 1|2|10|20 min, stepped
+    public static final String ICON_SHIFT_MIN = "icon_shift_min";   // 0 (= 30 s)|1|2|10|20 min, stepped
+    public static final String ICON_VISIBILITY_OWN = "icon_visibility_own"; // icons ignore aod_visibility
+    public static final String ICON_VISIBILITY = "icon_visibility"; // 0..100, their own fade then
 
     // ---- app icon position / layout ---------------------------------------
     public static final String ICON_CENTER_H = "icon_center_h";     // center the rows horizontally
     public static final String ICON_LAST_ROW_CENTER = "icon_last_row_center"; // center a shorter last row
     public static final String ICON_OFFSET_X_DP = "icon_offset_x_dp";  // -200..200 dp
     public static final String ICON_Y_ANCHOR = "icon_y_anchor";     // camera | top | bottom
-    public static final String ICON_OFFSET_Y_DP = "icon_offset_y_dp";  // 0..600 dp from that anchor
+    public static final String ICON_OFFSET_Y_DP = "icon_offset_y_dp";  // 0..800 dp from that anchor
     public static final String ICON_PER_ROW = "icon_per_row";       // 0 = as many as fit, 1..8
     public static final String ICON_GAP_DP = "icon_gap_dp";         // 0..64 dp between icons
     public static final String ICON_ROW_GAP_DP = "icon_row_gap_dp"; // 0..96 dp between rows
@@ -106,6 +108,8 @@ public final class Prefs
     public static final String CLOCK_TIME = "time";
     public static final String CLOCK_TIME_DATE = "time_date";
     public static final String CLOCK_DATE = "date";
+    public static final String FP_SPOT = "fp_spot";                 // fingerprint symbol on the black field
+    public static final String FP_SPOT_Y = "fp_spot_y";             // its center, per mille of the panel height
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
     public static final String FACE_TEXT = "text";
@@ -234,6 +238,18 @@ public final class Prefs
         return SettingsSchema.defInt(AOD_VISIBILITY);
     }
 
+    /** Visibility of the app icons and their numbers, 0..100: their own value
+     *  when that is switched on, otherwise the one of all items. The clock
+     *  always follows {@link #visibility}. */
+    public static int iconVisibility(Context c)
+    {
+        if (!get(c).getBoolean(ICON_VISIBILITY_OWN, SettingsSchema.defBool(ICON_VISIBILITY_OWN)))
+        {
+            return visibility(c);
+        }
+        return get(c).getInt(ICON_VISIBILITY, SettingsSchema.defInt(ICON_VISIBILITY));
+    }
+
     /** On: while a light is showing, the dark field asks the display to stay
      *  awake instead of dozing, so it is shown at the phone's normal screen
      *  brightness (slider included) rather than the fixed always-on level.
@@ -286,6 +302,8 @@ public final class Prefs
     public static boolean iconCountAdd(Context c) { return get(c).getBoolean(ICON_COUNT_ADD, SettingsSchema.defBool(ICON_COUNT_ADD)); }
 
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
+    public static boolean fpSpot(Context c) { return get(c).getBoolean(FP_SPOT, SettingsSchema.defBool(FP_SPOT)); }
+    public static int fpSpotY(Context c) { return get(c).getInt(FP_SPOT_Y, SettingsSchema.defInt(FP_SPOT_Y)); }
     public static boolean clockAlways(Context c) { return get(c).getBoolean(CLOCK_ALWAYS, SettingsSchema.defBool(CLOCK_ALWAYS)); }
     public static String clockFace(Context c) { return get(c).getString(CLOCK_FACE, SettingsSchema.defString(CLOCK_FACE)); }
     public static int clockFaceSizeDp(Context c) { return get(c).getInt(CLOCK_FACE_SIZE_DP, SettingsSchema.defInt(CLOCK_FACE_SIZE_DP)); }
