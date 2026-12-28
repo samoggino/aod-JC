@@ -365,7 +365,6 @@ public class overlayservice extends AccessibilityService
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(commandReceiver); } catch (Exception ignored) {}
         if (batteryWatched) { try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {} }
-        moveCharge(false);
         DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE);
         if (dm != null)
         {
@@ -374,6 +373,9 @@ public class overlayservice extends AccessibilityService
         try { if (prefs != null) { prefs.unregisterOnSharedPreferenceChangeListener(this); } }
         catch (Exception ignored) {}
         stopBurst(false, "serviceDestroy");
+        // last: with the screen off, stopBurst puts the idle items back, and the
+        // charging battery with them. Its locks would renew themselves forever.
+        moveCharge(false);
         releaseAwakePanel(false);
         cancelAlarms();
         release(briefLock);
