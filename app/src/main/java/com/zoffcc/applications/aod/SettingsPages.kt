@@ -119,6 +119,7 @@ interface UiActions {
     fun autoEnable()
     fun testLight()
     fun hideLight()
+    fun addIconsTile()
     fun pickApps(persistent: Boolean)
     fun exportSettings(otherFolder: Boolean)
     fun importSettings()
@@ -287,7 +288,7 @@ private fun HomeScreen(
             } else {
             SetupCard(perms, actions)
             MasterCard(store)
-            ModeCard(store)
+            ModeCard(store, actions)
             NowCard(store, items, actions)
             SectionLabel(stringResource(R.string.ui_settings))
             SettingsGroup(null) {
@@ -425,7 +426,7 @@ private fun MasterCard(store: PrefStore) {
 
 /** The headline choice: keep the phone's own AOD visible, or cover it. */
 @Composable
-private fun ModeCard(store: PrefStore) {
+private fun ModeCard(store: PrefStore, actions: UiActions) {
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
     SettingsGroup(stringResource(R.string.ui_mode_title)) {
         PrefSwitch(
@@ -434,6 +435,12 @@ private fun ModeCard(store: PrefStore) {
             stringResource(R.string.ui_icons_only_sum),
             icon = Icons.Outlined.VisibilityOff,
         )
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !store.bool(Prefs.ICONS_TILE)) {
+            FilledTonalButton(
+                onClick = actions::addIconsTile,
+                modifier = Modifier.padding(start = 56.dp, bottom = 12.dp),
+            ) { Text(stringResource(R.string.ui_icons_only_tile)) }
+        }
         RowDivider()
         Row(
             Modifier

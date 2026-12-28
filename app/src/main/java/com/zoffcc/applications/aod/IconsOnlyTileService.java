@@ -10,6 +10,20 @@ import android.service.quicksettings.TileService;
 public class IconsOnlyTileService extends TileService
 {
     @Override
+    public void onTileAdded()
+    {
+        super.onTileAdded();
+        Prefs.get(this).edit().putBoolean(Prefs.ICONS_TILE, true).apply();
+    }
+
+    @Override
+    public void onTileRemoved()
+    {
+        super.onTileRemoved();
+        Prefs.get(this).edit().putBoolean(Prefs.ICONS_TILE, false).apply();
+    }
+
+    @Override
     public void onStartListening()
     {
         super.onStartListening();

@@ -25,6 +25,7 @@ public final class Prefs
     public static final String BLACKOUT_FULL = "blackout_full";     // also cover the bottom third
     public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
     public static final String ICONS_ONLY = "icons_only";           // nothing but the icons, on a full black field
+    public static final String ICONS_TILE = "icons_tile_added";     // its Quick Settings tile is in the panel
     public static final String STAY_ON_TOP = "stay_on_top";         // re-raise over other apps' AOD overlays
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
     /** Test only: fake icons until switched off. Not in SettingsSchema, so

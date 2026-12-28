@@ -1,12 +1,15 @@
 package com.zoffcc.applications.aod
 
 import android.annotation.SuppressLint
+import android.app.StatusBarManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -220,6 +223,28 @@ class MainActivity : ComponentActivity(), UiActions {
         i.setPackage(packageName)
         i.putExtra("color", Prefs.color(this))
         sendBroadcast(i)
+    }
+
+    /** Android asks the user, then puts the "icons only" tile in the panel. */
+    override fun addIconsTile() {
+        if (Build.VERSION.SDK_INT < 33) return
+        try {
+            getSystemService(StatusBarManager::class.java).requestAddTileService(
+                ComponentName(this, IconsOnlyTileService::class.java),
+                getString(R.string.ui_icons_only),
+                Icon.createWithResource(this, R.drawable.ic_tile_icons),
+                mainExecutor,
+            ) { result ->
+                Dbg.log("ui", "add tile: $result")
+                if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                    result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                ) {
+                    store.set(Prefs.ICONS_TILE, true)
+                }
+            }
+        } catch (e: Exception) {
+            toast(e.toString())
+        }
     }
 
     override fun hideLight() = PrefStore.sendLocal(this, notificationobserver.ACTION_HIDE)

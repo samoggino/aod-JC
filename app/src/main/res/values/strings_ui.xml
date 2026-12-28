@@ -26,6 +26,7 @@
     <string name="ui_mode_black_sum">AoD covers the screen with black and draws its own items.</string>
     <string name="ui_icons_only">Icons only</string>
     <string name="ui_icons_only_sum">Hides the clock and the fingerprint symbol, the phone\'s own ones too. Without notifications the screen is black. Switched off, everything is back as before.</string>
+    <string name="ui_icons_only_tile">Add to Quick Settings</string>
     <string name="ui_icons_only_note">Icons only is on: the clock and the fingerprint symbol are hidden.</string>
     <string name="ui_icons_only_off">Switch off</string>
     <string name="ui_mode_offset">Icons below the top: %1$d dp</string>
