@@ -148,6 +148,7 @@ fun AodApp(
     store: PrefStore,
     perms: Perms,
     items: List<String>,
+    live: LiveNotifs,
     log: String,
     actions: UiActions,
     startPage: Page = Page.HOME,
@@ -157,7 +158,7 @@ fun AodApp(
     // the setting a search result pointed at, highlighted on its page
     var highlight by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name; highlight = null }
-    androidx.compose.runtime.CompositionLocalProvider(LocalNotifPkgs provides items.distinct()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalNotifs provides live) {
 
     AnimatedContent(
         targetState = page,
@@ -175,7 +176,7 @@ fun AodApp(
                 when (p) {
                     Page.STYLE -> StylePage(store)
                     Page.ICONS -> IconsPage(store)
-                    Page.POSITION -> PositionPage(store, items, actions)
+                    Page.POSITION -> PositionPage(store, actions)
                     Page.CLOCK -> ClockPage(store)
                     Page.WHEN -> WhenPage(store)
                     Page.APPS -> AppsPage(store, actions)
@@ -577,8 +578,8 @@ private fun ModeOption(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // fixed size: the cards measure their height before the miniature does
-        Box(Modifier.size(96.dp, 96.dp * (PHONE_H / PHONE_W))) {
-            PhonePreview(PreviewState.from(store, stockAod = stockMode), Modifier.fillMaxWidth())
+        Box(Modifier.size(128.dp, 128.dp / panelRatio(LocalContext.current))) {
+            PhonePreview(store, Modifier.fillMaxWidth(), stockAod = stockMode)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -749,7 +750,8 @@ private fun StylePage(store: PrefStore) {
 }
 
 @Composable
-private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
+private fun PreviewHeader(store: PrefStore) {
+    var sample by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -757,9 +759,12 @@ private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.width(180.dp)) {
-            PhonePreview(PreviewState.from(store), Modifier.fillMaxWidth(), pkgs.ifEmpty { LocalNotifPkgs.current })
+            PhonePreview(store, Modifier.fillMaxWidth(), sample = true) { sample = it }
         }
-        SmallCaption(stringResource(R.string.ui_preview_hint), Modifier.padding(top = 6.dp))
+        SmallCaption(
+            stringResource(if (sample) R.string.ui_preview_sample else R.string.ui_preview_hint),
+            Modifier.padding(top = 6.dp),
+        )
     }
 }
 
@@ -869,8 +874,8 @@ private fun IconsPage(store: PrefStore) {
 // ---- position ------------------------------------------------------------------
 
 @Composable
-private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActions) {
-    PreviewHeader(store, items.distinct())
+private fun PositionPage(store: PrefStore, actions: UiActions) {
+    PreviewHeader(store)
     SettingsGroup(stringResource(R.string.ui_g_horizontal)) {
         PrefSwitch(store, Prefs.ICON_CENTER_H, stringResource(R.string.ui_center_h),
             stringResource(R.string.ui_center_h_sum))

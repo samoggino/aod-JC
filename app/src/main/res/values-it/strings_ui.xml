@@ -34,7 +34,8 @@
     <string name="ui_warn_two_clocks_fix">Spegni l\'orologio di AoD</string>
     <string name="ui_warn_style">Lo stile non \u00e8 \"Icone delle app\", quindi le icone non vengono disegnate.</string>
     <string name="ui_warn_style_fix">Usa le icone delle app</string>
-    <string name="ui_preview_hint">Anteprima indicativa</string>
+    <string name="ui_preview_hint">Quello che vedresti a schermo spento adesso</string>
+    <string name="ui_preview_sample">Adesso non c\'\u00e8 niente da mostrare: le icone sono di esempio</string>
     <string name="ui_now_title">Notifiche adesso</string>
     <string name="ui_now_empty">Nessuna notifica da mostrare adesso.</string>
     <string name="ui_now_hint">Tieni premuta un\'icona per sceglierne il colore.</string>

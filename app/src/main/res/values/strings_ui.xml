@@ -34,7 +34,8 @@
     <string name="ui_warn_two_clocks_fix">Turn AoD\'s clock off</string>
     <string name="ui_warn_style">The style is not \"App icons\", so no icons are drawn.</string>
     <string name="ui_warn_style_fix">Use app icons</string>
-    <string name="ui_preview_hint">Approximate preview</string>
+    <string name="ui_preview_hint">What you would see with the screen off now</string>
+    <string name="ui_preview_sample">Nothing to show right now: these icons are examples</string>
     <string name="ui_now_title">Notifications now</string>
     <string name="ui_now_empty">No notifications to show right now.</string>
     <string name="ui_now_hint">Long press an icon to choose its color.</string>

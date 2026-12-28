@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,6 +30,8 @@ class AodModesTest {
 
     @Before
     fun setUp() {
+        // what stays without notifications needs exact alarms
+        org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(true)
         store = PrefStore(ApplicationProvider.getApplicationContext())
         store.prefs.edit().clear().commit()
         // the "Match the Pixel clock" layout: digits from 262 to 537 dp
@@ -45,7 +48,7 @@ class AodModesTest {
     fun iconsStayBelowTheClockInStockMode() {
         // 598 is where they are, but the fingerprint symbol is there
         store.set(Prefs.ICON_SIZE_DP, 64)
-        assertEquals(695, AodModes.place(store, true).offsetYDp)
+        assertEquals(701, AodModes.place(store, true).offsetYDp)
         store.set(Prefs.ICON_SIZE_DP, 24)
         store.set(Prefs.ICON_COUNT, false)
         assertEquals(598, AodModes.place(store, true).offsetYDp)
@@ -75,8 +78,9 @@ class AodModesTest {
     /** A clock dimmer than 100% was cut off where it stood before its offset. */
     @Test
     fun dimmedClockIsNotCutOff() {
+        store.set(Prefs.CLOCK_ALWAYS, true)
         val b = render()
-        val dp = b.width / 412f
+        val dp = b.width / 411f
         var top = -1
         var bottom = -1
         for (y in (240 * dp).toInt() until (560 * dp).toInt()) {
@@ -90,13 +94,29 @@ class AodModesTest {
         assertEquals(537f, bottom / dp, 6f)
     }
 
+    /** The miniature shows the overlay's own drawing, the symbol included. */
+    @Test
+    fun previewShowsTheFingerprintSymbol() {
+        store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
+        assertTrue(litAtSensor(render()))
+        store.set(Prefs.FP_SPOT, false)
+        assertFalse(litAtSensor(render()))
+    }
+
+    private fun litAtSensor(b: Bitmap): Boolean {
+        val cy = (b.height * 0.73f).toInt()
+        return (cy - 15..cy + 15).any { y ->
+            (b.width / 2 - 15..b.width / 2 + 15).any { b.getPixel(it, y) and 0xFF > 40 }
+        }
+    }
+
     private fun render(): Bitmap {
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        a.setContent { Box(Modifier.width(206.dp)) { PhonePreview(PreviewState.from(store)) } }
+        a.setContent { Box(Modifier.width(206.dp)) { PhonePreview(store) } }
         shadowOf(a.mainLooper).idle()
         val content = a.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
         val w = (206 * a.resources.displayMetrics.density).toInt()
-        val b = Bitmap.createBitmap(w, w * 915 / 412, Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap(w, w * 923 / 411, Bitmap.Config.ARGB_8888)
         content.draw(Canvas(b))
         return b
     }

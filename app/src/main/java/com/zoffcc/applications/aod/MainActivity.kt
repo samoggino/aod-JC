@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity(), UiActions {
 
     private var perms by mutableStateOf(Perms(listener = true, access = true, battery = true, canAuto = false))
     private val items = mutableStateListOf<String>()
+    private var live by mutableStateOf(LiveNotifs(emptyList(), emptyMap()))
 
     private val itemsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -51,6 +52,8 @@ class MainActivity : ComponentActivity(), UiActions {
             val list: ArrayList<NotificationItem>? =
                 intent.getParcelableArrayListExtra(notificationobserver.EXTRA_ITEMS)
             refreshItems(list)
+            // the overlay hears this too and may decide after us
+            handler.postDelayed({ store.refresh() }, 300L)
         }
     }
 
@@ -87,7 +90,7 @@ class MainActivity : ComponentActivity(), UiActions {
 
         setContent {
             AodTheme {
-                AodApp(store, perms, items, UiLog.text, this, start)
+                AodApp(store, perms, items, live, UiLog.text, this, start)
             }
         }
 
@@ -144,6 +147,7 @@ class MainActivity : ComponentActivity(), UiActions {
             }
             UiLog.add("items: " + list.size)
         }
+        live = LiveNotifs(list.orEmpty().toList(), notificationobserver.latestNumbers)
     }
 
     // ---- permissions -----------------------------------------------------------

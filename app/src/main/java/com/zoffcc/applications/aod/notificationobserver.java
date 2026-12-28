@@ -83,6 +83,8 @@ public class notificationobserver extends NotificationListenerService
 
     /** Latest snapshot, also used by the UI. Never null. */
     public static volatile List<NotificationItem> latest = new ArrayList<>();
+    /** The counters that go with {@link #latest}. */
+    public static volatile HashMap<String, Integer> latestNumbers = new HashMap<>();
 
     private final LinkedHashMap<String, NotificationItem> items = new LinkedHashMap<>();
     // screen-takeover notifications, tracked before any app filtering
@@ -784,6 +786,7 @@ public class notificationobserver extends NotificationListenerService
         ConversationAvatars.retain(convos);
 
         HashMap<String, Integer> numbers = summaryNumbers();
+        latestNumbers = numbers;
         Intent intent = new Intent(ACTION_ITEMS);
         intent.setPackage(getPackageName());
         intent.putParcelableArrayListExtra(EXTRA_ITEMS, list);

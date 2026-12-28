@@ -125,7 +125,8 @@ public class overlayservice extends AccessibilityService
     // the clock and/or the fingerprint symbol is on the dark screen by
     // itself, with no burst running
     private boolean idleActive = false;
-    private boolean burstPending = false;     // consumed on next screen-off
+    // consumed on next screen-off; static so the settings preview can ask
+    static volatile boolean burstPending = false;
     private boolean testMode = false;
     private long lastLockAt = 0L;
     private int testColor = Prefs.DEFAULT_COLOR;
@@ -773,11 +774,7 @@ public class overlayservice extends AccessibilityService
     {
         // an incoming call (or alarm) owns the screen: stay out of its way
         if (takeoverActive) { return true; }
-        // the simulation is for testing at any hour
-        if (Prefs.simIcons(this)) { return false; }
-        Calendar now = Calendar.getInstance();
-        int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-        return Prefs.inNightWindow(this, minute);
+        return AodScene.quietNow(this);
     }
 
     // After a recent unlock the keyguard can lag a fresh lock by a second or
@@ -849,55 +846,10 @@ public class overlayservice extends AccessibilityService
     private List<NotificationItem> withSim(List<NotificationItem> real)
     {
         if (!Prefs.simIcons(this)) { simItems = null; return real; }
-        if (simItems == null) { simItems = buildSimItems(); }
+        if (simItems == null) { simItems = AodScene.simItems(this); }
         List<NotificationItem> all = new ArrayList<>(real);
         all.addAll(simItems);
         return all;
-    }
-
-    private List<NotificationItem> buildSimItems()
-    {
-        List<NotificationItem> out = new ArrayList<>();
-        List<String> pkgs = new ArrayList<>();
-        String[] preferred = {
-                "com.whatsapp", "org.telegram.messenger", "com.google.android.gm",
-                "com.google.android.apps.messaging", "com.instagram.android",
-                "com.google.android.calendar", "com.google.android.youtube"};
-        android.content.pm.PackageManager pm = getPackageManager();
-        for (String p : preferred)
-        {
-            if (pm.getLaunchIntentForPackage(p) != null) { pkgs.add(p); }
-        }
-        if (pkgs.size() < 4)
-        {
-            try
-            {
-                Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-                for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0))
-                {
-                    String p = ri.activityInfo.packageName;
-                    if (pkgs.size() >= 4) { break; }
-                    if (!p.equals(getPackageName()) && !pkgs.contains(p)) { pkgs.add(p); }
-                }
-            }
-            catch (Exception ignored) {}
-        }
-        int[] nums = {3, 1, 12, 2};
-        long now = System.currentTimeMillis();
-        for (int i = 0; i < pkgs.size() && i < 4; i++)
-        {
-            String p = pkgs.get(i);
-            NotificationItem it = new NotificationItem();
-            it.pkg = p;
-            it.key = "sim|" + p;
-            it.postTime = now - i * 60000L;
-            it.number = nums[i];
-            int c = Prefs.appColor(this, p);
-            it.color = c != android.graphics.Color.TRANSPARENT ? c : Prefs.color(this);
-            out.add(it);
-        }
-        Dbg.log("overlay", "simulation items: " + pkgs);
-        return out;
     }
 
     private void onItemsChanged()
@@ -1358,17 +1310,14 @@ public class overlayservice extends AccessibilityService
      *  over the phone's own AOD, which has a clock already. */
     private boolean clockAlwaysWanted()
     {
-        return Prefs.clockAlways(this) && Prefs.enabled(this) && Prefs.aodLight(this)
-                && Prefs.STYLE_ICONS.equals(Prefs.style(this)) && !Prefs.showStockAod(this)
-                && !Prefs.CLOCK_NONE.equals(Prefs.clockMode(this));
+        return AodScene.clockAlwaysWanted(this, Prefs.showStockAod(this), Prefs.clockMode(this));
     }
 
     /** The fingerprint symbol replaces the phone's own one, so it is only
      *  needed where the black field covers that. */
     private boolean fpSpotWanted()
     {
-        return Prefs.fpSpot(this) && Prefs.enabled(this) && Prefs.aodLight(this)
-                && Prefs.blackoutFull(this) && !Prefs.showStockAod(this);
+        return AodScene.fpSpotWanted(this, Prefs.showStockAod(this));
     }
 
     private void syncFpSpot(boolean on)
@@ -1387,17 +1336,7 @@ public class overlayservice extends AccessibilityService
     private boolean idlePaused()
     {
         if (suppressed()) { return true; }
-        int pauseAt = Prefs.lowBatPause(this);
-        if (pauseAt <= 0) { return false; }
-        try
-        {
-            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (b == null || b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) { return false; }
-            int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, scale);
-            return scale > 0 && level * 100 / scale < pauseAt;
-        }
-        catch (Exception e) { return false; }
+        return AodScene.batteryPaused(this);
     }
 
     /**
@@ -1646,16 +1585,7 @@ public class overlayservice extends AccessibilityService
 
     /** Exact alarms need a permission from Android 12 on; without it the
      *  Handler timers and their wake lock are used instead. */
-    private boolean canExactAlarms()
-    {
-        if (Build.VERSION.SDK_INT < 31) { return true; }
-        try
-        {
-            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-            return am != null && am.canScheduleExactAlarms();
-        }
-        catch (Throwable t) { return false; }
-    }
+    private boolean canExactAlarms() { return AodScene.canExactAlarms(this); }
 
     private PendingIntent alarmIntent(String action, int req)
     {
@@ -1918,163 +1848,13 @@ public class overlayservice extends AccessibilityService
             view.clearIcons();
             return;
         }
-        IconLayout cfg = IconLayout.from(this);
-        cfg.overUi = testMode;
-
-        // One entry per app, newest app first. Per app we track how many
-        // notifications it has and what its own counter (Notification.number)
-        // says; LinkedHashMap keeps the arrival order. A priority conversation
-        // (option on) is an entry of its own, keyed "#<convo>", drawn with
-        // the contact's avatar; groupPkg maps every entry to its package.
-        java.util.LinkedHashMap<String, Integer> perApp = new java.util.LinkedHashMap<>();
-        java.util.HashMap<String, String> groupPkg = new java.util.HashMap<>();
-        java.util.LinkedHashMap<String, Integer> own = new java.util.LinkedHashMap<>();
-        // newest notification per app: it decides which symbol is drawn
-        java.util.LinkedHashMap<String, NotificationItem> first = new java.util.LinkedHashMap<>();
-        int batteryDot = 0;
-        boolean fromApp = Prefs.iconCountFromApp(this);
-        boolean add = Prefs.iconCountAdd(this);
-        if (testMode)
-        {
-            // "Test light" previews our own icon with a demo count of 2, so the
-            // number under the icon can be checked without a second device.
-            perApp.put(getPackageName(), 2);
-            own.put(getPackageName(), 0);
-        }
-        else
-        {
-            for (NotificationItem n : items)
-            {
-                if (n.batteryEvent) { batteryDot = n.color; continue; }
-                if (n.pkg == null || n.pkg.isEmpty()) { continue; }
-                String g = n.convo != 0 ? "#" + n.convo : n.pkg;
-                groupPkg.put(g, n.pkg);
-                if (!first.containsKey(g)) { first.put(g, n); }
-                Integer have = perApp.get(g);
-                perApp.put(g, have == null ? 1 : have + 1);
-                Integer num = own.get(g);
-                int value = Math.max(0, n.number);
-                if (num == null) { own.put(g, value); }
-                else { own.put(g, IconMath.mergeOwn(num, value, add)); }
-            }
-        }
-        // What the priority-conversation icons already show, per package: the
-        // app-wide summary counter of that app counts them too.
-        java.util.HashMap<String, Integer> convoShown = new java.util.HashMap<>();
-        for (java.util.Map.Entry<String, Integer> e : perApp.entrySet())
-        {
-            if (!e.getKey().startsWith("#")) { continue; }
-            String pkg = groupPkg.get(e.getKey());
-            int c = IconMath.shownCount(e.getValue(), own.get(e.getKey()), 0, fromApp);
-            Integer have = convoShown.get(pkg);
-            convoShown.put(pkg, have == null ? c : have + c);
-        }
-
-        String tint = Prefs.iconTint(this);
-        boolean notifIcons = Prefs.iconFromNotification(this);
-        ArrayList<android.graphics.Bitmap> list = new ArrayList<>();
-        ArrayList<Integer> counts = new ArrayList<>();
-        StringBuilder numbers = new StringBuilder();
-        StringBuilder symbols = new StringBuilder();
-        for (java.util.Map.Entry<String, Integer> e : perApp.entrySet())
-        {
-            String group = e.getKey();
-            boolean convo = group.startsWith("#");
-            String pkg = groupPkg.containsKey(group) ? groupPkg.get(group) : group;
-            NotificationItem item = first.get(group);
-            android.graphics.Bitmap b = null;
-            if (convo && item != null)
-            {
-                b = AppIconCache.tinted(ConversationAvatars.get(item.convo), tint);
-            }
-            if (b == null && notifIcons && item != null && item.iconRes != 0)
-            {
-                int color = iconColorFor(pkg, item);
-                b = AppIconCache.getNotificationIcon(this, pkg, item.iconRes, tint, cfg.sizePx, color);
-                if (b != null)
-                {
-                    if (symbols.length() > 0) { symbols.append(','); }
-                    symbols.append(pkg).append('=')
-                            .append(String.format("#%08X", color));
-                }
-            }
-            // no status-bar symbol (or it could not be loaded): the app icon
-            if (b == null) { b = AppIconCache.get(this, pkg, tint, cfg.sizePx); }
-            // no icon at all: a plain one, so the notification is not missed
-            if (b == null) { b = AppIconCache.getDefault(this, tint, cfg.sizePx); }
-            if (b != null)
-            {
-                list.add(b);
-                counts.add(convo
-                        ? IconMath.shownCount(e.getValue(), own.get(group), 0, fromApp)
-                        : shownCount(pkg, e.getValue(), own.get(group), fromApp, convoShown.get(pkg)));
-                if (numbers.length() > 0) { numbers.append(','); }
-                numbers.append(convo ? "conv:" : "").append(e.getValue()).append('/').append(own.get(group));
-            }
-            if (list.size() >= cfg.maxIcons) { break; }
-        }
-        int[] nums = new int[counts.size()];
-        for (int i = 0; i < nums.length; i++) { nums[i] = counts.get(i); }
+        AodScene.Icons s = AodScene.icons(this, items, appNumbers, testMode);
 
         briefDraw(1200L);   // rasterising and drawing the icons
-        view.setBatteryDot(batteryDot);
-        view.setIcons(list, nums, cfg);
+        view.setBatteryDot(s.batteryDot);
+        view.setIcons(s.list, s.counts, s.cfg);
         view.setClockAlone(!testMode && clockAlwaysWanted());
-        Dbg.log("overlay", "icons: apps=" + perApp.size() + " drawn=" + list.size()
-                + " tint=" + tint + " iconSrc=" + (notifIcons ? "notification" : "app")
-                + " px=" + cfg.sizePx + " plate=" + cfg.plate
-                + " shift=" + Prefs.iconShift(this) + " counts=" + counts
-                + " src=" + (fromApp ? "app" : "notifications") + (add ? "+sum" : "+max")
-                + " notif/own=[" + numbers + "] summary=" + appNumbers
-                + (batteryDot != 0 ? String.format(" batteryDot=#%08X", batteryDot) : "")
-                + (symbols.length() > 0 ? " symbolColors=[" + symbols + "]" : "")
-                + " layout[" + cfg + "]");
-    }
-
-    /**
-     * The color to fill a status-bar symbol with, best guess first:
-     *
-     *  1. the color the user picked for that app (long press in the picker),
-     *  2. Notification.color - the accent the app itself chose for its own
-     *     notification icon, when it is a real color and not white/grey/black,
-     *  3. the dominant color of that app's launcher icon (already resolved by
-     *     the observer into NotificationItem.color), or the global color.
-     */
-    private int iconColorFor(String pkg, NotificationItem item)
-    {
-        int override = Prefs.appColor(this, pkg);
-        if (override != android.graphics.Color.TRANSPARENT) { return override; }
-        if (item != null && usableAccent(item.accent)) { return item.accent; }
-        return item != null ? item.color : Prefs.color(this);
-    }
-
-    /** An accent is only useful when it is opaque and actually colored. */
-    private static boolean usableAccent(int color)
-    {
-        if (android.graphics.Color.alpha(color) < 250) { return false; }
-        float[] hsv = new float[3];
-        android.graphics.Color.colorToHSV(color, hsv);
-        return hsv[1] >= 0.15f && hsv[2] >= 0.12f;
-    }
-
-    /**
-     * The number to print under one app's icon.
-     *
-     * In "notifications" mode it is simply how many notifications that app
-     * has. In "app" mode the app's own counter (Notification.number, possibly
-     * only published on its group summary) is used when it has one -- but never
-     * less than the number of notifications, so an app that always writes 1
-     * cannot hide the fact that three notifications are waiting. Apps that
-     * publish nothing (0) fall back to the notification count.
-     */
-    private int shownCount(String pkg, int notifications, Integer ownCounter, boolean fromApp,
-                           Integer inConversations)
-    {
-        Integer summary = appNumbers.get(pkg);
-        int s = summary == null ? 0 : summary;
-        // priority conversations of this app have their own icon and count
-        if (inConversations != null) { s = Math.max(0, s - inConversations); }
-        return IconMath.shownCount(notifications, ownCounter == null ? 0 : ownCounter, s, fromApp);
+        Dbg.log("overlay", s.log);
     }
 
     private void refreshGeometry()
