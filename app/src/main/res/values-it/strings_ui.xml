@@ -228,6 +228,9 @@
     <string name="ui_g_visibility">Visibilit\u00e0</string>
     <string name="ui_visibility">Visibilit\u00e0: %1$d%%</string>
     <string name="ui_visibility_sum" formatted="false">Attenua gli elementi di AoD. 0% li nasconde.</string>
+    <string name="ui_icon_vis_own">Luminosit\u00e0 separata per le icone</string>
+    <string name="ui_icon_vis_own_sum">Le icone ignorano la visibilit\u00e0 qui sopra, l\'orologio continua a seguirla</string>
+    <string name="ui_icon_vis">Icone: %1$d%%</string>
     <string name="ui_awake">Tieni lo schermo sveglio</string>
     <string name="ui_awake_sum">Luminosit\u00e0 normale invece di quella bassa dell\'AOD. Consuma di pi\u00f9.</string>
     <string name="ui_interval">Lampeggio lento</string>
@@ -237,6 +240,7 @@
     <string name="ui_g_burnin">Protezione burn-in</string>
     <string name="ui_shift">Sposta di poco le icone</string>
     <string name="ui_shift_sum">Un piccolo salto ogni tanto, cos\u00ec nessun pixel resta acceso a lungo</string>
+    <string name="ui_shift_30s">Ogni 30 s</string>
     <string name="ui_shift_min">Ogni %1$d min</string>
     <string name="ui_ring_note">Usato solo dallo stile Anello fotocamera.</string>
     <string name="ui_detect">Rileva la fotocamera</string>

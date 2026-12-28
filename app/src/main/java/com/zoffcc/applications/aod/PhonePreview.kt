@@ -82,6 +82,7 @@ class PreviewState(
     val dateAlign: String,
     val dateOffsetDp: Int,
     val visibility: Int,
+    val iconVisibility: Int,
 ) {
     companion object {
         fun from(store: PrefStore, stockAod: Boolean = store.bool(Prefs.SHOW_STOCK_AOD)) = PreviewState(
@@ -119,9 +120,16 @@ class PreviewState(
             dateAlign = store.string(Prefs.CLOCK_DATE_ALIGN),
             dateOffsetDp = store.int(Prefs.CLOCK_DATE_OFFSET_DP),
             visibility = store.int(Prefs.AOD_VISIBILITY),
+            iconVisibility = store.int(
+                if (store.bool(Prefs.ICON_VISIBILITY_OWN)) Prefs.ICON_VISIBILITY else Prefs.AOD_VISIBILITY,
+            ),
         )
     }
 }
+
+/** Never fully invisible in the preview, so the layout can still be seen. */
+private fun previewAlpha(visibility: Int): Float =
+    (visibility.coerceIn(0, 100) / 100f).coerceAtLeast(0.15f)
 
 private const val PHONE_W = 412f   // a typical phone, in dp
 private const val PHONE_H = 915f
@@ -197,7 +205,7 @@ fun PhonePreview(
         fun d(v: Float): Dp = (v * s).dp
         val density = LocalDensity.current
         fun sp(v: Float) = with(density) { d(v).toSp() }
-        val alpha = (state.visibility.coerceIn(0, 100) / 100f).coerceAtLeast(0.15f)
+        val alpha = previewAlpha(state.visibility)
         val now = Date()
         val timeText = DateFormat.getTimeInstance(DateFormat.SHORT).format(now)
         val dateText = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(now)
@@ -403,7 +411,7 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
         }
         Row(
             Modifier
-                .alpha(alpha)
+                .alpha(previewAlpha(state.iconVisibility))
                 .offset(
                     x = d(left.coerceIn(0f, (PHONE_W - rowW).coerceAtLeast(0f))),
                     y = d(iconsTop + r * (rowH + state.rowGapDp)),

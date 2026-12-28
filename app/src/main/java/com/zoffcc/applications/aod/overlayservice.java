@@ -76,7 +76,7 @@ public class overlayservice extends AccessibilityService
     private static final int DRAW_WAKE_LOCK_LEVEL = 0x00000080;
 
     private static final long LOCK_GUARD_MS = 1200L;
-    // The burn-in move interval is user-chosen (1/2/10/20 min, default 10);
+    // The burn-in move interval is user-chosen (30 s, 1/2/10/20 min, default 10);
     // see shiftIntervalMs(). The position also changes at the start of every
     // burst, which is what actually protects the panel, because bursts are
     // usually far shorter than this interval.
@@ -715,6 +715,7 @@ public class overlayservice extends AccessibilityService
                 + " fallbackCanvas=" + Prefs.canvasFallback(this)
                 + " awakePanel=" + Prefs.awakePanel(this)
                 + " visibility=" + Prefs.visibility(this)
+                + " iconVisibility=" + Prefs.iconVisibility(this)
                 + " style=" + Prefs.style(this)
                 + " blackoutFull=" + Prefs.blackoutFull(this);
     }
@@ -1287,10 +1288,10 @@ public class overlayservice extends AccessibilityService
         h.postDelayed(shiftRunnable, interval);
     }
 
-    /** The burn-in move interval chosen in settings (1/2/10/20 min). */
+    /** The burn-in move interval chosen in settings (30 s, 1/2/10/20 min). */
     private long shiftIntervalMs()
     {
-        return Prefs.iconShiftMin(this) * 60000L;
+        return ShiftMinutes.millis(Prefs.iconShiftMin(this));
     }
 
     // ---- clock refresh ----------------------------------------------------
@@ -1387,6 +1388,7 @@ public class overlayservice extends AccessibilityService
                         Prefs.strokeDp(this) * getResources().getDisplayMetrics().density,
                         Prefs.dotX(this));
                 view.setElementVisibility(Prefs.visibility(this) / 100f);
+                view.setIconVisibility(Prefs.iconVisibility(this) / 100f);
                 view.setClock(ClockLayout.from(this));
                 armShift();
             }
@@ -1427,7 +1429,7 @@ public class overlayservice extends AccessibilityService
         float dy = SHIFTS[shiftIndex][1] * d;
         if (view != null) { briefDraw(800L); view.setShift(dx, dy); }
         Dbg.log("overlay", "burn-in shift slot=" + shiftIndex + " dx=" + (int) dx
-                + " dy=" + (int) dy + " (next in " + Prefs.iconShiftMin(this) + " min)");
+                + " dy=" + (int) dy + " (next in " + (shiftIntervalMs() / 1000L) + "s)");
     }
 
     /**
@@ -1815,6 +1817,7 @@ public class overlayservice extends AccessibilityService
         view.configure(Prefs.style(this), Prefs.anim(this), color, Prefs.eco(this),
                 Prefs.speedMs(this), strokePx, Prefs.dotX(this));
         view.setElementVisibility(Prefs.visibility(this) / 100f);
+        view.setIconVisibility(Prefs.iconVisibility(this) / 100f);
         syncIcons();
     }
 
@@ -2149,6 +2152,7 @@ public class overlayservice extends AccessibilityService
         if (Prefs.AOD_VISIBILITY.equals(key) && view != null)
         {
             view.setElementVisibility(Prefs.visibility(this) / 100f);
+            view.setIconVisibility(Prefs.iconVisibility(this) / 100f);
         }
         if (Prefs.AWAKE_PANEL.equals(key))
         {

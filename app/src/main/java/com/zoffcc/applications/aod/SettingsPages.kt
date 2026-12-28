@@ -1232,6 +1232,15 @@ private fun BatteryPage(store: PrefStore) {
         IntPrefSlider(store, Prefs.AOD_VISIBILITY, 0, 100,
             label = { stringResource(R.string.ui_visibility, it) },
             summary = stringResource(R.string.ui_visibility_sum))
+        if (store.string(Prefs.STYLE) == Prefs.STYLE_ICONS) {
+            RowDivider()
+            PrefSwitch(store, Prefs.ICON_VISIBILITY_OWN, stringResource(R.string.ui_icon_vis_own),
+                stringResource(R.string.ui_icon_vis_own_sum))
+            if (store.bool(Prefs.ICON_VISIBILITY_OWN)) {
+                IntPrefSlider(store, Prefs.ICON_VISIBILITY, 0, 100,
+                    label = { stringResource(R.string.ui_icon_vis, it) })
+            }
+        }
         RowDivider()
         val stock = store.bool(Prefs.SHOW_STOCK_AOD)
         PrefSwitch(store, Prefs.AWAKE_PANEL, stringResource(R.string.ui_awake),
@@ -1251,7 +1260,8 @@ private fun BatteryPage(store: PrefStore) {
         RowDivider()
         val idx = ShiftMinutes.nearestIndex(store.int(Prefs.ICON_SHIFT_MIN))
         SliderRow(
-            label = stringResource(R.string.ui_shift_min, ShiftMinutes.min(idx)),
+            label = if (ShiftMinutes.min(idx) == ShiftMinutes.HALF_MINUTE) stringResource(R.string.ui_shift_30s)
+                    else stringResource(R.string.ui_shift_min, ShiftMinutes.min(idx)),
             position = idx,
             count = ShiftMinutes.count(),
             onPosition = { store.set(Prefs.ICON_SHIFT_MIN, ShiftMinutes.min(it)) },
@@ -1354,7 +1364,7 @@ private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
     Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
     Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_choose_apps_all_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps, R.string.ui_takeover_limit, R.string.ui_takeover_limit_sum),
-    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
+    Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_icon_vis_own, R.string.ui_icon_vis_own_sum, R.string.ui_icon_vis, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
     Page.RING to listOf(R.string.ui_ring_note, R.string.ui_detect, R.string.ui_detect_sum, R.string.ui_ring_x, R.string.ui_ring_y, R.string.ui_ring_scale),
     Page.BACKUP to listOf(R.string.ui_export, R.string.ui_export_sum, R.string.ui_export_other, R.string.ui_import, R.string.ui_import_sum),
     Page.ADVANCED to listOf(R.string.ui_canvas, R.string.ui_canvas_sum, R.string.ui_double_tap, R.string.ui_double_tap_sum, R.string.ui_blackout, R.string.ui_blackout_sum, R.string.ui_log),

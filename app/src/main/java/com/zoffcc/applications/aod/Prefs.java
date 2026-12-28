@@ -76,7 +76,9 @@ public final class Prefs
     public static final String ICON_PLATE = "icon_plate";           // rounded plate behind each icon
     public static final String ICON_PRIORITY_CONVO = "icon_priority_convo"; // own icon per priority conversation
     public static final String ICON_SHIFT = "icon_shift";           // slow drift against burn-in
-    public static final String ICON_SHIFT_MIN = "icon_shift_min";   // 1|2|10|20 min, stepped
+    public static final String ICON_SHIFT_MIN = "icon_shift_min";   // 0 (= 30 s)|1|2|10|20 min, stepped
+    public static final String ICON_VISIBILITY_OWN = "icon_visibility_own"; // icons ignore aod_visibility
+    public static final String ICON_VISIBILITY = "icon_visibility"; // 0..100, their own fade then
 
     // ---- app icon position / layout ---------------------------------------
     public static final String ICON_CENTER_H = "icon_center_h";     // center the rows horizontally
@@ -232,6 +234,18 @@ public final class Prefs
             return migrated;
         }
         return SettingsSchema.defInt(AOD_VISIBILITY);
+    }
+
+    /** Visibility of the app icons and their numbers, 0..100: their own value
+     *  when that is switched on, otherwise the one of all items. The clock
+     *  always follows {@link #visibility}. */
+    public static int iconVisibility(Context c)
+    {
+        if (!get(c).getBoolean(ICON_VISIBILITY_OWN, SettingsSchema.defBool(ICON_VISIBILITY_OWN)))
+        {
+            return visibility(c);
+        }
+        return get(c).getInt(ICON_VISIBILITY, SettingsSchema.defInt(ICON_VISIBILITY));
     }
 
     /** On: while a light is showing, the dark field asks the display to stay

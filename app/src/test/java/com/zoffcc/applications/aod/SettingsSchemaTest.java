@@ -222,6 +222,7 @@ public class SettingsSchemaTest
         assertEquals(50, SettingsSchema.defInt(Prefs.CLOCK_TIME_SIZE_DP));
         assertEquals(20, SettingsSchema.defInt(Prefs.CLOCK_DATE_SIZE_DP));
         assertEquals(10, SettingsSchema.defInt(Prefs.ICON_SHIFT_MIN));
+        assertFalse(SettingsSchema.defBool(Prefs.ICON_VISIBILITY_OWN));
     }
 
     @Test

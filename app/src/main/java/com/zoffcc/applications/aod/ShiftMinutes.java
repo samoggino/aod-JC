@@ -1,9 +1,12 @@
 package com.zoffcc.applications.aod;
 
 /**
- * The burn-in move interval is a choice between four fixed steps rather than
- * a free number of minutes: 1, 2, 10 or 20. The shipped default, 10 minutes,
- * is one of the steps -- a default is a starting point, not a minimum.
+ * The burn-in move interval is a choice between five fixed steps rather than
+ * a free number: 30 seconds, 1, 2, 10 or 20 minutes. The shipped default, 10
+ * minutes, is one of the steps -- a default is a starting point, not a minimum.
+ *
+ * The setting is stored in whole minutes, so 30 seconds is stored as 0: saved
+ * settings and backups keep their meaning.
  *
  * Shorter intervals spread the pixel load more evenly but wake the phone a
  * little more often; longer ones save a few wake-ups. The slider position is
@@ -14,8 +17,11 @@ public final class ShiftMinutes
 {
     private ShiftMinutes() {}
 
-    /** 1, 2, 10, 20 minutes */
-    public static final int[] STEPS_MIN = {1, 2, 10, 20};
+    /** The stored value of the 30 second step. */
+    public static final int HALF_MINUTE = 0;
+
+    /** 30 seconds, then 1, 2, 10, 20 minutes */
+    public static final int[] STEPS_MIN = {HALF_MINUTE, 1, 2, 10, 20};
 
     public static int count()
     {
@@ -30,6 +36,12 @@ public final class ShiftMinutes
     public static int min(int index)
     {
         return STEPS_MIN[clampIndex(index)];
+    }
+
+    /** The real interval behind a stored value. */
+    public static long millis(int minutes)
+    {
+        return minutes <= HALF_MINUTE ? 30000L : minutes * 60000L;
     }
 
     /**

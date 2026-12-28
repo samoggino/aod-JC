@@ -228,6 +228,9 @@
     <string name="ui_g_visibility">Visibility</string>
     <string name="ui_visibility">Visibility: %1$d%%</string>
     <string name="ui_visibility_sum" formatted="false">Fades AoD\'s items. 0% hides them.</string>
+    <string name="ui_icon_vis_own">Separate icon brightness</string>
+    <string name="ui_icon_vis_own_sum">The icons ignore the visibility above, the clock keeps following it</string>
+    <string name="ui_icon_vis">Icons: %1$d%%</string>
     <string name="ui_awake">Keep the panel awake</string>
     <string name="ui_awake_sum">Normal brightness instead of the dim AOD level. Uses more battery.</string>
     <string name="ui_interval">Slow blinking</string>
@@ -237,6 +240,7 @@
     <string name="ui_g_burnin">Burn-in protection</string>
     <string name="ui_shift">Move the icons slightly</string>
     <string name="ui_shift_sum">A tiny jump now and then, so no pixel stays lit for long</string>
+    <string name="ui_shift_30s">Every 30 s</string>
     <string name="ui_shift_min">Every %1$d min</string>
     <string name="ui_ring_note">Only used by the Camera ring style.</string>
     <string name="ui_detect">Detect the camera</string>

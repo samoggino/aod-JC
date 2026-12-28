@@ -63,6 +63,7 @@ public class GlowRendererView extends View
     /** Fade of the always-on items, 0..1 ("always-on visibility"). The black
      *  field itself is never faded: it must keep hiding the system AOD. */
     private float elementVisibility = 1f;
+    private float iconVisibility = 1f;      // the app icons and their numbers
     private boolean running = false;
     private long startElapsed = 0L;
     private long lastFrame = 0L;
@@ -247,6 +248,17 @@ public class GlowRendererView extends View
         if (elementVisibility != v)
         {
             elementVisibility = v;
+            invalidate();
+        }
+    }
+
+    /** The same fade for the app icons and their numbers only. */
+    public void setIconVisibility(float v)
+    {
+        v = Math.max(0f, Math.min(1f, v));
+        if (iconVisibility != v)
+        {
+            iconVisibility = v;
             invalidate();
         }
     }
@@ -595,25 +607,31 @@ public class GlowRendererView extends View
         }
     }
 
-    /** Icons and clock with the visibility fade applied. The still image is
-     *  redrawn only on burn-in moves and clock ticks, so the offscreen layer
-     *  the fade needs is rare and cheap; at 100% no layer is used at all,
+    /** Icons and clock, each with its own visibility fade. The still image is
+     *  redrawn only on burn-in moves and clock ticks, so the offscreen layers
+     *  the fades need are rare and cheap; at 100% no layer is used at all,
      *  and at 0% nothing is drawn. */
     private void drawItems(Canvas canvas)
     {
-        if (elementVisibility <= 0f) { return; }
-        if (elementVisibility >= 1f)
+        if (iconVisibility > 0f)
         {
+            int save = fadeLayer(canvas, iconVisibility);
             drawIcons(canvas);
+            canvas.restoreToCount(save);
+        }
+        if (elementVisibility > 0f)
+        {
+            int save = fadeLayer(canvas, elementVisibility);
             drawClock(canvas);
             drawBatteryDot(canvas);
-            return;
+            canvas.restoreToCount(save);
         }
-        int save = canvas.saveLayerAlpha(null, Math.round(255 * elementVisibility));
-        drawIcons(canvas);
-        drawClock(canvas);
-        drawBatteryDot(canvas);
-        canvas.restoreToCount(save);
+    }
+
+    private static int fadeLayer(Canvas canvas, float visibility)
+    {
+        return visibility >= 1f ? canvas.save()
+                : canvas.saveLayerAlpha(null, Math.round(255 * visibility));
     }
 
     private void drawBatteryDot(Canvas canvas)
