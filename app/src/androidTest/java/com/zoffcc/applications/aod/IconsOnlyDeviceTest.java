@@ -145,9 +145,11 @@ public class IconsOnlyDeviceTest
             }
         }
         assertNotNull("not on screen: " + label, hit);
-        android.graphics.Rect r = new android.graphics.Rect();
-        hit.getBoundsInScreen(r);
-        sh("input tap " + r.centerX() + " " + r.centerY());
+        // the whole row is the switch; a tap by coordinates would miss it when
+        // the row ends under the navigation bar
+        while (hit != null && !hit.isClickable()) { hit = hit.getParent(); }
+        assertNotNull("not clickable: " + label, hit);
+        assertTrue(hit.performAction(AccessibilityNodeInfo.ACTION_CLICK));
         SystemClock.sleep(1500);
     }
 
