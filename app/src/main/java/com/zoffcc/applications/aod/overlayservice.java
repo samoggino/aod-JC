@@ -205,7 +205,7 @@ public class overlayservice extends AccessibilityService
             wakeBridge.setReferenceCounted(false);
             probeDrawLock(pm);
 
-            buildWindow();
+            if (Prefs.enabled(this)) { buildWindow(); }
             registerReceivers();
             refreshGeometry();
 
@@ -283,6 +283,19 @@ public class overlayservice extends AccessibilityService
         {
             Log.e(TAG, "addView failed", e);
         }
+    }
+
+    /** Switched off, nothing of ours stays over the screen. The service
+     *  itself keeps running: disabling it would take the accessibility
+     *  permission away, to be granted again by hand at every switch-on. */
+    private void removeWindow()
+    {
+        if (view == null || !viewAdded) { return; }
+        try { wm.removeViewImmediate(view); }
+        catch (Exception e) { Log.w(TAG, "removeView: " + e); }
+        viewAdded = false;
+        view = null;
+        Dbg.log("overlay", "window removed");
     }
 
     private void registerReceivers()
@@ -1976,7 +1989,14 @@ public class overlayservice extends AccessibilityService
             {
                 stopBurst(false, "masterOff-pref");
                 sendLocal(notificationobserver.ACTION_HIDE);
-                try { disableSelf(); } catch (Exception ignored) {}
+                removeWindow();
+            }
+            else
+            {
+                buildWindow();
+                refreshGeometry();
+                syncOverlay();
+                sendLocal(notificationobserver.ACTION_REEVAL);
             }
             return;
         }
