@@ -10,7 +10,7 @@ on the lock screen and on the always-on display. No root, no Xposed.
 
 - Plain Java, no `INTERNET` permission, no tracking.
 - Never reads notification title or text: only package, time, counter and
-  icon. A build-time check enforces it. Details in [PRIVACY.md](PRIVACY.md).
+  icon. Only exception, off by default: the title of the Pixel's Now Playing. A build-time check enforces it. Details in [PRIVACY.md](PRIVACY.md).
 - Upstream app on [F-Droid](https://f-droid.org/app/com.zoffcc.applications.aod).
 
 ## What this fork adds
@@ -24,6 +24,7 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
   shown without notifications too.
 - **Icons only** switch (also a Quick Settings tile): hides clock and fingerprint symbol at once, and brings them back.
+- **Now Playing song** (off by default): the song the Pixel recognised, on the black screen.
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
 - Optional: messages that pose as an incoming call hide AoD for one minute at
   most, not until they are swiped away.

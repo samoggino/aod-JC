@@ -87,6 +87,8 @@ public class overlayservice extends AccessibilityService
     private static final String ACTION_ALARM_END = "com.zoffcc.applications.aod.ALARM_END";
     private static final String ACTION_ALARM_DRIFT = "com.zoffcc.applications.aod.ALARM_DRIFT";
     private static final String ACTION_ALARM_CLOCK = "com.zoffcc.applications.aod.ALARM_CLOCK";
+    private static final String ACTION_ALARM_SONG = "com.zoffcc.applications.aod.ALARM_SONG";
+    private static final int REQ_ALARM_SONG = 4104;
     private static final int REQ_ALARM_END = 4101;
     private static final int REQ_ALARM_DRIFT = 4102;
     private static final int REQ_ALARM_CLOCK = 4103;
@@ -328,6 +330,8 @@ public class overlayservice extends AccessibilityService
         cmd.addAction(notificationobserver.ACTION_AOD_GONE);
         cmd.addAction(notificationobserver.ACTION_WAKE);
         cmd.addAction(notificationobserver.ACTION_RAISE);
+        cmd.addAction(notificationobserver.ACTION_SONG);
+        cmd.addAction(ACTION_ALARM_SONG);
         cmd.addAction(ACTION_ALARM_END);
         cmd.addAction(ACTION_ALARM_DRIFT);
         cmd.addAction(ACTION_ALARM_CLOCK);
@@ -618,6 +622,15 @@ public class overlayservice extends AccessibilityService
                     Dbg.log("overlay", "alarm: clock refresh");
                     briefCpu(2000L);
                     clockStep();
+                    break;
+                case notificationobserver.ACTION_SONG:
+                case ACTION_ALARM_SONG:     // the song on show is too old
+                    if (effectiveScreenOff() && Prefs.nowPlaying(overlayservice.this))
+                    {
+                        briefCpu(2000L);
+                        briefDraw(1500L);
+                        syncOverlay();
+                    }
                     break;
                 case notificationobserver.ACTION_WAKE:
                     Dbg.log("overlay", "WAKE: acquire wakeBridge 2s");
@@ -1338,6 +1351,23 @@ public class overlayservice extends AccessibilityService
         view.setFingerprintSpot(on && fpSpotWanted(), Prefs.fpSpotY(this) / 1000f);
     }
 
+    /** The recognised song to draw now, or null. */
+    private String songNow()
+    {
+        return AodScene.nowPlayingWanted(this, Prefs.showStockAod(this))
+                ? NowPlaying.current(System.currentTimeMillis()) : null;
+    }
+
+    private void syncSong(boolean on)
+    {
+        String song = on ? songNow() : null;
+        view.setNowPlaying(song, Prefs.nowPlayingY(this) / 1000f);
+        if (song == null) { cancelAlarm(ACTION_ALARM_SONG, REQ_ALARM_SONG); return; }
+        // a little later, so the time is really over by then
+        setAlarm(ACTION_ALARM_SONG, REQ_ALARM_SONG,
+                NowPlaying.remainingMs(System.currentTimeMillis()) + 500L);
+    }
+
     /** The burst announced by iconsAboutToShow() may not come after all. */
     private static final long IDLE_RECHECK_MS = 2700L;
     private final Runnable idleRecheck = new Runnable()
@@ -1361,9 +1391,10 @@ public class overlayservice extends AccessibilityService
     private void syncIdle(boolean off)
     {
         if (view == null) { return; }
-        if (lightActive) { syncFpSpot(off); return; }
+        if (lightActive) { syncFpSpot(off); syncSong(off); return; }
         boolean clock = clockAlwaysWanted();
-        boolean wanted = off && !takeoverActive && (clock || fpSpotWanted()) && canExactAlarms();
+        boolean wanted = off && !takeoverActive && (clock || fpSpotWanted() || songNow() != null)
+                && canExactAlarms();
         if (wanted && !idlePaused())
         {
             briefDraw(1500L);
@@ -1382,6 +1413,7 @@ public class overlayservice extends AccessibilityService
                 armShift();
             }
             syncFpSpot(true);
+            syncSong(true);
             if (iconsAboutToShow())
             {
                 syncIcons();
@@ -1411,6 +1443,7 @@ public class overlayservice extends AccessibilityService
             cancelAlarm(ACTION_ALARM_DRIFT, REQ_ALARM_DRIFT);
         }
         syncFpSpot(false);
+        syncSong(false);
         view.stop();
         view.clearIcons();
         h.removeCallbacks(clockRunnable);
@@ -2004,6 +2037,12 @@ public class overlayservice extends AccessibilityService
                 || Prefs.ICON_PRIORITY_CONVO.equals(key))
         {
             sendLocal(notificationobserver.ACTION_REEVAL);
+        }
+        if (Prefs.NOW_PLAYING.equals(key) || Prefs.NOW_PLAYING_Y.equals(key))
+        {
+            // switched on: the song may be waiting already; off: forget it
+            if (Prefs.NOW_PLAYING.equals(key)) { sendLocal(notificationobserver.ACTION_REEVAL); }
+            syncOverlay();
         }
         if (Prefs.SIM_ICONS.equals(key))
         {

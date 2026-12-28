@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity(), UiActions {
             @Suppress("DEPRECATION")
             val list: ArrayList<NotificationItem>? =
                 intent.getParcelableArrayListExtra(notificationobserver.EXTRA_ITEMS)
-            refreshItems(list)
+            // a song change carries no list
+            refreshItems(list ?: notificationobserver.latest)
             // the overlay hears this too and may decide after us
             handler.postDelayed({ store.refresh() }, 300L)
         }
@@ -98,7 +99,8 @@ class MainActivity : ComponentActivity(), UiActions {
         }
 
         ContextCompat.registerReceiver(
-            this, itemsReceiver, IntentFilter(notificationobserver.ACTION_ITEMS),
+            this, itemsReceiver,
+            IntentFilter(notificationobserver.ACTION_ITEMS).apply { addAction(notificationobserver.ACTION_SONG) },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         UiLog.add("start " + BuildConfig.GitHash)

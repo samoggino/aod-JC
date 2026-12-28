@@ -88,6 +88,14 @@ final class AodScene
                 && Prefs.blackoutFull(c) && !stockAod;
     }
 
+    /** The song the phone recognised. Like the fingerprint symbol: only where
+     *  the black field covers the phone's own line. */
+    static boolean nowPlayingWanted(Context c, boolean stockAod)
+    {
+        return Prefs.nowPlaying(c) && !Prefs.iconsOnly(c) && Prefs.enabled(c) && Prefs.aodLight(c)
+                && Prefs.blackoutFull(c) && !stockAod;
+    }
+
     // ---- the preview --------------------------------------------------------
 
     /**
@@ -140,11 +148,18 @@ final class AodScene
 
         boolean clock = clockAlwaysWanted(c, stockAod, place.getClockMode());
         boolean fp = fpSpotWanted(c, stockAod);
+        String song = nowPlayingWanted(c, stockAod) ? NowPlaying.current(System.currentTimeMillis()) : null;
         if (!lit && (!canExactAlarms(c) || quietNow(c) || batteryPaused(c)))
         {
             clock = false;
             fp = false;
+            song = null;
         }
+        if (song == null && sample && nowPlayingWanted(c, stockAod))
+        {
+            song = c.getString(R.string.ui_now_playing_sample);
+        }
+        v.setNowPlaying(song, Prefs.nowPlayingY(c) / 1000f);
         v.setFingerprintSpot(fp, Prefs.fpSpotY(c) / 1000f);
 
         if (lit && Prefs.STYLE_ICONS.equals(Prefs.style(c)))

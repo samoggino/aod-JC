@@ -71,9 +71,10 @@ public class GlowRendererView extends View
     private int sweepColor = 0;
     private final android.graphics.Matrix sweepMatrix = new android.graphics.Matrix();
 
-    // No notification text is drawn here, or anywhere else in the app: the
+    // No message text is drawn here, or anywhere else in the app: the
     // renderer only ever sees app icons, numbers and -- when the user asks
-    // for it -- the current time and date. See PRIVACY.md.
+    // for it -- the current time and date and the song of Now Playing. See
+    // PRIVACY.md.
 
     // App icons: ready-made bitmaps, laid out once, blitted without any
     // animation. This is the "no LED, no blinking" style.
@@ -115,6 +116,15 @@ public class GlowRendererView extends View
     private boolean fpSpot = false;
     private float fpCenterY = 0f;   // fraction of the panel height
 
+    // The song the phone recognised: one line, cut to the panel width when it
+    // is set, moved off the icons and the fingerprint symbol when drawn.
+    private static final float SONG_SP = 16f;
+    private String song = null;         // as given
+    private String songLine = null;     // as drawn
+    private float songCenterY = 0f;     // fraction of the panel height
+    private android.graphics.drawable.Drawable songIcon = null;
+    private final Paint songPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     // Clock above the icons: pre-formatted strings, drawn only while icons
     // are visible, refreshed once per minute. An idle black panel gets no
     // timer and no redraws at all.
@@ -150,6 +160,8 @@ public class GlowRendererView extends View
         countDescent = fm.descent;
         timePaint.setColor(0xFFF2F2F2);
         datePaint.setColor(0xFFF2F2F2);
+        songPaint.setColor(0xFFF2F2F2);
+        songPaint.setTextSize(SONG_SP * getResources().getDisplayMetrics().scaledDensity);
     }
 
     // ---- configuration ----------------------------------------------------
@@ -181,6 +193,7 @@ public class GlowRendererView extends View
         buildFace();   // its size is limited by the panel width
         rebuildPaths();
         layoutIcons();
+        layoutSong();
         invalidate();
     }
 
@@ -367,6 +380,86 @@ public class GlowRendererView extends View
         fpIcon.setBounds(cx - half, cy - half, cx + half, cy + half);
         fpIcon.setAlpha(Math.round(255 * elementVisibility));
         fpIcon.draw(canvas);
+    }
+
+    /** Show the recognised song, centered at this fraction of the height, or
+     *  nothing for null. */
+    public void setNowPlaying(String text, float centerY)
+    {
+        if (java.util.Objects.equals(song, text) && songCenterY == centerY) { return; }
+        song = text;
+        songCenterY = centerY;
+        if (text != null && songIcon == null)
+        {
+            songIcon = getContext().getDrawable(R.drawable.ic_music_note);
+        }
+        layoutSong();
+        invalidate();
+    }
+
+    private void layoutSong()
+    {
+        songLine = song;
+        if (song == null) { return; }
+        float room = screenW - 48f * getResources().getDisplayMetrics().density
+                - 1.4f * songPaint.getTextSize();
+        if (songPaint.measureText(song) <= room) { return; }
+        int fits = songPaint.breakText(song, true, room - songPaint.measureText("\u2026"), null);
+        songLine = song.substring(0, fits).trim() + "\u2026";
+    }
+
+    /** Only on the black field, never next to an animated light. */
+    private void drawSong(Canvas canvas)
+    {
+        if (songLine == null || songIcon == null || transparentOff || elementVisibility <= 0f) { return; }
+        if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
+        float density = getResources().getDisplayMetrics().density;
+        float size = songPaint.getTextSize();
+        float h = 1.4f * size;
+        float gap = 8f * density;
+        float margin = 16f * density;
+        float top = screenH * songCenterY - h / 2f;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            float asked = top;
+            top = clearOfIcons(top, h, gap, margin);
+            top = clearOfFingerprint(top, h, density, margin);
+            if (Float.isNaN(top)) { return; }       // no room left
+            if (top == asked) { break; }
+            if (pass == 1) { return; }              // pushed back and forth
+        }
+        float x = (screenW - h - songPaint.measureText(songLine)) / 2f + shiftX;
+        int left = Math.round(x);
+        int y = Math.round(top + shiftY);
+        int px = Math.round(1.1f * size);
+        int alpha = Math.round(255 * elementVisibility);
+        int iconTopPx = y + Math.round((h - px) / 2f);
+        songIcon.setBounds(left, iconTopPx, left + px, iconTopPx + px);
+        songIcon.setAlpha(alpha);
+        songIcon.draw(canvas);
+        songPaint.setAlpha(alpha);
+        canvas.drawText(songLine, x + h, y + h / 2f - (songPaint.ascent() + songPaint.descent()) / 2f, songPaint);
+    }
+
+    /** Below or above the clock, the icons and the battery dot. */
+    private float clearOfIcons(float top, float h, float gap, float margin)
+    {
+        boolean clock = !clockCfg.hidden && (clockCfg.showTime || clockCfg.showDate)
+                && (iconCount > 0 || clockAlone);
+        if (!running || (iconCount <= 0 && !clock && batteryDot == 0)) { return top; }
+        float from = iconTop;
+        if (clock) { from = Math.min(from, clockBase - clockAboveH()); }
+        float to = Math.max(iconTop, iconsBottom);
+        if (batteryDot != 0) { to = Math.max(to, dotCy + dotR); }
+        return IconMath.clearOf(top, h, from - gap, to + gap, margin, screenH - margin);
+    }
+
+    private float clearOfFingerprint(float top, float h, float density, float margin)
+    {
+        if (!fpSpot || fpCovered) { return top; }
+        float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
+        float cy = screenH * fpCenterY;
+        return IconMath.clearOf(top, h, cy - half, cy + half, margin, screenH - margin);
     }
 
     /** Draw the clock even while there is no icon. Reset by clearIcons. */
@@ -742,6 +835,7 @@ public class GlowRendererView extends View
                 canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
             }
             drawFingerprintSpot(canvas);
+            drawSong(canvas);
             if (running && (icons != null || batteryDot != 0 || clockAlone)) { drawItems(canvas); }
         }
         else if (running && (icons != null || batteryDot != 0) && iconCfg.overUi)

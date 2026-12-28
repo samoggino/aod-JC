@@ -11,8 +11,11 @@
  * name). Everything else is refused by this task, which runs before every
  * compile:  ./gradlew :app:verifyNoMessageTextAccess
  *
- * Single exception: notificationobserver.java may read the large icon of a
+ * First exception: notificationobserver.java may read the large icon of a
  * priority conversation (an image, never text) for its avatar; see below.
+ *
+ * Second exception (owner's decision, Dec 2026): NowPlaying.java may read
+ * one title, that of the phone's own song recognition; see below.
  *
  * The checks are deliberately blunt. Adding a new notification field means
  * editing this file on purpose, which is exactly the review step that should
@@ -95,6 +98,17 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             [~/\bloadDrawable\s*\(/, 'Icon.loadDrawable()'],
     ]
 
+    // The song title (see PRIVACY.md): this file may open one notification,
+    // after checking who posted it, and read one key, each exactly once.
+    def songFile = 'NowPlaying.java'
+    def songKey = 'android.title'
+    def songCalls = [
+            [~/\bgetNotification\s*\(\s*\)/, 'getNotification()'],
+            [~/\.\s*extras\s*\.\s*\w+/, 'a read from Notification.extras'],
+            [~/\bgetCharSequence\s*\(/, 'getCharSequence()'],
+    ]
+    def songCheck = ~/(?s)\bgetNotification\s*\(\s*\).*?!\s*isSource\s*\([^;{]*\{\s*return\s+false;\s*\}.*?\bgetCharSequence\s*\(/
+
     inputs.dir(srcRoot)
 
     doLast {
@@ -109,7 +123,21 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             def body = code.readLines().findAll { !it.trim().startsWith('import ') && !it.trim().startsWith('package ') }.join('\n')
             def where = { String what -> problems << ("${f.name}: " + what) }
 
+            boolean song = f.name == songFile
+            if (song)
+            {
+                songCalls.each { rule ->
+                    def m = rule[0].matcher(body)
+                    int count = 0
+                    while (m.find()) { count++ }
+                    if (count != 1) { where(rule[1] + ' must appear exactly once (the Now Playing song)') }
+                }
+                if (!songCheck.matcher(body).find()) { where('the title may be read only after isSource() accepted the notification') }
+                if (literals.count { it == songKey } != 1) { where('"' + songKey + '" must appear exactly once') }
+            }
+
             banned.each { rule ->
+                if (song && rule[1].startsWith('CharSequence')) { return }   // counted above
                 if (rule[0].matcher(body).find()) { where(rule[1]) }
             }
 
@@ -121,7 +149,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
                 if (count > 1) { where(rule[1] + ' may appear only once (priority-conversation avatar)') }
             }
 
-            if (f.name != boundary)
+            if (f.name != boundary && !song)
             {
                 if (body =~ /\.\s*extras\b/) { where('only ' + boundary + ' may open Notification.extras') }
                 if (body =~ /\bgetNotification\s*\(\s*\)/) { where('only ' + boundary + ' may call getNotification()') }
@@ -147,7 +175,8 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
 
             // no content key may even be named in a string
             literals.each { lit ->
-                if (lit.startsWith('android.') && !lit.startsWith('android.permission.') && !allowedKeys.contains(lit))
+                if (lit.startsWith('android.') && !lit.startsWith('android.permission.') && !allowedKeys.contains(lit)
+                        && !(song && lit == songKey))
                 {
                     where('"' + lit + '" is not an allowed notification key (allowed: ' + allowedKeys.join(', ') + ')')
                 }
@@ -172,7 +201,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             throw new GradleException('PRIVACY GUARD FAILED - notification content must never be read:\n  ' +
                     problems.unique().join('\n  ') + '\nSee PRIVACY.md.')
         }
-        logger.lifecycle('privacy guard: ' + checked + ' source files checked, no notification title or message text is read')
+        logger.lifecycle('privacy guard: ' + checked + ' source files checked, no message text is read, and no title but the Now Playing song')
     }
 }
 

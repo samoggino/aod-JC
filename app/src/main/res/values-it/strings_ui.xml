@@ -265,6 +265,11 @@
     <string name="ui_double_tap_sum">Funziona solo con l\'opzione sopra</string>
     <string name="ui_blackout">Oscura tutto lo schermo</string>
     <string name="ui_blackout_sum">Spento: viene coperta solo la parte alta (2/3)</string>
+    <string name="ui_now_playing">Brano di Now Playing</string>
+    <string name="ui_now_playing_sum">Mostra il brano che il Pixel riconosce intorno a te, per 6 minuti al massimo. Legge il titolo della notifica di Now Playing e di nessun\'altra, senza salvarlo. Attiva le notifiche nell\'app Now Playing e quelle di Android System Intelligence. Le ore di silenzio e la pausa con batteria scarica lo spengono.</string>
+    <string name="ui_now_playing_y">Altezza del brano: %1$.1f%%</string>
+    <string name="ui_now_playing_y_sum">0% \u00e8 il bordo in alto. Il brano si sposta se copre le icone o l\'impronta</string>
+    <string name="ui_now_playing_sample">Brano di Artista</string>
     <string name="ui_fp_spot">Simbolo dell\'impronta</string>
     <string name="ui_fp_spot_sum">Segna il sensore sullo schermo nero. Le icone che lo coprirebbero si spostano sotto o sopra. Le ore di silenzio e la pausa con batteria scarica lo spengono. Serve l\'esclusione dal risparmio batteria.</string>
     <string name="ui_fp_spot_y">Altezza del simbolo: %1$.1f%%</string>

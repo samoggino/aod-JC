@@ -265,6 +265,11 @@
     <string name="ui_double_tap_sum">Works only with the option above</string>
     <string name="ui_blackout">Black out the whole screen</string>
     <string name="ui_blackout_sum">Off: only the top two thirds are covered</string>
+    <string name="ui_now_playing">Now Playing song</string>
+    <string name="ui_now_playing_sum">Shows the song the Pixel recognised around you, for 6 minutes at most. Reads the title of the Now Playing notification and of no other; it is not stored. Switch on Notifications in the Now Playing app, and those of Android System Intelligence. Quiet hours and the low battery pause turn it off.</string>
+    <string name="ui_now_playing_y">Song height: %1$.1f%%</string>
+    <string name="ui_now_playing_y_sum">0% is the top edge. The song moves off the icons and the fingerprint symbol</string>
+    <string name="ui_now_playing_sample">Song by Artist</string>
     <string name="ui_fp_spot">Fingerprint symbol</string>
     <string name="ui_fp_spot_sum">Marks the sensor on the black screen. Icons that would cover it move below or above. Quiet hours and the low battery pause turn it off. Needs the battery exemption.</string>
     <string name="ui_fp_spot_y">Symbol height: %1$.1f%%</string>
