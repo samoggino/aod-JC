@@ -43,6 +43,11 @@ class AodModesTest {
 
     @Test
     fun iconsStayBelowTheClockInStockMode() {
+        // 598 is where they are, but the fingerprint symbol is there
+        store.set(Prefs.ICON_SIZE_DP, 64)
+        assertEquals(695, AodModes.place(store, true).offsetYDp)
+        store.set(Prefs.ICON_SIZE_DP, 24)
+        store.set(Prefs.ICON_COUNT, false)
         assertEquals(598, AodModes.place(store, true).offsetYDp)
         AodModes.select(store, true)
         assertTrue(store.bool(Prefs.SHOW_STOCK_AOD))

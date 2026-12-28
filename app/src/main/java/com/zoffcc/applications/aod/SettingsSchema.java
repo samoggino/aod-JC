@@ -109,7 +109,7 @@ public final class SettingsSchema
             i(Prefs.ICON_OFFSET_X_DP, -200, 200, 0),
             s(Prefs.ICON_Y_ANCHOR, Prefs.ICON_Y_CAMERA,
                     Prefs.ICON_Y_CAMERA, Prefs.ICON_Y_TOP, Prefs.ICON_Y_BOTTOM),
-            i(Prefs.ICON_OFFSET_Y_DP, 0, 600, 92),
+            i(Prefs.ICON_OFFSET_Y_DP, 0, 800, 92),
             i(Prefs.ICON_PER_ROW, 0, 8, 0), i(Prefs.ICON_GAP_DP, 0, 64, 12),
             i(Prefs.ICON_ROW_GAP_DP, 0, 96, 12),
             i(Prefs.ICON_MAX, 1, 24, 12), b(Prefs.ICON_CLIP, true),

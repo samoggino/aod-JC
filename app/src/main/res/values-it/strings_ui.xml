@@ -24,7 +24,6 @@
     <string name="ui_mode_stock_sum">Resta l\'orologio del telefono, sotto compaiono le icone delle app.</string>
     <string name="ui_mode_black">Schermo nero di AoD</string>
     <string name="ui_mode_black_sum">AoD copre lo schermo di nero e disegna i suoi elementi.</string>
-    <string name="ui_badge_new">Nuovo</string>
     <string name="ui_mode_offset">Icone sotto il bordo alto: %1$d dp</string>
     <string name="ui_mode_offset_sum">Sposta le icone appena sotto l\'orologio del telefono, poi controlla a schermo spento.</string>
     <string name="ui_pixel_look">Rendi le icone simili a quelle del telefono: piccole, vicine, centrate.</string>
@@ -261,7 +260,7 @@
     <string name="ui_blackout">Oscura tutto lo schermo</string>
     <string name="ui_blackout_sum">Spento: viene coperta solo la parte alta (2/3)</string>
     <string name="ui_fp_spot">Simbolo dell\'impronta</string>
-    <string name="ui_fp_spot_sum">Segna il sensore sullo schermo nero quando non ci sono icone. Le ore di silenzio e la pausa con batteria scarica lo spengono. Serve l\'esclusione dal risparmio batteria.</string>
+    <string name="ui_fp_spot_sum">Segna il sensore sullo schermo nero. Le icone che lo coprirebbero si spostano sotto o sopra. Le ore di silenzio e la pausa con batteria scarica lo spengono. Serve l\'esclusione dal risparmio batteria.</string>
     <string name="ui_fp_spot_y">Altezza del simbolo: %1$.1f%%</string>
     <string name="ui_fp_spot_y_sum">0% \u00e8 il bordo in alto. Il valore iniziale \u00e8 quello del Pixel 9</string>
     <string name="ui_log">Log di debug</string>

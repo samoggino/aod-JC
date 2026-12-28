@@ -64,6 +64,22 @@ public final class IconMath
     }
 
     /**
+     * Where the icon block goes so that it does not cover the fingerprint
+     * symbol: to the nearer side of it that has room. The same top when they
+     * do not touch, NaN when neither side has room.
+     */
+    public static float clearOf(float top, float blockH, float spotTop, float spotBottom,
+                                float minTop, float maxBottom)
+    {
+        if (top >= spotBottom || top + blockH <= spotTop) { return top; }
+        float up = spotTop - blockH;
+        boolean upFits = up >= minTop;
+        boolean downFits = spotBottom + blockH <= maxBottom;
+        if (upFits && (!downFits || top - up <= spotBottom - top)) { return up; }
+        return downFits ? spotBottom : Float.NaN;
+    }
+
+    /**
      * Combine the counter of a new notification with what the app already
      * reported: the highest value, or the sum when "Add up" is switched on.
      */

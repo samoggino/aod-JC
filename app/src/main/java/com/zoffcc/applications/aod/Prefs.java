@@ -85,7 +85,7 @@ public final class Prefs
     public static final String ICON_LAST_ROW_CENTER = "icon_last_row_center"; // center a shorter last row
     public static final String ICON_OFFSET_X_DP = "icon_offset_x_dp";  // -200..200 dp
     public static final String ICON_Y_ANCHOR = "icon_y_anchor";     // camera | top | bottom
-    public static final String ICON_OFFSET_Y_DP = "icon_offset_y_dp";  // 0..600 dp from that anchor
+    public static final String ICON_OFFSET_Y_DP = "icon_offset_y_dp";  // 0..800 dp from that anchor
     public static final String ICON_PER_ROW = "icon_per_row";       // 0 = as many as fit, 1..8
     public static final String ICON_GAP_DP = "icon_gap_dp";         // 0..64 dp between icons
     public static final String ICON_ROW_GAP_DP = "icon_row_gap_dp"; // 0..96 dp between rows
@@ -108,7 +108,7 @@ public final class Prefs
     public static final String CLOCK_TIME = "time";
     public static final String CLOCK_TIME_DATE = "time_date";
     public static final String CLOCK_DATE = "date";
-    public static final String FP_SPOT = "fp_spot";                 // fingerprint symbol while no icon shows
+    public static final String FP_SPOT = "fp_spot";                 // fingerprint symbol on the black field
     public static final String FP_SPOT_Y = "fp_spot_y";             // its center, per mille of the panel height
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog

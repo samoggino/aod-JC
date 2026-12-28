@@ -33,9 +33,15 @@ object AodModes {
         }
         if (!stock) return now
         // The offset marks the top of the clock. Without AoD's clock the icons
-        // would jump up there, onto the phone's: keep them where they are.
-        val above = if (now.anchor == Prefs.ICON_Y_BOTTOM) 0 else Math.round(clockAboveDp(store, now.clockMode))
-        return Place(Prefs.CLOCK_NONE, now.anchor, (now.offsetYDp + above).coerceAtMost(600))
+        // would jump up there, onto the phone's: keep them where they are,
+        // which is below the fingerprint symbol if they would cover it.
+        if (now.anchor == Prefs.ICON_Y_BOTTOM) return Place(Prefs.CLOCK_NONE, now.anchor, now.offsetYDp)
+        val base = if (now.anchor == Prefs.ICON_Y_TOP) 0f else CAMERA_ANCHOR
+        val top = base + now.offsetYDp + clockAboveDp(store, now.clockMode)
+        val rowH = store.int(Prefs.ICON_SIZE_DP) +
+            if (store.bool(Prefs.ICON_COUNT)) store.int(Prefs.ICON_COUNT_SIZE_DP) + 4f else 0f
+        val free = clearOfFingerprint(top, rowH, 0f, PHONE_W, store.int(Prefs.FP_SPOT_Y) / 1000f, top)
+        return Place(Prefs.CLOCK_NONE, now.anchor, Math.round(free - base).coerceAtMost(800))
     }
 
     fun select(store: PrefStore, stock: Boolean) {

@@ -14,8 +14,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -428,6 +430,7 @@ private fun ModeCard(store: PrefStore) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .height(IntrinsicSize.Max)   // both cards as tall as the taller one
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -435,21 +438,19 @@ private fun ModeCard(store: PrefStore) {
                 store, stockMode = true, selected = stock,
                 title = stringResource(R.string.ui_mode_stock),
                 summary = stringResource(R.string.ui_mode_stock_sum),
-                badge = stringResource(R.string.ui_badge_new),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ModeOption(
                 store, stockMode = false, selected = !stock,
                 title = stringResource(R.string.ui_mode_black),
                 summary = stringResource(R.string.ui_mode_black_sum),
-                badge = null,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
         if (stock) {
             RowDivider()
             IntPrefSlider(
-                store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+                store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
             )
@@ -562,7 +563,6 @@ private fun ModeOption(
     selected: Boolean,
     title: String,
     summary: String,
-    badge: String?,
     modifier: Modifier,
 ) {
     val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
@@ -576,7 +576,8 @@ private fun ModeOption(
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.width(96.dp)) {
+        // fixed size: the cards measure their height before the miniature does
+        Box(Modifier.size(96.dp, 96.dp * (PHONE_H / PHONE_W))) {
             PhonePreview(PreviewState.from(store, stockAod = stockMode), Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(10.dp))
@@ -584,20 +585,6 @@ private fun ModeOption(
             RadioButton(selected = selected, onClick = null)
             Spacer(Modifier.width(6.dp))
             Text(title, style = MaterialTheme.typography.titleSmall)
-        }
-        if (badge != null) {
-            Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.padding(top = 4.dp),
-            ) {
-                Text(
-                    badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -803,7 +790,7 @@ private fun IconsPage(store: PrefStore) {
             ),
         )
         RowDivider()
-        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
             label = { stringResource(R.string.ui_offset_y, it) },
             summary = stringResource(R.string.ui_offset_y_sum))
         // the clock keeps its place at the top of the group, so its distance

@@ -88,6 +88,7 @@ public class GlowRendererView extends View
     private float iconRowGap = 16f;
     private float iconBadgeH = 0f;
     private float iconTop = 0f;
+    private float clockBase = 0f;   // the clock hangs above this; iconTop unless the icons made room
     private float iconsBottom = 0f;
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint platePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -106,8 +107,10 @@ public class GlowRendererView extends View
     private final Paint batteryPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // The phone's own fingerprint symbol is hidden by the black field, so it
-    // is drawn again over the sensor while no icon is shown.
-    private static final float FP_SIZE_DP = 42f;
+    // is drawn again over the sensor. The icons make room for it.
+    public static final float FP_SIZE_DP = 42f;
+    public static final float FP_GAP_DP = 6f;
+    private boolean fpCovered = false;      // no room left beside the icons
     private android.graphics.drawable.Drawable fpIcon = null;
     private boolean fpSpot = false;
     private float fpCenterY = 0f;   // fraction of the panel height
@@ -345,6 +348,7 @@ public class GlowRendererView extends View
         if (fpSpot == on && fpCenterY == centerY) { return; }
         fpSpot = on;
         fpCenterY = centerY;
+        layoutIcons();
         if (on && fpIcon == null)
         {
             fpIcon = getContext().getDrawable(R.drawable.ic_fingerprint);
@@ -352,10 +356,10 @@ public class GlowRendererView extends View
         invalidate();
     }
 
-    /** Only on the black field, never next to icons or an animated light. */
+    /** Only on the black field, never next to an animated light. */
     private void drawFingerprintSpot(Canvas canvas)
     {
-        if (!fpSpot || fpIcon == null || transparentOff || icons != null) { return; }
+        if (!fpSpot || fpIcon == null || transparentOff || fpCovered) { return; }
         if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
         int half = Math.round(FP_SIZE_DP * getResources().getDisplayMetrics().density / 2f);
         int cx = Math.round(screenW / 2f + shiftX);
@@ -470,14 +474,14 @@ public class GlowRendererView extends View
         if (clockFace != null && timeText != null)
         {
             float x = ClockMath.alignX(screenW, margin, clockFace.width(), clockCfg.timeAlign) + shiftX;
-            float top = ClockMath.topY(iconTop + shiftY, clockCfg.timeOffsetPx, timeH(), margin);
+            float top = ClockMath.topY(clockBase + shiftY, clockCfg.timeOffsetPx, timeH(), margin);
             clockFace.draw(canvas, x, top, faceHour, faceMinute);
         }
         else if (clockCfg.showTime && timeText != null)
         {
             float tw = timePaint.measureText(timeText);
             float x = ClockMath.alignX(screenW, margin, tw, clockCfg.timeAlign) + shiftX;
-            float top = ClockMath.topY(iconTop + shiftY, clockCfg.timeOffsetPx,
+            float top = ClockMath.topY(clockBase + shiftY, clockCfg.timeOffsetPx,
                     timeAscent + timeDescent, margin);
             canvas.drawText(timeText, x, top + timeAscent, timePaint);
         }
@@ -485,7 +489,7 @@ public class GlowRendererView extends View
         {
             float tw = datePaint.measureText(dateText);
             float x = ClockMath.alignX(screenW, margin, tw, clockCfg.dateAlign) + shiftX;
-            float top = ClockMath.topY(iconTop + shiftY, clockCfg.dateOffsetPx,
+            float top = ClockMath.topY(clockBase + shiftY, clockCfg.dateOffsetPx,
                     dateAscent + dateDescent, margin);
             canvas.drawText(dateText, x, top + dateAscent, datePaint);
         }
@@ -501,6 +505,7 @@ public class GlowRendererView extends View
     {
         iconsBottom = 0f;
         iconCount = 0;
+        fpCovered = false;
         float density = getResources().getDisplayMetrics().density;
         float margin = 16f * density;
         if (icons == null)
@@ -508,6 +513,7 @@ public class GlowRendererView extends View
             // nothing but the clock and/or the battery dot: both sit where
             // they would with one row of icons
             iconTop = iconTopFor(clockAlone ? iconPx : 0f, density, clockAlone ? clockAboveH() : 0f);
+            clockBase = iconTop;
             if (batteryDot != 0) { placeBatteryDot(iconTop, 0f, density); }
             return;
         }
@@ -541,6 +547,24 @@ public class GlowRendererView extends View
         iconCols = cols;
         iconRows = rows;
         iconCount = Math.min(icons.size(), rows * cols);
+        clockBase = top;
+        if (fpSpot)
+        {
+            float rowW = Math.min(cols, icons.size()) * (iconPx + iconGap) - iconGap;
+            float left = IconMath.rowStartX(screenW, rowW, rowW, iconCfg.centerH,
+                    false, iconCfg.lastRowCenter, iconCfg.offsetXPx, margin);
+            float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
+            if (left < screenW / 2f + half && left + rowW > screenW / 2f - half)
+            {
+                float dotH = batteryDot != 0 ? 8f * density + 2f * Math.max(4f * density, iconPx * 0.09f) : 0f;
+                float cy = screenH * fpCenterY;
+                // with a clock above there is no room to move up
+                float free = IconMath.clearOf(top, blockH + dotH, cy - half, cy + half,
+                        clockAboveH > 0f ? top : margin, screenH - margin);
+                if (Float.isNaN(free)) { fpCovered = true; }
+                else { top = free; }
+            }
+        }
         iconTop = top;
         iconsBottom = top + blockH;
         if (batteryDot != 0)

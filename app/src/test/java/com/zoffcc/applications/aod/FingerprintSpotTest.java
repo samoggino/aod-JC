@@ -81,15 +81,42 @@ public class FingerprintSpotTest
         assertEquals(before.top - 5, after.top, 1);
     }
 
-    @Test
-    public void givesWayToIconsAndComesBack()
+    /** A green icon of 64 dp (168 px), topPx from the top edge. */
+    private void showIcon(int topPx)
     {
         Bitmap icon = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
         icon.eraseColor(Color.GREEN);
-        view.setIcons(Collections.singletonList(icon), new int[]{1}, new IconLayout());
-        assertNull(lit());      // icons set but not started: nothing at all
-        view.clearIcons();
-        assertNotNull(lit());
+        IconLayout l = new IconLayout();
+        l.sizePx = 168;
+        l.yAnchor = Prefs.ICON_Y_TOP;
+        l.offsetYPx = topPx;
+        l.centerH = true;
+        l.count = false;
+        view.setIcons(Collections.singletonList(icon), new int[]{1}, l);
+        view.start();
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1));   // past the fade-in
+    }
+
+    @Test
+    public void staysNextToTheIcons()
+    {
+        showIcon(1000);
+        Rect r = lit();
+        assertEquals(1000, r.top, 2);
+        assertEquals(1770 + 50, r.bottom, 10);      // the symbol, 42 dp tall
+    }
+
+    @Test
+    public void iconsMakeRoomForIt()
+    {
+        showIcon(1720);     // right on the sensor: nearer to get out below
+        Rect r = lit();
+        assertEquals(1770 - 50, r.top, 10);
+        assertEquals(1770 + 71 + 168, r.bottom, 3);
+        view.setFingerprintSpot(false, 0.730f);
+        r = lit();
+        assertEquals(1720, r.top, 2);
+        assertEquals(1720 + 168, r.bottom, 2);
     }
 
     @Test
