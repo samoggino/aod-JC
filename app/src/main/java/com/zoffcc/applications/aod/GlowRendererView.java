@@ -108,6 +108,12 @@ public class GlowRendererView extends View
     // are visible, refreshed once per minute. An idle black panel gets no
     // timer and no redraws at all.
     private ClockLayout clockCfg = new ClockLayout();
+    // One of the large faces instead of the line of text, or null.
+    private ClockFace clockFace = null;
+    private int faceHour = 0;
+    private int faceMinute = 0;
+    // The clock stays on screen even with no icon next to it.
+    private boolean clockAlone = false;
     private String timeText = null;
     private String dateText = null;
     private final Paint timePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -161,6 +167,7 @@ public class GlowRendererView extends View
         this.camera = new Rect(cameraRect);
         this.screenW = screenSize.x;
         this.screenH = screenSize.y;
+        buildFace();   // its size is limited by the panel width
         rebuildPaths();
         layoutIcons();
         invalidate();
@@ -304,12 +311,32 @@ public class GlowRendererView extends View
     public void clearIcons()
     {
         batteryDot = 0;
+        clockAlone = false;
         icons = null;
         iconCounts = null;
         iconCount = 0;
         iconsBottom = 0f;
         refreshClock();
         invalidate();
+    }
+
+    /** Draw the clock even while there is no icon. Reset by clearIcons. */
+    public void setClockAlone(boolean on)
+    {
+        if (clockAlone == on) { return; }
+        clockAlone = on;
+        layoutIcons();
+        refreshClock();
+        invalidate();
+    }
+
+    /** The clock and nothing else, where it also sits above the icons. */
+    public void showClockOnly(IconLayout cfg)
+    {
+        batteryDot = 0;
+        clockAlone = true;
+        setIcons(null, null, cfg);
+        if (!running) { start(); }
     }
 
     /**
@@ -330,9 +357,25 @@ public class GlowRendererView extends View
         fm = datePaint.getFontMetrics();
         dateAscent = -fm.ascent;
         dateDescent = fm.descent;
+        buildFace();
         // the clock height changes where the icon block sits, so re-layout
         layoutIcons();
         refreshClock();
+    }
+
+    private void buildFace()
+    {
+        clockFace = null;
+        if (!clockCfg.showTime || !ClockFace.isFace(clockCfg.face)) { return; }
+        float margin = 16f * getResources().getDisplayMetrics().density;
+        clockFace = new ClockFace(getContext(), clockCfg.face, clockCfg.faceSizePx,
+                clockCfg.faceWidth, screenW - 2f * margin);
+    }
+
+    /** Height of the time, whichever way it is drawn. */
+    private float timeH()
+    {
+        return clockFace != null ? clockFace.height() : timeAscent + timeDescent;
     }
 
     /**
@@ -344,7 +387,7 @@ public class GlowRendererView extends View
      */
     public void refreshClock()
     {
-        if (!running || icons == null || (!clockCfg.showTime && !clockCfg.showDate)) { return; }
+        if (!running || (icons == null && !clockAlone) || (!clockCfg.showTime && !clockCfg.showDate)) { return; }
         formatClockTexts();
         invalidate();
     }
@@ -359,6 +402,11 @@ public class GlowRendererView extends View
         if (clockCfg.showTime)
         {
             timeText = android.text.format.DateFormat.getTimeFormat(c).format(now);
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTime(now);
+            faceHour = ClockMath.displayHour(cal.get(java.util.Calendar.HOUR_OF_DAY),
+                    android.text.format.DateFormat.is24HourFormat(c));
+            faceMinute = cal.get(java.util.Calendar.MINUTE);
         }
         if (clockCfg.showDate)
         {
@@ -371,10 +419,16 @@ public class GlowRendererView extends View
     /** Time and date above the icon block, drifting with it against burn-in. */
     private void drawClock(Canvas canvas)
     {
-        if (iconCount <= 0) { return; }
+        if (iconCount <= 0 && !clockAlone) { return; }
         float density = getResources().getDisplayMetrics().density;
         float margin = 16f * density;
-        if (clockCfg.showTime && timeText != null)
+        if (clockFace != null && timeText != null)
+        {
+            float x = ClockMath.alignX(screenW, margin, clockFace.width(), clockCfg.timeAlign) + shiftX;
+            float top = ClockMath.topY(iconTop + shiftY, clockCfg.timeOffsetPx, timeH(), margin);
+            clockFace.draw(canvas, x, top, faceHour, faceMinute);
+        }
+        else if (clockCfg.showTime && timeText != null)
         {
             float tw = timePaint.measureText(timeText);
             float x = ClockMath.alignX(screenW, margin, tw, clockCfg.timeAlign) + shiftX;
@@ -406,8 +460,10 @@ public class GlowRendererView extends View
         float margin = 16f * density;
         if (icons == null)
         {
-            // battery dot alone: where the first icon row would start
-            if (batteryDot != 0) { placeBatteryDot(iconTopFor(0f, density, 0f), 0f, density); }
+            // nothing but the clock and/or the battery dot: both sit where
+            // they would with one row of icons
+            iconTop = iconTopFor(clockAlone ? iconPx : 0f, density, clockAlone ? clockAboveH() : 0f);
+            if (batteryDot != 0) { placeBatteryDot(iconTop, 0f, density); }
             return;
         }
 
@@ -426,9 +482,7 @@ public class GlowRendererView extends View
         float blockH = rows * cellH + (rows - 1) * iconRowGap;
         // the shared vertical offset marks the top of the whole group: when
         // the clock is on, lower the icons so the top clock line lands there
-        float clockAboveH = ClockMath.aboveIconsH(
-                clockCfg.showTime, clockCfg.timeOffsetPx, timeAscent + timeDescent,
-                clockCfg.showDate, clockCfg.dateOffsetPx, dateAscent + dateDescent);
+        float clockAboveH = clockAboveH();
         float top = iconTopFor(blockH, density, clockAboveH);
         float limit = (iconCfg.clipToBlackout ? screenH * blackoutFraction : screenH) - margin;
         int fit = IconMath.rowsThatFit(top, limit, cellH, iconRowGap);
@@ -449,6 +503,13 @@ public class GlowRendererView extends View
             float fullRowW = cols * iconPx + (cols - 1) * iconGap;
             placeBatteryDot(iconsBottom + 8f * density, fullRowW, density);
         }
+    }
+
+    private float clockAboveH()
+    {
+        return ClockMath.aboveIconsH(
+                clockCfg.showTime, clockCfg.timeOffsetPx, timeH(),
+                clockCfg.showDate, clockCfg.dateOffsetPx, dateAscent + dateDescent);
     }
 
     /** Dot under a row of width rowW starting at top, centred on that row
@@ -605,7 +666,7 @@ public class GlowRendererView extends View
             {
                 canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
             }
-            if (running && (icons != null || batteryDot != 0)) { drawItems(canvas); }
+            if (running && (icons != null || batteryDot != 0 || clockAlone)) { drawItems(canvas); }
         }
         else if (running && (icons != null || batteryDot != 0) && iconCfg.overUi)
         {

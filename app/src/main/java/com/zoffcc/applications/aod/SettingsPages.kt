@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -509,6 +510,38 @@ private object PixelLook {
     }
 }
 
+/**
+ * The large clock of the Pixel lock screen, measured on a Pixel 9 screenshot
+ * (1080x2424, 420 dpi): digits 275 dp tall in all, starting 262 dp from the
+ * top, the date centered 40 dp below them. The icons follow under the date.
+ */
+private object PixelClock {
+    private val ints = listOf(
+        Prefs.CLOCK_FACE_SIZE_DP to 275,
+        Prefs.CLOCK_FACE_WIDTH to 30,
+        Prefs.CLOCK_TIME_OFFSET_DP to 61,
+        Prefs.CLOCK_DATE_OFFSET_DP to 12,
+        Prefs.CLOCK_DATE_SIZE_DP to 16,
+        Prefs.ICON_OFFSET_Y_DP to 262,
+    )
+    private val strings = listOf(
+        Prefs.CLOCK_TIME_ALIGN to "center",
+        Prefs.CLOCK_DATE_ALIGN to "center",
+        Prefs.CLOCK_DATE_FONT to "medium",
+        Prefs.ICON_Y_ANCHOR to Prefs.ICON_Y_TOP,
+    )
+
+    fun applied(store: PrefStore) = store.bool(Prefs.BLACKOUT_FULL) &&
+        ints.all { (k, v) -> store.int(k) == v } && strings.all { (k, v) -> store.string(k) == v }
+
+    fun apply(store: PrefStore) {
+        ints.forEach { (k, v) -> store.set(k, v) }
+        strings.forEach { (k, v) -> store.set(k, v) }
+        // the icons sit in the lower third, which a partial field leaves out
+        store.set(Prefs.BLACKOUT_FULL, true)
+    }
+}
+
 @Composable
 private fun FixRow(
     text: String,
@@ -657,7 +690,7 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
 }
 
 fun appLabel(c: android.content.Context, pkg: String): String = try {
-    c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+    c.packageManager.getApplicationLabel(AppLookup.find(c, pkg)).toString()
 } catch (e: Exception) {
     pkg
 }
@@ -756,6 +789,41 @@ private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
 private fun IconsPage(store: PrefStore) {
     val ctx = LocalContext.current
     PreviewHeader(store)
+    // size and height together, right under the preview
+    SettingsGroup(stringResource(R.string.ui_g_vertical)) {
+        val idx = IconSize.nearestIndex(store.int(Prefs.ICON_SIZE_DP))
+        SliderRow(
+            label = stringResource(R.string.ui_icon_size, IconSize.dp(idx)),
+            position = idx,
+            count = IconSize.count(),
+            onPosition = { store.set(Prefs.ICON_SIZE_DP, IconSize.dp(it)) },
+            startLabel = ctx.getString(R.string.size_dp, IconSize.dp(0)),
+            endLabel = ctx.getString(R.string.size_dp, IconSize.dp(IconSize.count() - 1)),
+        )
+        RowDivider()
+        PrefChoice(
+            store, Prefs.ICON_Y_ANCHOR, stringResource(R.string.ui_anchor),
+            listOf(
+                Choice(Prefs.ICON_Y_CAMERA, stringResource(R.string.ui_anchor_camera)),
+                Choice(Prefs.ICON_Y_TOP, stringResource(R.string.ui_anchor_top)),
+                Choice(Prefs.ICON_Y_BOTTOM, stringResource(R.string.ui_anchor_bottom)),
+            ),
+        )
+        RowDivider()
+        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
+            label = { stringResource(R.string.ui_offset_y, it) },
+            summary = stringResource(R.string.ui_offset_y_sum))
+        // the clock keeps its place at the top of the group, so its distance
+        // from the icons moves just the icons (not so from the bottom edge)
+        if (!store.bool(Prefs.SHOW_STOCK_AOD) && ClockMath.showTime(store.string(Prefs.CLOCK_MODE)) &&
+            store.string(Prefs.ICON_Y_ANCHOR) != Prefs.ICON_Y_BOTTOM
+        ) {
+            RowDivider()
+            IntPrefSlider(store, Prefs.CLOCK_TIME_OFFSET_DP, 0, 400,
+                label = { stringResource(R.string.ui_icon_below_clock, it) },
+                summary = stringResource(R.string.ui_icon_below_clock_sum))
+        }
+    }
     SettingsGroup(stringResource(R.string.ui_g_icon)) {
         PrefChoice(
             store, Prefs.ICON_SOURCE, stringResource(R.string.ui_icon_source),
@@ -772,16 +840,6 @@ private fun IconsPage(store: PrefStore) {
                 Choice(Prefs.ICON_TINT_WHITE, stringResource(R.string.ui_tint_white)),
                 Choice(Prefs.ICON_TINT_BLACK, stringResource(R.string.ui_tint_black)),
             ),
-        )
-        RowDivider()
-        val idx = IconSize.nearestIndex(store.int(Prefs.ICON_SIZE_DP))
-        SliderRow(
-            label = stringResource(R.string.ui_icon_size, IconSize.dp(idx)),
-            position = idx,
-            count = IconSize.count(),
-            onPosition = { store.set(Prefs.ICON_SIZE_DP, IconSize.dp(it)) },
-            startLabel = ctx.getString(R.string.size_dp, IconSize.dp(0)),
-            endLabel = ctx.getString(R.string.size_dp, IconSize.dp(IconSize.count() - 1)),
         )
         RowDivider()
         IntPrefSlider(store, Prefs.ICON_MAX, 1, 24, label = { stringResource(R.string.ui_icon_max, it) })
@@ -833,20 +891,6 @@ private fun IconsPage(store: PrefStore) {
 @Composable
 private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActions) {
     PreviewHeader(store, items.distinct())
-    SettingsGroup(stringResource(R.string.ui_g_vertical)) {
-        PrefChoice(
-            store, Prefs.ICON_Y_ANCHOR, stringResource(R.string.ui_anchor),
-            listOf(
-                Choice(Prefs.ICON_Y_CAMERA, stringResource(R.string.ui_anchor_camera)),
-                Choice(Prefs.ICON_Y_TOP, stringResource(R.string.ui_anchor_top)),
-                Choice(Prefs.ICON_Y_BOTTOM, stringResource(R.string.ui_anchor_bottom)),
-            ),
-        )
-        RowDivider()
-        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 600,
-            label = { stringResource(R.string.ui_offset_y, it) },
-            summary = stringResource(R.string.ui_offset_y_sum))
-    }
     SettingsGroup(stringResource(R.string.ui_g_horizontal)) {
         PrefSwitch(store, Prefs.ICON_CENTER_H, stringResource(R.string.ui_center_h),
             stringResource(R.string.ui_center_h_sum))
@@ -887,7 +931,6 @@ private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActio
 private fun ClockPage(store: PrefStore) {
     val mode = store.string(Prefs.CLOCK_MODE)
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
-    PreviewHeader(store)
     SettingsGroup(null, note = if (stock) stringResource(R.string.ui_clock_stock_note) else null) {
         PrefChoice(
             store, Prefs.CLOCK_MODE, stringResource(R.string.ui_clock_mode),
@@ -900,7 +943,17 @@ private fun ClockPage(store: PrefStore) {
             enabled = !stock,
             icon = Icons.Outlined.Schedule,
         )
+        if (!stock && mode != Prefs.CLOCK_NONE) {
+            RowDivider()
+            PrefSwitch(
+                store, Prefs.CLOCK_ALWAYS,
+                stringResource(R.string.ui_clock_always),
+                stringResource(R.string.ui_clock_always_sum),
+            )
+        }
     }
+    // right above the styles, so a choice and its effect are seen together
+    PreviewHeader(store)
     if (stock) return
     val fontVals = listOf("normal", "light", "medium", "condensed", "serif", "monospace",
         "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette")
@@ -912,10 +965,31 @@ private fun ClockPage(store: PrefStore) {
         Choice("right", stringResource(R.string.ui_align_right)),
     )
     if (mode == Prefs.CLOCK_TIME || mode == Prefs.CLOCK_TIME_DATE) {
+        val face = store.string(Prefs.CLOCK_FACE)
         SettingsGroup(stringResource(R.string.ui_g_time)) {
-            IntPrefSlider(store, Prefs.CLOCK_TIME_SIZE_DP, 8, 100, label = { stringResource(R.string.ui_size, it) })
+            FacePicker(store)
             RowDivider()
-            PrefChoice(store, Prefs.CLOCK_TIME_FONT, stringResource(R.string.ui_font), fonts)
+            if (face == Prefs.FACE_CHUNKY && !PixelClock.applied(store)) {
+                FixRow(
+                    stringResource(R.string.ui_pixel_clock),
+                    stringResource(R.string.ui_pixel_clock_fix),
+                    Icons.Outlined.AutoAwesome,
+                ) { PixelClock.apply(store) }
+                RowDivider()
+            }
+            if (ClockFace.isFace(face)) {
+                IntPrefSlider(store, Prefs.CLOCK_FACE_SIZE_DP, 80, 480, step = 5,
+                    label = { stringResource(R.string.ui_size, it) })
+                if (face == Prefs.FACE_CHUNKY) {
+                    RowDivider()
+                    IntPrefSlider(store, Prefs.CLOCK_FACE_WIDTH, 25, 150, step = 5,
+                        label = { stringResource(R.string.ui_face_width, it) })
+                }
+            } else {
+                IntPrefSlider(store, Prefs.CLOCK_TIME_SIZE_DP, 8, 100, label = { stringResource(R.string.ui_size, it) })
+                RowDivider()
+                PrefChoice(store, Prefs.CLOCK_TIME_FONT, stringResource(R.string.ui_font), fonts)
+            }
             RowDivider()
             PrefChoice(store, Prefs.CLOCK_TIME_ALIGN, stringResource(R.string.ui_align), aligns)
             RowDivider()
@@ -933,6 +1007,73 @@ private fun ClockPage(store: PrefStore) {
             RowDivider()
             IntPrefSlider(store, Prefs.CLOCK_DATE_OFFSET_DP, 0, 400,
                 label = { stringResource(R.string.ui_clock_offset, it) })
+        }
+    }
+}
+
+/** The clock faces side by side, each drawn as it will look. */
+@Composable
+private fun FacePicker(store: PrefStore) {
+    val current = store.string(Prefs.CLOCK_FACE)
+    val faces = listOf(
+        Prefs.FACE_TEXT to R.string.ui_face_text,
+        Prefs.FACE_CHUNKY to R.string.ui_face_chunky,
+        Prefs.FACE_ROUND to R.string.ui_face_round,
+        Prefs.FACE_BUBBLE to R.string.ui_face_bubble,
+        Prefs.FACE_OUTLINE to R.string.ui_face_outline,
+        Prefs.FACE_ANALOG to R.string.ui_face_analog,
+    )
+    Column(Modifier.padding(vertical = 12.dp)) {
+        Text(
+            stringResource(R.string.ui_face),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            for ((value, name) in faces) {
+                val on = value == current
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .selectable(selected = on, role = Role.RadioButton) { store.set(Prefs.CLOCK_FACE, value) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier
+                            .size(84.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.Black)
+                            .border(
+                                if (on) 3.dp else 1.dp,
+                                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(20.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (ClockFace.isFace(value)) {
+                            ClockFaceView(value, 60.dp, store.int(Prefs.CLOCK_FACE_WIDTH), 68.dp)
+                        } else {
+                            Text(
+                                android.text.format.DateFormat.getTimeFormat(LocalContext.current)
+                                    .format(java.util.Date()),
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                    Text(
+                        stringResource(name),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(6.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -1031,9 +1172,9 @@ private fun AppsPage(store: PrefStore, actions: UiActions) {
         RowDivider()
         ActionRow(
             stringResource(R.string.ui_choose_apps),
-            stringResource(R.string.ui_choose_apps_sum, store.stringSetSize(Prefs.FILTER_APPS)),
+            if (selectedMode) stringResource(R.string.ui_choose_apps_sum, store.stringSetSize(Prefs.FILTER_APPS))
+            else stringResource(R.string.ui_choose_apps_all_sum),
             icon = Icons.Outlined.Apps,
-            enabled = selectedMode,
             trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
         ) { actions.pickApps(false) }
     }
@@ -1056,6 +1197,10 @@ private fun AppsPage(store: PrefStore, actions: UiActions) {
             enabled = PersistentPolicy.usesAppList(mode),
             trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
         ) { actions.pickApps(true) }
+    }
+    SettingsGroup(null) {
+        PrefSwitch(store, Prefs.TAKEOVER_LIMIT, stringResource(R.string.ui_takeover_limit),
+            stringResource(R.string.ui_takeover_limit_sum), onChanged = store::reeval)
     }
 }
 
@@ -1204,11 +1349,11 @@ private fun AdvancedPage(store: PrefStore, log: String) {
 /** Every label and explanation of each page, for the settings search. */
 private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.STYLE to listOf(R.string.ui_g_style, R.string.ui_style, R.string.ui_style_icons, R.string.ui_style_icons_sum, R.string.ui_style_ring, R.string.ui_style_ring_sum, R.string.ui_style_edge, R.string.ui_style_edge_sum, R.string.ui_style_dot, R.string.ui_style_dot_sum, R.string.ui_g_color, R.string.ui_auto_color, R.string.ui_auto_color_sum, R.string.ui_fixed_color, R.string.ui_fixed_color_sum, R.string.ui_g_anim, R.string.ui_g_anim_sum, R.string.ui_anim, R.string.ui_anim_pulse, R.string.ui_anim_rotate, R.string.ui_anim_flash, R.string.ui_anim_steady, R.string.ui_speed, R.string.ui_stroke, R.string.ui_eco, R.string.ui_eco_sum),
-    Page.ICONS to listOf(R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
-    Page.POSITION to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),
-    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_g_time, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
+    Page.ICONS to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
+    Page.POSITION to listOf(R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),
+    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
     Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
-    Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps),
+    Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_choose_apps_all_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps, R.string.ui_takeover_limit, R.string.ui_takeover_limit_sum),
     Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min),
     Page.RING to listOf(R.string.ui_ring_note, R.string.ui_detect, R.string.ui_detect_sum, R.string.ui_ring_x, R.string.ui_ring_y, R.string.ui_ring_scale),
     Page.BACKUP to listOf(R.string.ui_export, R.string.ui_export_sum, R.string.ui_export_other, R.string.ui_import, R.string.ui_import_sum),

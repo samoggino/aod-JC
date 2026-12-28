@@ -78,6 +78,20 @@ public final class ClockMath
         return h;
     }
 
+    /** Degrees clockwise from 12 of the hour and the minute hand. */
+    public static float[] handAngles(int hour, int minute)
+    {
+        return new float[]{(hour % 12) * 30f + minute * 0.5f, minute * 6f};
+    }
+
+    /** The hour as the large faces show it: 0..23, or 1..12. */
+    public static int displayHour(int hour, boolean is24)
+    {
+        if (is24) { return hour; }
+        int h = hour % 12;
+        return h == 0 ? 12 : h;
+    }
+
     /**
      * Delay until the clock next needs a redraw, in milliseconds, or -1 when
      * neither line is shown (no periodic wake at all). With the time shown

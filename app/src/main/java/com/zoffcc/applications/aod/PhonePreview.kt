@@ -1,5 +1,6 @@
 package com.zoffcc.applications.aod
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -28,6 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -64,6 +70,9 @@ class PreviewState(
     val countSizeDp: Int,
     val countBadge: Boolean,
     val clockMode: String,
+    val clockFace: String,
+    val faceSizeDp: Int,
+    val faceWidth: Int,
     val timeSizeDp: Int,
     val timeFont: String,
     val timeAlign: String,
@@ -98,6 +107,9 @@ class PreviewState(
             countBadge = store.bool(Prefs.ICON_COUNT_BADGE),
             // over the phone's AOD, AoD's own clock is never drawn
             clockMode = if (stockAod) Prefs.CLOCK_NONE else store.string(Prefs.CLOCK_MODE),
+            clockFace = store.string(Prefs.CLOCK_FACE),
+            faceSizeDp = store.int(Prefs.CLOCK_FACE_SIZE_DP),
+            faceWidth = store.int(Prefs.CLOCK_FACE_WIDTH),
             timeSizeDp = store.int(Prefs.CLOCK_TIME_SIZE_DP),
             timeFont = store.string(Prefs.CLOCK_TIME_FONT),
             timeAlign = store.string(Prefs.CLOCK_TIME_ALIGN),
@@ -133,6 +145,26 @@ private fun weightFor(name: String): FontWeight = when (name) {
     "light" -> FontWeight.Light
     "medium" -> FontWeight.Medium
     else -> FontWeight.Normal
+}
+
+/** One of the large clock faces, drawn by the same code as on the dark
+ *  screen. Sized [height] tall, or less when it would pass [maxWidth]. */
+@Composable
+fun ClockFaceView(style: String, height: Dp, widthAxis: Int, maxWidth: Dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val face = remember(ctx, density, style, height, widthAxis, maxWidth) {
+        with(density) { ClockFace(ctx, style, height.toPx(), widthAxis, maxWidth.toPx()) }
+    }
+    val cal = Calendar.getInstance()
+    val hour = ClockMath.displayHour(
+        cal.get(Calendar.HOUR_OF_DAY),
+        android.text.format.DateFormat.is24HourFormat(ctx),
+    )
+    val minute = cal.get(Calendar.MINUTE)
+    Canvas(modifier.size(with(density) { face.width().toDp() }, with(density) { face.height().toDp() })) {
+        drawIntoCanvas { face.draw(it.nativeCanvas, 0f, 0f, hour, minute) }
+    }
 }
 
 private fun alignFor(name: String): Alignment = when (name) {
@@ -293,8 +325,10 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
 
     val showTime = state.clockMode == Prefs.CLOCK_TIME || state.clockMode == Prefs.CLOCK_TIME_DATE
     val showDate = state.clockMode == Prefs.CLOCK_DATE || state.clockMode == Prefs.CLOCK_TIME_DATE
+    val largeFace = ClockFace.isFace(state.clockFace)
+    val timeH = if (largeFace) state.faceSizeDp.toFloat() else state.timeSizeDp * 1.2f
     val clockAbove = maxOf(
-        if (showTime) state.timeOffsetDp + state.timeSizeDp * 1.2f else 0f,
+        if (showTime) state.timeOffsetDp + timeH else 0f,
         if (showDate) state.dateOffsetDp + state.dateSizeDp * 1.2f else 0f,
     )
     val anchorTop = when (state.anchor) {
@@ -306,13 +340,23 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
         .coerceIn(0f, (PHONE_H - blockH).coerceAtLeast(0f))
 
     // ---- AoD's own clock lines, above the icon block
-    if (showTime) {
+    if (showTime && largeFace) {
+        ClockFaceView(
+            state.clockFace, d(timeH), state.faceWidth, d(PHONE_W - 2 * SIDE),
+            Modifier
+                .alpha(alpha)
+                .align(alignFor(state.timeAlign))
+                .padding(horizontal = d(SIDE))
+                .offset(y = d((iconsTop - state.timeOffsetDp - timeH).coerceAtLeast(0f))),
+        )
+    } else if (showTime) {
         Text(
             timeText,
             color = Color.White,
             fontFamily = fontFor(state.timeFont),
             fontWeight = weightFor(state.timeFont),
             fontSize = sp(state.timeSizeDp.toFloat()),
+            lineHeight = sp(state.timeSizeDp * 1.2f),   // the theme's own would push it down
             maxLines = 1,
             modifier = Modifier
                 .alpha(alpha)
@@ -328,6 +372,7 @@ private fun androidx.compose.foundation.layout.BoxScope.IconBlock(
             fontFamily = fontFor(state.dateFont),
             fontWeight = weightFor(state.dateFont),
             fontSize = sp(state.dateSizeDp.toFloat()),
+            lineHeight = sp(state.dateSizeDp * 1.2f),   // the theme's own would push it down
             maxLines = 1,
             modifier = Modifier
                 .alpha(alpha)

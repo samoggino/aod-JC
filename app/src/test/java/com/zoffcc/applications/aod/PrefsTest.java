@@ -178,6 +178,17 @@ public class PrefsTest
     }
 
     @Test
+    public void priorityOnlyIsOffUntilAnAppIsChosen()
+    {
+        assertFalse(Prefs.priorityOnly(c, "chat.app"));
+        p.edit().putStringSet(Prefs.PRIORITY_ONLY_APPS,
+                new HashSet<>(Arrays.asList("chat.app"))).commit();
+        assertTrue(Prefs.priorityOnly(c, "chat.app"));
+        assertFalse(Prefs.priorityOnly(c, "other.app"));
+        assertTrue(Prefs.appAllowed(c, "chat.app"));   // the app itself stays on
+    }
+
+    @Test
     public void seenPackagesAreBounded()
     {
         for (int i = 0; i < 450; i++) { Prefs.rememberSeenPackage(c, "pkg." + i); }

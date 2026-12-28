@@ -97,6 +97,24 @@ public final class AppIconCache
         return out;
     }
 
+    /** Android's plain app icon, for an app whose own icon cannot be loaded. */
+    public static Bitmap getDefault(Context c, String tint, int sizePx)
+    {
+        int work = Math.max(MIN_PX, Math.min(MAX_PX, sizePx));
+        String key = "|default|" + tint + "|" + work;
+        Bitmap hit = CACHE.get(key);
+        if (hit != null)
+        {
+            return hit;
+        }
+        Bitmap made = rasterise(c.getPackageManager().getDefaultActivityIcon(), tint, work);
+        if (made != null)
+        {
+            CACHE.put(key, made);
+        }
+        return made;
+    }
+
     public static void clear()
     {
         CACHE.evictAll();
@@ -109,7 +127,7 @@ public final class AppIconCache
         Bitmap raw = null;
         try
         {
-            android.content.res.Resources res = c.getPackageManager().getResourcesForApplication(pkg);
+            android.content.res.Resources res = c.getPackageManager().getResourcesForApplication(AppLookup.find(c, pkg));
             Drawable d = res.getDrawable(resId, null);
             if (d == null) { return null; }
 
@@ -181,11 +199,22 @@ public final class AppIconCache
 
     private static Bitmap rasterise(Context c, String pkg, String tint, int work)
     {
-        Bitmap raw = null;
         try
         {
             PackageManager pm = c.getPackageManager();
-            Drawable d = pm.getApplicationIcon(pkg);
+            return rasterise(pm.getApplicationIcon(AppLookup.find(c, pkg)), tint, work);
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
+    }
+
+    private static Bitmap rasterise(Drawable d, String tint, int work)
+    {
+        Bitmap raw = null;
+        try
+        {
             if (d == null) { return null; }
 
             raw = Bitmap.createBitmap(work, work, Bitmap.Config.ARGB_8888);

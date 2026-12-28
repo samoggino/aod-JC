@@ -18,8 +18,13 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - Settings rewritten in Kotlin + Jetpack Compose (Material 3).
 - **Over the stock AOD**: no black field, the phone's own clock stays visible;
   "Use Pixel look" preset; "Over other AODs" (e.g. Essentials).
-- Separate icon per priority conversation; battery dot under the icons.
+- Separate icon per priority conversation; star on an app to show only its
+  priority conversations; battery dot under the icons.
 - Optional: hide icons older than N hours, hide in Focus mode.
+- **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
+  shown without notifications too.
+- Optional: messages that pose as an incoming call hide AoD for one minute at
+  most, not until they are swiped away.
 - Quick Settings tile to switch AoD on/off.
 - **Simulate icons (test)**: fake icons on the AOD until switched off.
 

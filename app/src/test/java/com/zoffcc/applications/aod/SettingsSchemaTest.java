@@ -30,7 +30,8 @@ public class SettingsSchemaTest
             "ICON_TINT_COLOR", "ICON_TINT_WHITE", "ICON_TINT_BLACK",
             "ICON_Y_CAMERA", "ICON_Y_TOP", "ICON_Y_BOTTOM",
             "ICON_COUNT_SRC_NOTIFICATIONS", "ICON_COUNT_SRC_APP",
-            "CLOCK_NONE", "CLOCK_TIME", "CLOCK_TIME_DATE", "CLOCK_DATE");
+            "CLOCK_NONE", "CLOCK_TIME", "CLOCK_TIME_DATE", "CLOCK_DATE",
+            "FACE_TEXT", "FACE_CHUNKY", "FACE_ROUND", "FACE_BUBBLE", "FACE_OUTLINE", "FACE_ANALOG");
 
     @Test
     public void everyPreferenceKeyIsExportedOrExplicitlySkipped() throws Exception
@@ -92,6 +93,13 @@ public class SettingsSchemaTest
         assertEquals(96, SettingsSchema.clamp(SettingsSchema.find(Prefs.ICON_SIZE_DP), 4000));
         assertEquals(5, SettingsSchema.clamp(SettingsSchema.find(Prefs.ICON_SIZE_DP), -3));
         assertEquals(1439, SettingsSchema.clamp(SettingsSchema.find(Prefs.NIGHT_START), 9999));
+    }
+
+    @Test
+    public void theTakeoverLimitIsPartOfABackupAndOffByDefault()
+    {
+        assertNotNull("not exported", SettingsSchema.find(Prefs.TAKEOVER_LIMIT));
+        assertFalse(SettingsSchema.defBool(Prefs.TAKEOVER_LIMIT));
     }
 
     @Test
@@ -209,6 +217,8 @@ public class SettingsSchemaTest
         assertFalse(SettingsSchema.defBool(Prefs.STAY_ON_TOP));
         assertFalse(SettingsSchema.defBool(Prefs.ICON_COUNT_BADGE));
         assertEquals(Prefs.CLOCK_NONE, SettingsSchema.defString(Prefs.CLOCK_MODE));
+        assertEquals(Prefs.FACE_TEXT, SettingsSchema.defString(Prefs.CLOCK_FACE));
+        assertFalse(SettingsSchema.defBool(Prefs.CLOCK_ALWAYS));
         assertEquals(50, SettingsSchema.defInt(Prefs.CLOCK_TIME_SIZE_DP));
         assertEquals(20, SettingsSchema.defInt(Prefs.CLOCK_DATE_SIZE_DP));
         assertEquals(10, SettingsSchema.defInt(Prefs.ICON_SHIFT_MIN));

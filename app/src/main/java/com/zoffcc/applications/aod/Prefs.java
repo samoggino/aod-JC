@@ -59,10 +59,12 @@ public final class Prefs
     public static final String IGNORE_PERSISTENT = "ignore_persistent"; // legacy switch, migrated
     public static final String PERSISTENT_MODE = "persistent_mode";   // see PersistentPolicy
     public static final String PERSISTENT_APPS = "persistent_apps";   // always-allow package names
+    public static final String TAKEOVER_LIMIT = "takeover_limit";     // see TakeoverGate
 
     // ---- app filter -----------------------------------------------------
     public static final String FILTER_MODE = "filter_mode";         // all | selected
     public static final String FILTER_APPS = "filter_apps";         // set of package names
+    public static final String PRIORITY_ONLY_APPS = "priority_only_apps"; // show only priority conversations of these packages
     public static final String SEEN_PKGS = "seen_pkgs";             // packages that ever notified
     public static final String PICKER_FILTER = "picker_filter";      // all | selected | unselected
     public static final String APP_COLORS = "app_colors";           // "pkg=#AARRGGBB;..." overrides
@@ -104,6 +106,16 @@ public final class Prefs
     public static final String CLOCK_TIME = "time";
     public static final String CLOCK_TIME_DATE = "time_date";
     public static final String CLOCK_DATE = "date";
+    public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
+    public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
+    public static final String FACE_TEXT = "text";
+    public static final String FACE_CHUNKY = "chunky";
+    public static final String FACE_ROUND = "round";
+    public static final String FACE_BUBBLE = "bubble";
+    public static final String FACE_OUTLINE = "outline";
+    public static final String FACE_ANALOG = "analog";
+    public static final String CLOCK_FACE_SIZE_DP = "clock_face_size_dp";    // 80..480 dp, whole face
+    public static final String CLOCK_FACE_WIDTH = "clock_face_width";        // 25..150, chunky digits
     public static final String CLOCK_TIME_SIZE_DP = "clock_time_size_dp";     // 8..100 dp text
     public static final String CLOCK_TIME_FONT = "clock_time_font";           // normal | light | ... | bundled assets/fonts
     public static final String CLOCK_TIME_ALIGN = "clock_time_align";         // left | center | right
@@ -274,6 +286,10 @@ public final class Prefs
     public static boolean iconCountAdd(Context c) { return get(c).getBoolean(ICON_COUNT_ADD, SettingsSchema.defBool(ICON_COUNT_ADD)); }
 
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
+    public static boolean clockAlways(Context c) { return get(c).getBoolean(CLOCK_ALWAYS, SettingsSchema.defBool(CLOCK_ALWAYS)); }
+    public static String clockFace(Context c) { return get(c).getString(CLOCK_FACE, SettingsSchema.defString(CLOCK_FACE)); }
+    public static int clockFaceSizeDp(Context c) { return get(c).getInt(CLOCK_FACE_SIZE_DP, SettingsSchema.defInt(CLOCK_FACE_SIZE_DP)); }
+    public static int clockFaceWidth(Context c) { return get(c).getInt(CLOCK_FACE_WIDTH, SettingsSchema.defInt(CLOCK_FACE_WIDTH)); }
     public static int clockTimeSizeDp(Context c) { return get(c).getInt(CLOCK_TIME_SIZE_DP, SettingsSchema.defInt(CLOCK_TIME_SIZE_DP)); }
     public static String clockTimeFont(Context c) { return get(c).getString(CLOCK_TIME_FONT, SettingsSchema.defString(CLOCK_TIME_FONT)); }
     public static String clockTimeAlign(Context c) { return get(c).getString(CLOCK_TIME_ALIGN, SettingsSchema.defString(CLOCK_TIME_ALIGN)); }
@@ -304,6 +320,7 @@ public final class Prefs
     public static boolean night(Context c) { return get(c).getBoolean(NIGHT, SettingsSchema.defBool(NIGHT)); }
     public static int nightStart(Context c) { return get(c).getInt(NIGHT_START, SettingsSchema.defInt(NIGHT_START)); }
     public static int nightEnd(Context c) { return get(c).getInt(NIGHT_END, SettingsSchema.defInt(NIGHT_END)); }
+    public static boolean takeoverLimit(Context c) { return get(c).getBoolean(TAKEOVER_LIMIT, SettingsSchema.defBool(TAKEOVER_LIMIT)); }
     public static boolean respectDnd(Context c) { return get(c).getBoolean(RESPECT_DND, SettingsSchema.defBool(RESPECT_DND)); }
     public static boolean hideInFocus(Context c) { return get(c).getBoolean(HIDE_IN_FOCUS, SettingsSchema.defBool(HIDE_IN_FOCUS)); }
     public static boolean batteryLight(Context c) { return get(c).getBoolean(BATTERY_LIGHT, SettingsSchema.defBool(BATTERY_LIGHT)); }
@@ -427,6 +444,12 @@ public final class Prefs
     {
         if (!filterSelected(c)) { return true; }
         return get(c).getStringSet(FILTER_APPS, new java.util.HashSet<>()).contains(pkg);
+    }
+
+    /** Only the priority conversations of this app may light up. */
+    public static boolean priorityOnly(Context c, String pkg)
+    {
+        return get(c).getStringSet(PRIORITY_ONLY_APPS, new java.util.HashSet<>()).contains(pkg);
     }
 
     /** Per-app color override, or {@link Color#TRANSPARENT} when none is stored. */

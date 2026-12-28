@@ -64,6 +64,17 @@ jobs:
           chmod +x tools/check_nonascii.sh tools/find_non_ascii_chars_in_source.sh
           tools/find_non_ascii_chars_in_source.sh
 
+      # The Android runtime of the Robolectric tests: cached, and fetched with
+      # retries because Maven Central often answers 429 to CI machines.
+      - name: Cache the Robolectric runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1-sdk34
+
+      - name: Fetch the Robolectric runtime
+        run: bash tools/fetch_robolectric.sh
+
       - name: privacy guard, unit tests, build
         run: |
           ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug
