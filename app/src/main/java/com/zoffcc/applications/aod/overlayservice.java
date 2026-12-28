@@ -137,6 +137,7 @@ public class overlayservice extends AccessibilityService
     private String lastBurstKey = "";
     private CountDownTimer timeoutTimer;
     private int shiftIndex = 0;
+    private long screenOffAt = 0L;
     // ---
     // HINT: regular tiny movement (for burn in protection)
     private static final float[][] SHIFTS = {{0, 0}, {2, 1}, {-1, 2}, {-2, -1}, {1, -2}};
@@ -383,6 +384,7 @@ public class overlayservice extends AccessibilityService
                 }
                 releaseAwakePanel(true);
                 screenOn = false;
+                screenOffAt = SystemClock.elapsedRealtime();
                 // the evaluation below is 450 ms away, and the relock watch
                 // polls for up to 1.5 s: keep the CPU for that window only
                 briefCpu(2500L);
@@ -1061,6 +1063,7 @@ public class overlayservice extends AccessibilityService
         }
         catch (Exception ignored) {}
         if (!testMode && Prefs.simIcons(this)) { durationMs = Math.max(durationMs, SIM_BURST_MS); }
+        boolean clockShown = idleClock;
         cancelTimers();
         awakeTried = false;
 
@@ -1123,7 +1126,9 @@ public class overlayservice extends AccessibilityService
             timersViaAlarm = false;   // alarms unavailable: the Handler needs the CPU
         }
         armEndTimer(durationMs);
-        armShift();
+        // a clock already on the dark screen keeps its spot when icons join it
+        if (clockShown && !pinned()) { armNextShift(); }
+        else { armShift(); }
         armNextClock();
         syncCpuLock();
         syncOverlay();
@@ -1392,7 +1397,15 @@ public class overlayservice extends AccessibilityService
                 view.setClock(ClockLayout.from(this));
                 armShift();
             }
-            view.showClockOnly(IconLayout.from(this));
+            if (iconsAboutToShow())
+            {
+                syncIcons();
+                view.start();
+            }
+            else
+            {
+                view.showClockOnly(IconLayout.from(this));
+            }
             armNextClock();
             return;
         }
@@ -1409,6 +1422,17 @@ public class overlayservice extends AccessibilityService
         h.removeCallbacks(clockRunnable);
         cancelAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK);
         if (wanted) { setAlarm(ACTION_ALARM_CLOCK, REQ_ALARM_CLOCK, IDLE_CLOCK_RETRY_MS); }
+    }
+
+    /** Just after screen-off, with a burst on its way (it waits for the phone
+     *  to settle into doze): draw its icons together with the clock already,
+     *  instead of letting them pop up next to it a moment later. */
+    private boolean iconsAboutToShow()
+    {
+        if (items.isEmpty() || SystemClock.elapsedRealtime() - screenOffAt > 2500L) { return false; }
+        if (!burstPending && !Prefs.simIcons(this) && !Prefs.relightRelock(this)) { return false; }
+        try { return wm.getDefaultDisplay().getRotation() == android.view.Surface.ROTATION_0; }
+        catch (Exception e) { return false; }
     }
 
     /** True when the icons style is switched to "pinned to one spot". */
