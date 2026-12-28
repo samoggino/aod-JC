@@ -65,6 +65,7 @@ public final class SettingsSchema
             // 730: measured on a Pixel 9 (sensor center at 1770 of 2424 px)
             b(Prefs.FP_SPOT, true), i(Prefs.FP_SPOT_Y, 500, 950, 730),
             b(Prefs.NOW_PLAYING, false), i(Prefs.NOW_PLAYING_Y, 700, 970, 900),
+            b(Prefs.CHARGE_ANIM, true),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),

@@ -24,6 +24,7 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
   shown without notifications too.
 - **Icons only** switch (also a Quick Settings tile): hides clock and fingerprint symbol at once, and brings them back.
+- **Charging animation**: a battery with its level above the clock, with small balls running into it.
 - **Now Playing song** (off by default): the song the Pixel recognised, on the black screen.
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
 - Optional: messages that pose as an incoming call hide AoD for one minute at

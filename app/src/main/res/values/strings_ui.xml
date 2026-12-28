@@ -265,6 +265,8 @@
     <string name="ui_double_tap_sum">Works only with the option above</string>
     <string name="ui_blackout">Black out the whole screen</string>
     <string name="ui_blackout_sum">Off: only the top two thirds are covered</string>
+    <string name="ui_charge">Charging animation</string>
+    <string name="ui_charge_sum">While the phone charges, a battery with its level sits above the clock and small balls run into it. They stop when it is full. The clock moves down if there is no room. Quiet hours turn it off when no icons show.</string>
     <string name="ui_now_playing">Now Playing song</string>
     <string name="ui_now_playing_sum">Shows the song the Pixel recognised around you, for 6 minutes at most. Reads the title of the Now Playing notification and of no other; it is not stored. Switch on Notifications in the Now Playing app, and those of Android System Intelligence. Quiet hours and the low battery pause turn it off.</string>
     <string name="ui_now_playing_y">Song height: %1$.1f%%</string>

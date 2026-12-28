@@ -1,6 +1,9 @@
 package com.zoffcc.applications.aod
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.widget.FrameLayout
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -19,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -39,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -106,6 +111,7 @@ private class Miniature(context: Context) : FrameLayout(context) {
  * notifications; only the phone's own always-on screen, which no app can read,
  * is a sketch.
  *
+ * @param chargeSample show a made-up battery while the phone is not charging
  * @param sample show made-up icons when there is nothing to show, for the
  *               pages where icons are adjusted; [onSample] tells when it does
  */
@@ -115,6 +121,7 @@ fun PhonePreview(
     modifier: Modifier = Modifier,
     stockAod: Boolean = store.bool(Prefs.SHOW_STOCK_AOD),
     sample: Boolean = false,
+    chargeSample: Boolean = false,
     onSample: (Boolean) -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -127,6 +134,17 @@ fun PhonePreview(
             delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
             now = System.currentTimeMillis()
         }
+    }
+    DisposableEffect(Unit) {
+        val battery = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                now = System.currentTimeMillis()
+            }
+        }
+        ContextCompat.registerReceiver(
+            ctx, battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { ctx.unregisterReceiver(battery) }
     }
     Box(
         modifier
@@ -145,7 +163,7 @@ fun PhonePreview(
             update = {
                 store.tick   // any setting may change the picture
                 now
-                onSample(AodScene.preview(ctx, it.aod, stockAod, place, live.items, live.numbers, sample))
+                onSample(AodScene.preview(ctx, it.aod, stockAod, place, live.items, live.numbers, sample, chargeSample))
             },
         )
         // camera hole

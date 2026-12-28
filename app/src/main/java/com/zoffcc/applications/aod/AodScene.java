@@ -96,6 +96,48 @@ final class AodScene
                 && Prefs.blackoutFull(c) && !stockAod;
     }
 
+    /** The battery over the clock while charging. Not over the phone's own
+     *  always-on screen: where its clock is cannot be known. */
+    static boolean chargeWanted(Context c, boolean stockAod)
+    {
+        return Prefs.chargeAnim(c) && !Prefs.iconsOnly(c) && Prefs.enabled(c) && Prefs.aodLight(c)
+                && !stockAod;
+    }
+
+    /** The battery on its charger. */
+    static final class Charge
+    {
+        final int pct;
+        /** Energy goes in: not when full, nor when the phone holds the level. */
+        final boolean flowing;
+
+        Charge(int pct, boolean flowing)
+        {
+            this.pct = pct;
+            this.flowing = flowing;
+        }
+
+        boolean same(Charge o) { return o != null && o.pct == pct && o.flowing == flowing; }
+    }
+
+    /** Null when unplugged. */
+    static Charge charge(Intent battery)
+    {
+        if (battery == null || battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) { return null; }
+        int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        if (scale <= 0 || level < 0) { return null; }
+        int pct = Math.min(100, level * 100 / scale);
+        return new Charge(pct, pct < 100 && battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                == BatteryManager.BATTERY_STATUS_CHARGING);
+    }
+
+    static Charge charge(Context c)
+    {
+        try { return charge(c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED))); }
+        catch (Exception e) { return null; }
+    }
+
     // ---- the preview --------------------------------------------------------
 
     /**
@@ -104,10 +146,12 @@ final class AodScene
      * @param place  clock and icon height of the mode, which may be the one
      *               that is not selected
      * @param sample show made-up icons when there is nothing to show
+     * @param chargeSample show a made-up battery when not charging
      * @return true when the made-up icons are used
      */
     static boolean preview(Context c, GlowRendererView v, boolean stockAod, AodModes.Place place,
-                           List<NotificationItem> real, Map<String, Integer> appNumbers, boolean sample)
+                           List<NotificationItem> real, Map<String, Integer> appNumbers, boolean sample,
+                           boolean chargeSample)
     {
         if (Prefs.iconsOnly(c)) { stockAod = false; }
         boolean on = Prefs.enabled(c);
@@ -149,16 +193,20 @@ final class AodScene
         boolean clock = clockAlwaysWanted(c, stockAod, place.getClockMode());
         boolean fp = fpSpotWanted(c, stockAod);
         String song = nowPlayingWanted(c, stockAod) ? NowPlaying.current(System.currentTimeMillis()) : null;
+        Charge charge = chargeWanted(c, stockAod) ? charge(c) : null;
         if (!lit && (!canExactAlarms(c) || quietNow(c) || batteryPaused(c)))
         {
             clock = false;
             fp = false;
             song = null;
+            charge = null;
         }
+        if (charge == null && chargeSample && chargeWanted(c, stockAod)) { charge = new Charge(65, true); }
         if (song == null && sample && nowPlayingWanted(c, stockAod))
         {
             song = c.getString(R.string.ui_now_playing_sample);
         }
+        v.setCharge(charge);
         v.setNowPlaying(song, Prefs.nowPlayingY(c) / 1000f);
         v.setFingerprintSpot(fp, Prefs.fpSpotY(c) / 1000f);
 

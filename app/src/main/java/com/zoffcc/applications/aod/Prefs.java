@@ -114,6 +114,7 @@ public final class Prefs
     public static final String FP_SPOT_Y = "fp_spot_y";             // its center, per mille of the panel height
     public static final String NOW_PLAYING = "now_playing";         // the song the Pixel recognised, on the black field
     public static final String NOW_PLAYING_Y = "now_playing_y";     // its center, per mille of the panel height
+    public static final String CHARGE_ANIM = "charge_anim";         // battery and balls over the clock while charging
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
     public static final String FACE_TEXT = "text";
@@ -313,6 +314,7 @@ public final class Prefs
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
     public static boolean fpSpot(Context c) { return get(c).getBoolean(FP_SPOT, SettingsSchema.defBool(FP_SPOT)); }
     public static boolean nowPlaying(Context c) { return get(c).getBoolean(NOW_PLAYING, SettingsSchema.defBool(NOW_PLAYING)); }
+    public static boolean chargeAnim(Context c) { return get(c).getBoolean(CHARGE_ANIM, SettingsSchema.defBool(CHARGE_ANIM)); }
     public static int nowPlayingY(Context c) { return get(c).getInt(NOW_PLAYING_Y, SettingsSchema.defInt(NOW_PLAYING_Y)); }
     public static int fpSpotY(Context c) { return get(c).getInt(FP_SPOT_Y, SettingsSchema.defInt(FP_SPOT_Y)); }
     public static boolean clockAlways(Context c) { return get(c).getBoolean(CLOCK_ALWAYS, SettingsSchema.defBool(CLOCK_ALWAYS)); }

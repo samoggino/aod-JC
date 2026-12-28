@@ -118,6 +118,12 @@ public class overlayservice extends AccessibilityService
     private boolean timersViaAlarm = false;
     private long burstEndsAt = 0L;
     private PowerManager.WakeLock drawLock;
+    // both held only while the balls of the charging battery move
+    private PowerManager.WakeLock chargeCpuLock;
+    private PowerManager.WakeLock chargeDrawLock;
+    private boolean chargeMoving = false;
+    private boolean batteryWatched = false;
+    private AodScene.Charge lastCharge = null;
     private PowerManager.WakeLock wakeBridge;
     private boolean drawCapable = false;
 
@@ -202,6 +208,8 @@ public class overlayservice extends AccessibilityService
             partialLock.setReferenceCounted(false);
             briefLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aod:tick");
             briefLock.setReferenceCounted(false);
+            chargeCpuLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aod:charge");
+            chargeCpuLock.setReferenceCounted(false);
             wakeBridge = pm.newWakeLock(
                     PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "aod:wake");
             wakeBridge.setReferenceCounted(false);
@@ -209,6 +217,7 @@ public class overlayservice extends AccessibilityService
 
             if (Prefs.enabled(this)) { buildWindow(); }
             registerReceivers();
+            watchBattery();
             refreshGeometry();
 
             screenOn = displayState() == Display.STATE_ON;
@@ -233,11 +242,14 @@ public class overlayservice extends AccessibilityService
             drawLock = pm.newWakeLock(DRAW_WAKE_LOCK_LEVEL, "aod:draw");
             drawLock.setReferenceCounted(false);
             drawLock.acquire(100L);
+            chargeDrawLock = pm.newWakeLock(DRAW_WAKE_LOCK_LEVEL, "aod:chargedraw");
+            chargeDrawLock.setReferenceCounted(false);
             drawCapable = true;
         }
         catch (Throwable t)
         {
             drawLock = null;
+            chargeDrawLock = null;
             drawCapable = false;
         }
         Log.i(TAG, "draw wake lock capable: " + drawCapable);
@@ -352,6 +364,8 @@ public class overlayservice extends AccessibilityService
         h.removeCallbacksAndMessages(null);
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(commandReceiver); } catch (Exception ignored) {}
+        if (batteryWatched) { try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {} }
+        moveCharge(false);
         DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE);
         if (dm != null)
         {
@@ -1368,6 +1382,88 @@ public class overlayservice extends AccessibilityService
                 NowPlaying.remainingMs(System.currentTimeMillis()) + 500L);
     }
 
+    // ---- charging ------------------------------------------------------------
+
+    private final BroadcastReceiver batteryReceiver = new BroadcastReceiver()
+    {
+        @Override
+        public void onReceive(Context context, Intent intent)
+        {
+            // also sent for every change of temperature and voltage
+            AodScene.Charge now = AodScene.charge(intent);
+            if (now == null ? lastCharge == null : now.same(lastCharge)) { return; }
+            lastCharge = now;
+            Dbg.log("overlay", "charge: " + (now == null ? "unplugged" : now.pct + "% flowing=" + now.flowing));
+            if (!effectiveScreenOff()) { return; }
+            briefCpu(2000L);
+            briefDraw(1500L);
+            syncOverlay();
+        }
+    };
+
+    /** Follow the battery only while the option needs it. */
+    private void watchBattery()
+    {
+        boolean want = Prefs.enabled(this) && Prefs.chargeAnim(this);
+        if (want == batteryWatched) { return; }
+        batteryWatched = want;
+        if (want)
+        {
+            ContextCompat.registerReceiver(this, batteryReceiver,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
+            return;
+        }
+        try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
+        lastCharge = null;
+    }
+
+    private AodScene.Charge chargeNow()
+    {
+        return AodScene.chargeWanted(this, Prefs.showStockAod(this)) ? AodScene.charge(this) : null;
+    }
+
+    private void syncCharge(boolean on)
+    {
+        AodScene.Charge charge = on ? chargeNow() : null;
+        view.setCharge(charge);
+        // next to an animated light nothing of it is drawn
+        moveCharge(charge != null && charge.flowing
+                && (!lightActive || Prefs.STYLE_ICONS.equals(Prefs.style(this))));
+    }
+
+    /**
+     * Moving balls need the CPU and a panel that accepts frames for as long
+     * as they move. That is paid by the charger: it ends when the battery is
+     * full or unplugged. The locks also end by themselves, should a release
+     * ever be missed, and are renewed well before that.
+     */
+    private static final long CHARGE_LOCK_MS = 10L * 60000L;
+    private final Runnable chargeRenew = new Runnable()
+    {
+        @Override
+        public void run()
+        {
+            try
+            {
+                chargeCpuLock.acquire(CHARGE_LOCK_MS);
+                if (chargeDrawLock != null) { chargeDrawLock.acquire(CHARGE_LOCK_MS); }
+            }
+            catch (Exception ignored) {}
+            h.postDelayed(this, CHARGE_LOCK_MS / 2);
+        }
+    };
+
+    private void moveCharge(boolean on)
+    {
+        if (on == chargeMoving) { return; }
+        chargeMoving = on;
+        Dbg.log("overlay", "charge animation " + (on ? "ON" : "OFF"));
+        h.removeCallbacks(chargeRenew);
+        if (on) { chargeRenew.run(); return; }
+        release(chargeCpuLock);
+        release(chargeDrawLock);
+    }
+
     /** The burst announced by iconsAboutToShow() may not come after all. */
     private static final long IDLE_RECHECK_MS = 2700L;
     private final Runnable idleRecheck = new Runnable()
@@ -1391,9 +1487,10 @@ public class overlayservice extends AccessibilityService
     private void syncIdle(boolean off)
     {
         if (view == null) { return; }
-        if (lightActive) { syncFpSpot(off); syncSong(off); return; }
+        if (lightActive) { syncFpSpot(off); syncSong(off); syncCharge(off); return; }
         boolean clock = clockAlwaysWanted();
-        boolean wanted = off && !takeoverActive && (clock || fpSpotWanted() || songNow() != null)
+        boolean wanted = off && !takeoverActive && (clock || fpSpotWanted() || songNow() != null
+                || chargeNow() != null)
                 && canExactAlarms();
         if (wanted && !idlePaused())
         {
@@ -1414,6 +1511,7 @@ public class overlayservice extends AccessibilityService
             }
             syncFpSpot(true);
             syncSong(true);
+            syncCharge(true);
             if (iconsAboutToShow())
             {
                 syncIcons();
@@ -1444,6 +1542,7 @@ public class overlayservice extends AccessibilityService
         }
         syncFpSpot(false);
         syncSong(false);
+        syncCharge(false);
         view.stop();
         view.clearIcons();
         h.removeCallbacks(clockRunnable);
@@ -1846,6 +1945,7 @@ public class overlayservice extends AccessibilityService
         }
         else
         {
+            syncCharge(false);
             view.setVisibility(android.view.View.VISIBLE);
         }
         syncCpuLock();
@@ -2016,6 +2116,11 @@ public class overlayservice extends AccessibilityService
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key)
     {
         Dbg.log("overlay", "pref changed: " + key);
+        if (Prefs.ENABLED.equals(key) || Prefs.CHARGE_ANIM.equals(key))
+        {
+            watchBattery();
+            if (Prefs.CHARGE_ANIM.equals(key)) { syncOverlay(); }
+        }
         if (Prefs.ENABLED.equals(key))
         {
             if (!Prefs.enabled(this))
