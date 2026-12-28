@@ -118,6 +118,7 @@ public class overlayservice extends AccessibilityService
     private PowerManager.WakeLock drawLock;
     private PowerManager.WakeLock wakeBridge;
     private boolean drawCapable = false;
+    private FaceDownDetector faceDownDetector;
 
     private boolean screenOn = true;
     private boolean canvasShown = false;      // AodScreenActivity currently resumed
@@ -202,6 +203,7 @@ public class overlayservice extends AccessibilityService
             wakeBridge.setReferenceCounted(false);
             probeDrawLock(pm);
 
+            faceDownDetector = new FaceDownDetector(this, this::onFaceDownChanged);
             buildWindow();
             registerReceivers();
             refreshGeometry();
@@ -330,6 +332,7 @@ public class overlayservice extends AccessibilityService
     {
         Dbg.log("overlay", "onDestroy " + state());
         h.removeCallbacksAndMessages(null);
+        if (faceDownDetector != null) { faceDownDetector.stop(); }
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(commandReceiver); } catch (Exception ignored) {}
         DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE);
@@ -396,6 +399,7 @@ public class overlayservice extends AccessibilityService
             {
                 Dbg.log("overlay", "recv SCREEN_ON " + state());
                 screenOn = true;
+                forgetFaceDown();
                 h.removeCallbacks(relockWatch);
                 armKeyguardWatch();
                 // The pause after a power-button press exists to stop an
@@ -769,6 +773,7 @@ public class overlayservice extends AccessibilityService
     {
         // an incoming call (or alarm) owns the screen: stay out of its way
         if (takeoverActive) { return true; }
+        if (faceDown()) { return true; }
         // the simulation is for testing at any hour
         if (Prefs.simIcons(this)) { return false; }
         Calendar now = Calendar.getInstance();
@@ -824,6 +829,7 @@ public class overlayservice extends AccessibilityService
             screenOn = true;
         }
         lastUserPresentAt = SystemClock.elapsedRealtime();
+        forgetFaceDown();
         // A genuine unlock means a person is using the phone: the next dark
         // screen is a fresh start, so the awake panel may be tried again.
         awakeLateOffs = 0;
@@ -1052,6 +1058,11 @@ public class overlayservice extends AccessibilityService
             Dbg.log("overlay", "startBurst REFUSED: screen takeover active");
             return;
         }
+        if (!testMode && faceDown())
+        {
+            Dbg.log("overlay", "startBurst REFUSED: face down");
+            return;
+        }
         // the light geometry is portrait-only; skip in landscape
         try
         {
@@ -1271,6 +1282,7 @@ public class overlayservice extends AccessibilityService
     private void driftStep()
     {
         if ((!lightActive && !idleClock) || view == null) { return; }
+        faceDownDetector.recheck();
         if (pinned()) { return; }
         applyShift();
         armNextShift();
@@ -1308,6 +1320,7 @@ public class overlayservice extends AccessibilityService
     private void clockStep()
     {
         if (view == null) { return; }
+        faceDownDetector.recheck();
         if (!lightActive)
         {
             // also ends the clock when the quiet hours begin, and back
@@ -1373,7 +1386,7 @@ public class overlayservice extends AccessibilityService
     private void syncIdleClock(boolean off)
     {
         if (lightActive || view == null) { return; }
-        boolean wanted = off && !takeoverActive && clockAlwaysWanted() && canExactAlarms();
+        boolean wanted = off && !takeoverActive && !faceDown() && clockAlwaysWanted() && canExactAlarms();
         if (wanted && !idleClockPaused())
         {
             briefDraw(1500L);
@@ -1565,6 +1578,45 @@ public class overlayservice extends AccessibilityService
         }
         awakeHeld = false;
         applyAwakeFlag(false);
+    }
+
+    // ---- face down ---------------------------------------------------------------
+
+    private boolean faceDown()
+    {
+        return faceDownDetector != null && faceDownDetector.isFaceDown();
+    }
+
+    /** The user woke the phone: whatever it lay on no longer matters. */
+    private void forgetFaceDown()
+    {
+        if (faceDownDetector != null) { faceDownDetector.stop(); }
+    }
+
+    /** Watch only while the dark screen is ours. Once face down keep watching:
+     *  an awake panel or canvas is just being switched off then, and stopping
+     *  here would light it up again. */
+    private void syncFaceDownWatch()
+    {
+        faceDownDetector.setWatching((effectiveScreenOff() || faceDown()) && !takeoverActive
+                && Prefs.enabled(this) && Prefs.faceDownOff(this));
+    }
+
+    private void onFaceDownChanged(boolean down)
+    {
+        Dbg.log("overlay", "faceDown=" + down + " " + state());
+        briefCpu(2500L);
+        briefDraw(800L);
+        if (down)
+        {
+            boolean panelAwake = awakeHeld || canvasShown;
+            if (lightActive) { stopBurst(false, "faceDown"); }
+            else { syncOverlay(); }
+            if (panelAwake) { lockScreen(); }
+            return;
+        }
+        syncOverlay();
+        reevaluate();
     }
 
     // ---- timers, wake locks ------------------------------------------------------
@@ -1765,9 +1817,14 @@ public class overlayservice extends AccessibilityService
     private void syncOverlay()
     {
         if (view == null || !viewAdded) { return; }
+        syncFaceDownWatch();
         syncAwakePanel();
-        view.setBlackoutFull(Prefs.blackoutFull(this));
-        view.setTransparentOff(Prefs.showStockAod(this));
+        // face down: solid black over everything, the phone's own AOD too
+        boolean down = faceDown();
+        boolean full = down || Prefs.blackoutFull(this);
+        boolean stock = !down && Prefs.showStockAod(this);
+        view.setBlackoutFull(full);
+        view.setTransparentOff(stock);
         if (takeoverActive)
         {
             // Our window sits above every app window, so the calling screen
@@ -1782,13 +1839,13 @@ public class overlayservice extends AccessibilityService
             syncCpuLock();
             return;
         }
-        boolean off = effectiveScreenOff();
+        boolean off = down || effectiveScreenOff();
         Dbg.log("overlay", "syncOverlay blackout=" + off + " lightActive=" + lightActive);
         view.setBlackout(off);
         // only a full black field may be opaque: everywhere else the lock
         // screen, the lower part of the system AOD or, in stock AOD mode, the
         // phone's own clock must stay visible
-        setWindowOpaque(off && Prefs.blackoutFull(this) && !Prefs.showStockAod(this));
+        setWindowOpaque(off && full && !stock);
         if (off)
         {
             view.setVisibility(android.view.View.VISIBLE);
@@ -2014,7 +2071,7 @@ public class overlayservice extends AccessibilityService
         Point size = CutoutLocator.realSize(this);
         briefDraw(800L);
         view.setGeometry(cam, size);
-        view.setBlackoutFull(Prefs.blackoutFull(this));
+        view.setBlackoutFull(faceDown() || Prefs.blackoutFull(this));
     }
 
     // ---- system helpers ------------------------------------------------------------------
@@ -2165,6 +2222,7 @@ public class overlayservice extends AccessibilityService
             refreshGeometry();
             syncOverlay();
         }
+        if (Prefs.FACE_DOWN_OFF.equals(key)) { syncOverlay(); }
         // every icon setting (appearance, position, spacing, counts) is an
         // "icon_*" key, so one branch covers them all
         if (Prefs.STYLE.equals(key) || (key != null && key.startsWith("icon_")))

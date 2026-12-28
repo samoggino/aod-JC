@@ -212,6 +212,7 @@ public class SettingsSchemaTest
         assertTrue(SettingsSchema.defBool(Prefs.ENABLED));
         assertTrue(SettingsSchema.defBool(Prefs.RESPECT_DND));
         assertFalse(SettingsSchema.defBool(Prefs.HIDE_IN_FOCUS));
+        assertTrue(SettingsSchema.defBool(Prefs.FACE_DOWN_OFF));
         assertFalse(SettingsSchema.defBool(Prefs.AWAKE_PANEL));
         assertFalse(SettingsSchema.defBool(Prefs.SHOW_STOCK_AOD));
         assertFalse(SettingsSchema.defBool(Prefs.STAY_ON_TOP));

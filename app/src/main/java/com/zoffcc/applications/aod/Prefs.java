@@ -54,6 +54,7 @@ public final class Prefs
     public static final String NIGHT_START = "night_start";         // minutes since midnight
     public static final String NIGHT_END = "night_end";
     public static final String RESPECT_DND = "respect_dnd";
+    public static final String FACE_DOWN_OFF = "face_down_off";     // all dark while the phone lies on its face
     public static final String HIDE_IN_FOCUS = "hide_in_focus";     // nothing shown while Focus mode pauses apps
     public static final String BATTERY_LIGHT = "battery_light";     // charging / full / low battery
     public static final String IGNORE_PERSISTENT = "ignore_persistent"; // legacy switch, migrated
@@ -322,6 +323,7 @@ public final class Prefs
     public static int nightEnd(Context c) { return get(c).getInt(NIGHT_END, SettingsSchema.defInt(NIGHT_END)); }
     public static boolean takeoverLimit(Context c) { return get(c).getBoolean(TAKEOVER_LIMIT, SettingsSchema.defBool(TAKEOVER_LIMIT)); }
     public static boolean respectDnd(Context c) { return get(c).getBoolean(RESPECT_DND, SettingsSchema.defBool(RESPECT_DND)); }
+    public static boolean faceDownOff(Context c) { return get(c).getBoolean(FACE_DOWN_OFF, SettingsSchema.defBool(FACE_DOWN_OFF)); }
     public static boolean hideInFocus(Context c) { return get(c).getBoolean(HIDE_IN_FOCUS, SettingsSchema.defBool(HIDE_IN_FOCUS)); }
     public static boolean batteryLight(Context c) { return get(c).getBoolean(BATTERY_LIGHT, SettingsSchema.defBool(BATTERY_LIGHT)); }
     /**

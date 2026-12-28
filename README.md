@@ -21,6 +21,7 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - Separate icon per priority conversation; star on an app to show only its
   priority conversations; battery dot under the icons.
 - Optional: hide icons older than N hours, hide in Focus mode.
+- Everything goes dark while the phone lies on its face (on by default).
 - **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
   shown without notifications too.
 - Optional: messages that pose as an incoming call hide AoD for one minute at

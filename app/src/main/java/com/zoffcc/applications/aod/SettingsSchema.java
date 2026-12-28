@@ -81,6 +81,7 @@ public final class SettingsSchema
             b(Prefs.NIGHT, false), i(Prefs.NIGHT_START, 0, 1439, 23 * 60),
             i(Prefs.NIGHT_END, 0, 1439, 7 * 60),
             b(Prefs.RESPECT_DND, true), b(Prefs.HIDE_IN_FOCUS, false),
+            b(Prefs.FACE_DOWN_OFF, true),
             b(Prefs.BATTERY_LIGHT, false),
             s(Prefs.PERSISTENT_MODE, PersistentPolicy.CALLS_APPS,
                     PersistentPolicy.NONE, PersistentPolicy.CALLS,

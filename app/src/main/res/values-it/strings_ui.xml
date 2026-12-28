@@ -192,6 +192,9 @@
     <string name="ui_clear_unlock">Azzera allo sblocco</string>
     <string name="ui_clear_unlock_sum">Sbloccando, AoD dimentica le notifiche attuali</string>
     <string name="ui_g_quiet">Momenti di silenzio</string>
+    <string name="ui_face_down">Spegni a faccia in gi\u00f9</string>
+    <string name="ui_face_down_sum">Dopo qualche secondo a faccia in gi\u00f9 si spegne tutto, anche l\'AOD del telefono. Si riaccende quando lo giri.</string>
+    <string name="ui_face_down_none">Questo telefono non ha il sensore necessario</string>
     <string name="ui_night">Pausa notturna</string>
     <string name="ui_night_sum">Dalle %1$s alle %2$s</string>
     <string name="ui_night_start">Inizio</string>

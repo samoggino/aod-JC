@@ -91,6 +91,10 @@ reporting, no network code at all. The accessibility service subscribes to a
 non-existent package, so it receives no events and reads no screen content;
 it is used purely as the privilege to draw an overlay window.
 
+The proximity sensor and, for a moment when it is covered, the accelerometer
+are read only to notice that the phone lies on its face ("Turn off when face
+down"). Their values are never stored.
+
 ## Enforced by the build, not by good intentions
 
 `gradle/privacy-guard.gradle` registers **`verifyNoMessageTextAccess`**, and

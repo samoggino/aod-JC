@@ -192,6 +192,9 @@
     <string name="ui_clear_unlock">Clear on unlock</string>
     <string name="ui_clear_unlock_sum">Unlocking clears the current notifications from AoD</string>
     <string name="ui_g_quiet">Quiet times</string>
+    <string name="ui_face_down">Turn off when face down</string>
+    <string name="ui_face_down_sum">After a few seconds lying on its screen everything goes dark, the phone\'s own AOD too. It comes back when you turn the phone over.</string>
+    <string name="ui_face_down_none">This phone lacks the sensor for this</string>
     <string name="ui_night">Night pause</string>
     <string name="ui_night_sum">From %1$s to %2$s</string>
     <string name="ui_night_start">Start</string>
