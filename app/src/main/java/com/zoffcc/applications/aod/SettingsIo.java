@@ -159,6 +159,7 @@ public final class SettingsIo
         }
 
         SharedPreferences.Editor ed = Prefs.get(c).edit();
+        AodModes.forget(ed);
 
         // Legacy (files before version 3): the slider was an own panel
         // brightness request, stored as "brightness" (5..100). Its percentage

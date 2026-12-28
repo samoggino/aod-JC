@@ -571,14 +571,7 @@ private fun ModeOption(
             .clip(RoundedCornerShape(20.dp))
             .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
             .selectable(selected = selected, role = Role.RadioButton) {
-                store.set(Prefs.SHOW_STOCK_AOD, stockMode)
-                if (stockMode) {
-                    // the phone draws its own clock and screen: AoD's clock
-                    // and black canvases would only cover them
-                    store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
-                    store.set(Prefs.CANVAS_FALLBACK, false)
-                    store.set(Prefs.AWAKE_PANEL, false)
-                }
+                AodModes.select(store, stockMode)
             }
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
