@@ -690,7 +690,7 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
 }
 
 fun appLabel(c: android.content.Context, pkg: String): String = try {
-    c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+    c.packageManager.getApplicationLabel(AppLookup.find(c, pkg)).toString()
 } catch (e: Exception) {
     pkg
 }

@@ -539,7 +539,7 @@ object UiIcons {
         val k = "$pkg@$px"
         cache.get(k)?.let { return it }
         return try {
-            val d = c.packageManager.getApplicationIcon(pkg)
+            val d = c.packageManager.getApplicationIcon(AppLookup.find(c, pkg))
             val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             val cv = Canvas(b)
             d.setBounds(0, 0, px, px)
