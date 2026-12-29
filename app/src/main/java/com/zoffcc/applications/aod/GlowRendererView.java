@@ -563,8 +563,18 @@ public class GlowRendererView extends View
             addSpot(screenW / 2f - half, screenH * fpCenterY - half,
                     screenW / 2f + half, screenH * fpCenterY + half, FP_GAP_DP * density);
         }
-        if (itemBounds(ITEM_CLOCK, songBox)) { addSpot(songBox.left, songBox.top, songBox.right, songBox.bottom, gap); }
-        if (itemBounds(ITEM_ICONS, songBox)) { addSpot(songBox.left, songBox.top, songBox.right, songBox.bottom, gap); }
+        if (!Prefs.STYLE_ICONS.equals(style)) { return; }
+        // the clock counts even while it is away: nothing jumps when it comes
+        if (!clockCfg.hidden && (clockCfg.showTime || clockCfg.showDate))
+        {
+            clockBox(songBox);
+            addSpot(songBox.left, songBox.top, songBox.right, songBox.bottom, gap);
+        }
+        if (iconCount > 0)
+        {
+            iconsBox(songBox);
+            addSpot(songBox.left, songBox.top, songBox.right, songBox.bottom, gap);
+        }
     }
 
     /** The top nearest to the asked one where the item touches none of the
@@ -639,6 +649,22 @@ public class GlowRendererView extends View
     static final int ITEM_SONG = 3;
     static final int ITEM_DOT = 4;
 
+    private void clockBox(RectF out)
+    {
+        float density = getResources().getDisplayMetrics().density;
+        clockSpan(out);
+        out.top = clockTop(clockBase, density);
+        out.bottom = clockBottom(clockBase, density);
+    }
+
+    private void iconsBox(RectF out)
+    {
+        float rowW = iconCols * iconPx + (iconCols - 1) * iconGap;
+        float left = IconMath.rowStartX(screenW, rowW, rowW, iconCfg.centerH, false, iconCfg.lastRowCenter,
+                iconCfg.offsetXPx, 16f * getResources().getDisplayMetrics().density);
+        out.set(left, iconTop, left + rowW, iconsBottom);
+    }
+
     /** Where an item is drawn, without the burn-in shift; false when it is
      *  not on the screen. */
     boolean itemBounds(int item, RectF out)
@@ -650,16 +676,11 @@ public class GlowRendererView extends View
             case ITEM_CLOCK:
                 if (!running || !still || clockCfg.hidden || (iconCount <= 0 && !clockAlone)
                         || (!clockCfg.showTime && !clockCfg.showDate)) { return false; }
-                clockSpan(out);
-                out.top = clockTop(clockBase, density);
-                out.bottom = clockBottom(clockBase, density);
+                clockBox(out);
                 return true;
             case ITEM_ICONS:
                 if (!running || !still || iconCount <= 0) { return false; }
-                float rowW = iconCols * iconPx + (iconCols - 1) * iconGap;
-                float left = IconMath.rowStartX(screenW, rowW, rowW, iconCfg.centerH,
-                        false, iconCfg.lastRowCenter, iconCfg.offsetXPx, 16f * density);
-                out.set(left, iconTop, left + rowW, iconsBottom);
+                iconsBox(out);
                 return true;
             case ITEM_CHARGE:
                 if (charge == null || transparentOff || (running && !still)) { return false; }

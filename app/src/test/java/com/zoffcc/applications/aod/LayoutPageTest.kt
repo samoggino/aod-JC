@@ -223,7 +223,7 @@ class LayoutPageTest {
     @Test
     fun theBallsStayOffTheClock() {
         moveTo(AodItem.CLOCK, 300f, 200 * d)
-        moveTo(AodItem.BATTERY, 750f, 260 * d)
+        moveTo(AodItem.BATTERY, 620f, 260 * d)
         val v = GlowRendererView(store.context)
         AodScene.preview(store.shown.context, v, false, AodModes.place(store.shown, false),
             emptyList(), emptyMap(), true, true)
