@@ -117,6 +117,28 @@ public class NowPlayingTest
         assertNull(NowPlaying.current(now));
     }
 
+    @Test
+    public void splitsSongAndArtist()
+    {
+        java.util.List<String> en = Collections.singletonList("%1$s by %2$s");
+        org.junit.Assert.assertArrayEquals(new String[]{"Stand by Me", "Ben E. King"},
+                SongText.split("Stand by Me by Ben E. King", en));
+        org.junit.Assert.assertArrayEquals(new String[]{"Umbrella", null}, SongText.split("Umbrella", en));
+        org.junit.Assert.assertArrayEquals(new String[]{"Song", "Artist"},      // artist first
+                SongText.split("Artist: Song", Collections.singletonList("%2$s: %1$s")));
+        org.junit.Assert.assertArrayEquals(new String[]{"99 Luftballons", "Nena"},
+                SongText.split("\u201e99 Luftballons\u201c von Nena",
+                        Collections.singletonList("\u201e%1$s\u201c von %2$s")));
+        java.util.Locale before = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(java.util.Locale.ITALY);
+        try
+        {
+            org.junit.Assert.assertArrayEquals(new String[]{"La canzone di Marinella", "Fabrizio De Andr\u00e9"},
+                    SongText.split(c, "La canzone di Marinella di Fabrizio De Andr\u00e9"));
+        }
+        finally { java.util.Locale.setDefault(before); }
+    }
+
     // ---- drawing ------------------------------------------------------------
 
     private static Rect lit(GlowRendererView v, boolean greenToo)

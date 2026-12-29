@@ -116,14 +116,22 @@ public class GlowRendererView extends View
     private boolean fpSpot = false;
     private float fpCenterY = 0f;   // fraction of the panel height
 
-    // The song the phone recognised: one line, cut to the panel width when it
+    // The song the phone recognised, set like on the Pixel's lock screen
+    // (measured there): song above artist, a note on the left. Each line is cut to the panel width when it
     // is set, moved off the icons and the fingerprint symbol when drawn.
-    private static final float SONG_SP = 16f;
+    private static final float SONG_SP = 14f;
+    private static final float SONG_LINE = 1.36f;   // line distance, times the text size
+    private static final float SONG_CAP = 0.72f;    // height of a capital, times the text size
+    private static final float SONG_ICON_W_DP = 21f;
+    private static final float SONG_ICON_H_DP = 20f;
+    private static final float SONG_ICON_GAP_DP = 15.5f;
     private String song = null;         // as given
     private String songLine = null;     // as drawn
+    private String artistLine = null;
     private float songCenterY = 0f;     // fraction of the panel height
     private android.graphics.drawable.Drawable songIcon = null;
     private final Paint songPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint artistPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // The battery above the clock while charging, or null. The only thing
     // that moves next to the icons and the clock.
@@ -173,6 +181,10 @@ public class GlowRendererView extends View
         datePaint.setColor(0xFFF2F2F2);
         songPaint.setColor(0xFFF2F2F2);
         songPaint.setTextSize(SONG_SP * getResources().getDisplayMetrics().scaledDensity);
+        artistPaint.setColor(0xFFF2F2F2);
+        artistPaint.setTextSize(songPaint.getTextSize());
+        songPaint.setLetterSpacing(0.016f);
+        artistPaint.setLetterSpacing(0.016f);
     }
 
     // ---- configuration ----------------------------------------------------
@@ -501,6 +513,8 @@ public class GlowRendererView extends View
         if (text != null && songIcon == null)
         {
             songIcon = getContext().getDrawable(R.drawable.ic_music_note);
+            songPaint.setTypeface(ClockLayout.songTypeface(getContext(), 800));
+            artistPaint.setTypeface(ClockLayout.songTypeface(getContext(), 500));
         }
         layoutSong();
         invalidate();
@@ -508,13 +522,21 @@ public class GlowRendererView extends View
 
     private void layoutSong()
     {
-        songLine = song;
+        songLine = null;
+        artistLine = null;
         if (song == null) { return; }
-        float room = screenW - 48f * getResources().getDisplayMetrics().density
-                - 1.4f * songPaint.getTextSize();
-        if (songPaint.measureText(song) <= room) { return; }
-        int fits = songPaint.breakText(song, true, room - songPaint.measureText("\u2026"), null);
-        songLine = song.substring(0, fits).trim() + "\u2026";
+        String[] parts = SongText.split(getContext(), song);
+        float room = screenW - (48f + SONG_ICON_W_DP + SONG_ICON_GAP_DP)
+                * getResources().getDisplayMetrics().density;
+        songLine = cut(parts[0], songPaint, room);
+        if (parts[1] != null) { artistLine = cut(parts[1], artistPaint, room); }
+    }
+
+    private static String cut(String text, Paint p, float room)
+    {
+        if (p.measureText(text) <= room) { return text; }
+        int fits = p.breakText(text, true, room - p.measureText("\u2026"), null);
+        return text.substring(0, fits).trim() + "\u2026";
     }
 
     /** Only on the black field, never next to an animated light. */
@@ -524,7 +546,8 @@ public class GlowRendererView extends View
         if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
         float density = getResources().getDisplayMetrics().density;
         float size = songPaint.getTextSize();
-        float h = 1.4f * size;
+        float textH = SONG_CAP * size + (artistLine != null ? SONG_LINE * size : 0f);
+        float h = Math.max(textH, SONG_ICON_H_DP * density);
         float gap = 8f * density;
         float margin = 16f * density;
         float top = screenH * songCenterY - h / 2f;
@@ -543,17 +566,26 @@ public class GlowRendererView extends View
             if (top == asked) { break; }
             if (pass == 1) { return; }              // pushed back and forth
         }
-        float x = (screenW - h - songPaint.measureText(songLine)) / 2f + shiftX;
-        int left = Math.round(x);
-        int y = Math.round(top + shiftY);
-        int px = Math.round(1.1f * size);
+        float textX = (SONG_ICON_W_DP + SONG_ICON_GAP_DP) * density;
+        float textW = songPaint.measureText(songLine);
+        if (artistLine != null) { textW = Math.max(textW, artistPaint.measureText(artistLine)); }
+        float x = (screenW - textX - textW) / 2f + shiftX;
+        float cy = top + h / 2f + shiftY;
         int alpha = Math.round(255 * elementVisibility);
-        int iconTopPx = y + Math.round((h - px) / 2f);
-        songIcon.setBounds(left, iconTopPx, left + px, iconTopPx + px);
+        int left = Math.round(x);
+        int iconTopPx = Math.round(cy - SONG_ICON_H_DP * density / 2f);
+        songIcon.setBounds(left, iconTopPx, left + Math.round(SONG_ICON_W_DP * density),
+                iconTopPx + Math.round(SONG_ICON_H_DP * density));
         songIcon.setAlpha(alpha);
         songIcon.draw(canvas);
+        float base = cy - textH / 2f + SONG_CAP * size;
         songPaint.setAlpha(alpha);
-        canvas.drawText(songLine, x + h, y + h / 2f - (songPaint.ascent() + songPaint.descent()) / 2f, songPaint);
+        canvas.drawText(songLine, x + textX, base, songPaint);
+        if (artistLine != null)
+        {
+            artistPaint.setAlpha(alpha);
+            canvas.drawText(artistLine, x + textX, base + SONG_LINE * size, artistPaint);
+        }
     }
 
     /** Below or above the clock, the icons and the battery dot. */

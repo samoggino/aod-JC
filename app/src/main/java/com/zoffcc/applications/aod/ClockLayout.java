@@ -91,6 +91,30 @@ public final class ClockLayout
         return typeface(key);
     }
 
+    /** Google Sans Flex, the Pixel's own text face, for the song. Letters it
+     *  does not have come from the system fonts. */
+    static Typeface songTypeface(Context c, int weight)
+    {
+        String key = "song" + weight;
+        synchronized (ASSET_FACES)
+        {
+            Typeface t = ASSET_FACES.get(key);
+            if (t == null)
+            {
+                try
+                {
+                    t = new Typeface.Builder(c.getAssets(), "fonts/google_sans_flex_text.ttf")
+                            .setFontVariationSettings("'wght' " + weight)
+                            .setWeight(weight).build();
+                }
+                catch (Throwable ignored) {}
+                if (t == null) { return weight >= 700 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT; }
+                ASSET_FACES.put(key, t);
+            }
+            return t;
+        }
+    }
+
     /** Asset path of a bundled font, or null for built-in/unknown keys. */
     public static String assetFor(String key)
     {
