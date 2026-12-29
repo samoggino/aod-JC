@@ -146,6 +146,8 @@ public class GlowRendererView extends View
 
     // Places and sizes chosen by hand on the layout page.
     private ItemPlaces places = new ItemPlaces();
+    /** The previews keep their made-up apps here. */
+    List<String> simPkgs = null;
     // What an item with a height of its own has to stay clear of. Reused, so
     // that drawing allocates nothing.
     private final RectF[] spots = {new RectF(), new RectF(), new RectF(), new RectF(), new RectF(), new RectF()};
@@ -509,6 +511,7 @@ public class GlowRendererView extends View
     private void placeCharge(float base, float density)
     {
         if (charge == null) { return; }
+        chargeArt.setRoom(screenW, screenW);
         float size = places.chargeSize;
         float full = ChargeArt.HEIGHT_DP * density * size;
         float below = clockTop(base, density);
@@ -586,20 +589,25 @@ public class GlowRendererView extends View
         return best;
     }
 
-    /** The battery light and the battery, when they were given a height. */
+    /** The battery light, and the battery when it was given a height. */
     private void placeOwn()
     {
         float density = getResources().getDisplayMetrics().density;
         float gap = 4f * density;
-        boolean dot = batteryDot != 0 && places.dotY > 0f;
+        boolean dot = batteryDot != 0;
         boolean bat = charge != null && places.chargeY > 0f;
         if (!dot && !bat) { return; }
         collectSpots(gap);
         if (dot)
         {
-            dotCx = Math.max(dotR, Math.min(screenW - dotR, screenW / 2f + places.dotX));
-            float top = settle(places.dotY - dotR, 2f * dotR, dotCx - dotR, dotCx + dotR, 0f);
-            dotCy = (Float.isNaN(top) ? places.dotY - dotR : top) + dotR;
+            // under the icons it only gives way to a clock right below them
+            if (places.dotY > 0f)
+            {
+                dotCx = Math.max(dotR, Math.min(screenW - dotR, screenW / 2f + places.dotX));
+                dotCy = places.dotY;
+            }
+            float top = settle(dotCy - dotR, 2f * dotR, dotCx - dotR, dotCx + dotR, 0f);
+            if (!Float.isNaN(top)) { dotCy = top + dotR; }
         }
         if (batteryDot != 0) { addSpot(dotCx - dotR, dotCy - dotR, dotCx + dotR, dotCy + dotR, gap); }
         if (bat)
@@ -609,6 +617,17 @@ public class GlowRendererView extends View
             chargeCx = Math.max(half, Math.min(screenW - half, screenW / 2f + places.chargeX));
             float top = settle(places.chargeY, chargeH(), chargeCx - half, chargeCx + half, 0f);
             chargeTop = Float.isNaN(top) ? places.chargeY : top;
+            // the balls do not run over what is beside the battery
+            float roomLeft = chargeCx - half;
+            float roomRight = screenW - chargeCx - half;
+            for (int i = 0; i < spotCount; i++)
+            {
+                RectF s = spots[i];
+                if (s.bottom <= chargeTop || s.top >= chargeTop + chargeH()) { continue; }
+                if (s.right <= chargeCx) { roomLeft = Math.min(roomLeft, chargeCx - half - s.right); }
+                else if (s.left >= chargeCx) { roomRight = Math.min(roomRight, s.left - chargeCx - half); }
+            }
+            chargeArt.setRoom(roomLeft / chargeScale, roomRight / chargeScale);
         }
     }
 
@@ -1045,14 +1064,14 @@ public class GlowRendererView extends View
     }
 
     /** Icons that would cover a clock with its own height go below it, or
-     *  above it when they start higher than the clock and there is room. */
+     *  above it when they start higher than the clock or do not fit below. */
     private float clearOfClock(float top, float blockH)
     {
         if (!clockOwnY()) { return top; }
         float clockY = ownClockTop();
         float below = clockY + clockAboveH();
         if (top >= below || top + blockH <= clockY) { return top; }
-        if (top < clockY && clockY >= blockH) { return clockY - blockH; }
+        if ((top < clockY || below + blockH > screenH) && clockY >= blockH) { return clockY - blockH; }
         return Math.max(0f, Math.min(below, screenH - blockH));
     }
 
@@ -1090,7 +1109,9 @@ public class GlowRendererView extends View
         float start = IconMath.rowStartX(screenW, rowW, rowW, iconCfg.centerH,
                 false, iconCfg.lastRowCenter, iconCfg.offsetXPx, 16f * density);
         dotCx = rowW > 0f || iconCfg.centerH ? start + rowW / 2f : start + dotR;
-        dotCy = Math.min(top + dotR, screenH - dotR);
+        // no room left under the icons: above them
+        dotCy = top + 2f * dotR <= screenH || iconCount <= 0 ? Math.min(top + dotR, screenH - dotR)
+                : iconTop - 8f * density - dotR;
     }
 
     /** Vertical start of the icon block. For the top and camera anchors the

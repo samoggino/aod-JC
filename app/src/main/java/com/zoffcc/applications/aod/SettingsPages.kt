@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.FilterList
@@ -110,7 +111,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
-enum class Page { HOME, STYLE, ICONS, POSITION, CLOCK, WHEN, APPS, BATTERY, RING, BACKUP, ADVANCED }
+enum class Page { HOME, LAYOUT, STYLE, ICONS, POSITION, CLOCK, WHEN, APPS, BATTERY, RING, BACKUP, ADVANCED }
 
 /** What the permission card shows. */
 data class Perms(val listener: Boolean, val access: Boolean, val battery: Boolean, val canAuto: Boolean)
@@ -137,6 +138,7 @@ interface UiActions {
 private class Category(val page: Page, val icon: ImageVector, val title: Int, val summary: Int)
 
 private val CATEGORIES = listOf(
+    Category(Page.LAYOUT, Icons.Outlined.DragIndicator, R.string.ui_cat_layout, R.string.ui_cat_layout_sum),
     Category(Page.STYLE, Icons.Outlined.Palette, R.string.ui_cat_style, R.string.ui_cat_style_sum),
     Category(Page.ICONS, Icons.Outlined.Apps, R.string.ui_cat_icons, R.string.ui_cat_icons_sum),
     Category(Page.POSITION, Icons.Outlined.OpenWith, R.string.ui_cat_position, R.string.ui_cat_position_sum),
@@ -190,6 +192,7 @@ fun AodApp(
             SubScreen(stringResource(cat.title), onBack = { go(Page.HOME) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalHighlight provides highlight) {
                 when (p) {
+                    Page.LAYOUT -> LayoutPage(store)
                     Page.STYLE -> StylePage(store)
                     Page.ICONS -> IconsPage(store)
                     Page.POSITION -> PositionPage(store, actions)
@@ -530,7 +533,7 @@ private fun ModeCard(store: PrefStore, actions: UiActions) {
         if (stock) {
             RowDivider()
             IntPrefSlider(
-                store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
+                store, Prefs.ICON_OFFSET_Y_DP, minOf(0, store.int(Prefs.ICON_OFFSET_Y_DP)), maxOf(800, store.int(Prefs.ICON_OFFSET_Y_DP)),
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
                 sketch = iconsSketch(store),
@@ -624,7 +627,7 @@ private object PixelClock {
 }
 
 @Composable
-private fun FixRow(
+internal fun FixRow(
     text: String,
     fix: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Warning,
@@ -638,7 +641,7 @@ private fun FixRow(
 
 /** On pages whose settings "icons only" leaves without effect. */
 @Composable
-private fun IconsOnlyNote(store: PrefStore) {
+internal fun IconsOnlyNote(store: PrefStore) {
     if (!store.bool(Prefs.ICONS_ONLY)) return
     FixRow(stringResource(R.string.ui_icons_only_note), stringResource(R.string.ui_icons_only_off)) {
         store.set(Prefs.ICONS_ONLY, false)
@@ -948,7 +951,7 @@ private fun IconsPage(store: PrefStore) {
             ),
         )
         RowDivider()
-        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
+        IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, minOf(0, store.int(Prefs.ICON_OFFSET_Y_DP)), maxOf(800, store.int(Prefs.ICON_OFFSET_Y_DP)),
             label = { stringResource(R.string.ui_offset_y, it) },
             summary = stringResource(
                 if (!store.bool(Prefs.SHOW_STOCK_AOD) && store.int(Prefs.CLOCK_Y_DP) > 0) R.string.ui_offset_y_own_sum
@@ -1037,7 +1040,9 @@ private fun PositionPage(store: PrefStore, actions: UiActions) {
         PrefSwitch(store, Prefs.ICON_CENTER_H, stringResource(R.string.ui_center_h),
             stringResource(R.string.ui_center_h_sum))
         RowDivider()
-        IntPrefSlider(store, Prefs.ICON_OFFSET_X_DP, -200, 200,
+        // further only where the icons were dragged there
+        val span = maxOf(200, kotlin.math.abs(store.int(Prefs.ICON_OFFSET_X_DP)))
+        IntPrefSlider(store, Prefs.ICON_OFFSET_X_DP, -span, span,
             label = { stringResource(R.string.ui_offset_x, it) }, sketch = Sketch(Sketch.Kind.ICONS_X))
     }
     SettingsGroup(stringResource(R.string.ui_g_rows)) {
@@ -1081,7 +1086,7 @@ private fun NowPlayingGroup(store: PrefStore, stock: Boolean) {
             enabled = usable)
         if (!usable || !store.bool(Prefs.NOW_PLAYING)) return@SettingsGroup
         RowDivider()
-        IntPrefSlider(store, Prefs.NOW_PLAYING_Y, 700, 970, step = 5,
+        IntPrefSlider(store, Prefs.NOW_PLAYING_Y, 30, 970, step = 5,
             label = { stringResource(R.string.ui_now_playing_y, it / 10f) },
             summary = stringResource(R.string.ui_now_playing_y_sum),
             sketch = Sketch(Sketch.Kind.SONG_Y))
@@ -1157,7 +1162,7 @@ private fun ClockPage(store: PrefStore) {
     val fonts = fontVals.mapIndexed { i, v -> Choice(v, fontNames.getOrElse(i) { v }) }
     if (mode != Prefs.CLOCK_NONE) {
         SettingsGroup(null) {
-            IntPrefSlider(store, Prefs.CLOCK_Y_DP, 0, 600, step = 2,
+            IntPrefSlider(store, Prefs.CLOCK_Y_DP, 0, 900, step = 2,
                 label = {
                     if (it == 0) stringResource(R.string.ui_clock_y_auto) else stringResource(R.string.ui_clock_y, it)
                 },
@@ -1593,6 +1598,7 @@ private fun AdvancedPage(store: PrefStore, log: String) {
 
 /** Every label and explanation of each page, for the settings search. */
 private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
+    Page.LAYOUT to listOf(R.string.ui_lay_hint, R.string.ui_lay_clock, R.string.ui_lay_icons, R.string.ui_lay_battery, R.string.ui_lay_song, R.string.ui_lay_dot, R.string.ui_lay_dot_sum),
     Page.STYLE to listOf(R.string.ui_g_style, R.string.ui_style, R.string.ui_style_icons, R.string.ui_style_icons_sum, R.string.ui_style_ring, R.string.ui_style_ring_sum, R.string.ui_style_edge, R.string.ui_style_edge_sum, R.string.ui_style_dot, R.string.ui_style_dot_sum, R.string.ui_g_color, R.string.ui_auto_color, R.string.ui_auto_color_sum, R.string.ui_fixed_color, R.string.ui_fixed_color_sum, R.string.ui_g_anim, R.string.ui_g_anim_sum, R.string.ui_anim, R.string.ui_anim_pulse, R.string.ui_anim_rotate, R.string.ui_anim_flash, R.string.ui_anim_steady, R.string.ui_speed, R.string.ui_stroke, R.string.ui_eco, R.string.ui_eco_sum),
     Page.ICONS to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_offset_y_own_sum, R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
     Page.POSITION to listOf(R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),

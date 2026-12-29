@@ -44,7 +44,7 @@
     <string name="ui_preview_trial">In prova: non \u00e8 ancora salvato, premi Conferma</string>
     <string name="ui_slider_reset">Predefinito</string>
     <string name="ui_slider_confirm">Conferma</string>
-    <string name="ui_trial_dropped">Cursore non confermato: modifica scartata</string>
+    <string name="ui_trial_dropped">Modifica non confermata: scartata</string>
     <string name="ui_now_title">Notifiche adesso</string>
     <string name="ui_now_empty">Nessuna notifica da mostrare adesso.</string>
     <string name="ui_now_hint">Tieni premuta un\'icona per sceglierne il colore.</string>
@@ -356,4 +356,18 @@
     <string name="ui_upd_none">Hai gi\u00e0 la versione pi\u00f9 recente.</string>
     <string name="ui_upd_check_failed">Controllo non riuscito: %1$s</string>
     <string name="ui_upd_offline">nessuna connessione</string>
+    <string name="ui_cat_layout">Disposizione</string>
+    <string name="ui_cat_layout_sum">Trascina e ridimensiona orologio, icone, batteria e brano</string>
+    <string name="ui_lay_hint">Tocca un elemento e trascinalo. I pallini sulla cornice cambiano la grandezza</string>
+    <string name="ui_lay_style">Qui si dispone solo lo stile con le icone</string>
+    <string name="ui_lay_clock">Orologio</string>
+    <string name="ui_lay_clock_sum">Ora e data. Resta dove lo metti, qualunque cosa facciano le icone</string>
+    <string name="ui_lay_icons">Icone</string>
+    <string name="ui_lay_icons_sum">Le icone delle app. Se sono tante, le righe si aggiungono verso il basso</string>
+    <string name="ui_lay_battery">Batteria</string>
+    <string name="ui_lay_battery_sum">Si vede solo mentre il telefono \u00e8 in carica</string>
+    <string name="ui_lay_song">Now Playing</string>
+    <string name="ui_lay_song_sum">Il brano riconosciuto dal Pixel</string>
+    <string name="ui_lay_dot">Luce della batteria</string>
+    <string name="ui_lay_dot_sum" formatted="false">Il pallino colorato: verde in carica, verde chiaro a carica completa, rosso sotto il 15%. Si vede insieme alle icone</string>
 </resources>
