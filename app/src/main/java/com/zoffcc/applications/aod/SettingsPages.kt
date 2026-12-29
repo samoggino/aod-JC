@@ -1048,6 +1048,7 @@ private fun ChatNotes() {
             !s.priority -> R.string.ui_photo_ordinary
             s.photo == ChatSeen.LOADED -> R.string.ui_photo_loaded
             s.photo == ChatSeen.SENDER -> R.string.ui_photo_sender
+            s.photo == ChatSeen.SENDER_OR_BUBBLE -> R.string.ui_photo_sender_bubble
             s.photo == ChatSeen.FAILED -> R.string.ui_photo_failed
             else -> R.string.ui_photo_missing
         }

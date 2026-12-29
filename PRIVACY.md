@@ -79,7 +79,7 @@ image, never text; never stored, logged or parcelled, and dropped when the
 conversation's notifications are gone. The build guard allows this one call,
 once, in `notificationobserver.java` only.
 
-Some apps set no large icon and attach the photo to each message instead. For
+Temporary, until the photo can be had another way: some apps set no large icon and attach the photo to each message instead. For
 the same conversations, under the same option, `ChatPhoto.java` then opens the
 messages and takes the icon of the sender, nothing else: text, name and
 address of the sender are never requested. The build guard allows each of

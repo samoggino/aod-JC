@@ -638,7 +638,12 @@ public class notificationobserver extends NotificationListenerService
         try { sender = ChatPhoto.sender(n.extras); }
         catch (Throwable ignored) {}
         b = avatarOf(sender);
-        if (sender != null) { photoFrom = b != null ? ChatSeen.SENDER : ChatSeen.FAILED; }
+        if (sender != null)
+        {
+            Notification.BubbleMetadata bubble = n.getBubbleMetadata();
+            photoFrom = b == null ? ChatSeen.FAILED
+                    : bubble != null && bubble.getIcon() != null ? ChatSeen.SENDER_OR_BUBBLE : ChatSeen.SENDER;
+        }
         return b;
     }
 

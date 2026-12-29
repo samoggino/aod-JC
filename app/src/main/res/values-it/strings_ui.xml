@@ -125,6 +125,7 @@
     <string name="ui_photo_ordinary">non \u00e8 segnata come prioritaria in Android</string>
     <string name="ui_photo_loaded">prioritaria, foto trovata</string>
     <string name="ui_photo_sender">prioritaria, foto trovata nel messaggio</string>
+    <string name="ui_photo_sender_bubble">prioritaria, foto trovata nel messaggio (ce n\'\u00e8 una anche nella bolla)</string>
     <string name="ui_photo_failed">prioritaria, la foto c\'\u00e8 ma non si riesce a caricarla</string>
     <string name="ui_photo_missing">prioritaria, ma l\'app non manda nessuna foto</string>
     <string name="ui_icon_max">Al massimo %1$d icone</string>

@@ -125,6 +125,7 @@
     <string name="ui_photo_ordinary">not marked as priority in Android</string>
     <string name="ui_photo_loaded">priority, photo found</string>
     <string name="ui_photo_sender">priority, photo found in the message</string>
+    <string name="ui_photo_sender_bubble">priority, photo found in the message (the bubble has one too)</string>
     <string name="ui_photo_failed">priority, the photo is there but could not be loaded</string>
     <string name="ui_photo_missing">priority, but the app sends no photo</string>
     <string name="ui_icon_max">At most %1$d icons</string>

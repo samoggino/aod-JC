@@ -16,6 +16,8 @@ final class ChatSeen
     static final int FAILED = 2;
     /** found with the message, not as the large icon (ChatPhoto) */
     static final int SENDER = 3;
+    /** as SENDER, and the chat's bubble has an icon too: a source that needs no message */
+    static final int SENDER_OR_BUBBLE = 4;
 
     final long at;
     final boolean priority;
