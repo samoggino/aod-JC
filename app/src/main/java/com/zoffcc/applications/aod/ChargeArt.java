@@ -15,6 +15,8 @@ final class ChargeArt
 {
     static final float HEIGHT_DP = 28f;
     private static final float BODY_W_DP = 56f;
+    /** Half the width without the balls, terminal included. */
+    static final float BODY_HALF_DP = BODY_W_DP / 2f + 4f;
     private static final float REACH_DP = 84f;      // where the balls appear, from the battery's side
     private static final int BALLS = 6;             // on each side
     private static final long TRIP_MS = 2600L;

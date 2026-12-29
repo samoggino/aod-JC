@@ -189,6 +189,7 @@ final class AodScene
         clockCfg.showTime = ClockMath.showTime(place.getClockMode());
         clockCfg.showDate = ClockMath.showDate(place.getClockMode());
         v.setClock(clockCfg);
+        v.setPlaces(ItemPlaces.from(c));
 
         boolean clock = clockAlwaysWanted(c, stockAod, place.getClockMode());
         boolean fp = fpSpotWanted(c, stockAod);
@@ -214,6 +215,8 @@ final class AodScene
         {
             Icons s = icons(c, items, appNumbers, false);
             at(s.cfg, c, place);
+            // the same made-up charger shows in the battery light
+            if (s.batteryDot == 0 && chargeSample && Prefs.batteryLight(c)) { s.batteryDot = 0xFF00E676; }
             v.setBatteryDot(s.batteryDot);
             v.setIcons(s.list, s.counts, s.cfg);
             v.setClockAlone(clock);
