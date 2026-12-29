@@ -330,7 +330,7 @@
     <string name="ui_upd_cancelled">Update cancelled.</string>
     <string name="ui_upd_failed">Update failed: %1$s</string>
     <string name="ui_upd_check">Check for updates</string>
-    <string name="ui_upd_check_sum">AoD also looks by itself when you open it, at most once an hour.</string>
+    <string name="ui_upd_check_sum">AoD looks by itself every time you open it.</string>
     <string name="ui_upd_checking">Checking\u2026</string>
     <string name="ui_upd_none">You have the newest version.</string>
     <string name="ui_upd_check_failed">Could not check: %1$s</string>

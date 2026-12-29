@@ -351,7 +351,7 @@
     <string name="ui_upd_cancelled">Aggiornamento annullato.</string>
     <string name="ui_upd_failed">Aggiornamento non riuscito: %1$s</string>
     <string name="ui_upd_check">Cerca aggiornamenti</string>
-    <string name="ui_upd_check_sum">AoD controlla anche da sola quando la apri, al massimo una volta all\'ora.</string>
+    <string name="ui_upd_check_sum">AoD controlla da sola ogni volta che la apri.</string>
     <string name="ui_upd_checking">Controllo\u2026</string>
     <string name="ui_upd_none">Hai gi\u00e0 la versione pi\u00f9 recente.</string>
     <string name="ui_upd_check_failed">Controllo non riuscito: %1$s</string>
