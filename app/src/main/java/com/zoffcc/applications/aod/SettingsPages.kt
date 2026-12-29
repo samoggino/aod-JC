@@ -164,7 +164,16 @@ fun AodApp(
     val page = Page.valueOf(pageName)
     // the setting a search result pointed at, highlighted on its page
     var highlight by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name; highlight = null }
+    val ctx = LocalContext.current
+    fun go(p: Page, text: String? = null) {
+        if (store.trials.isNotEmpty()) {
+            store.trials.clear()
+            android.widget.Toast.makeText(ctx, R.string.ui_trial_dropped, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        highlight = text
+        pageName = p.name
+    }
+    BackHandler(enabled = page != Page.HOME) { go(Page.HOME) }
     androidx.compose.runtime.CompositionLocalProvider(LocalNotifs provides live) {
 
     AnimatedContent(
@@ -174,11 +183,11 @@ fun AodApp(
     ) { p ->
         if (p == Page.HOME) {
             HomeScreen(store, perms, items, actions,
-                openHit = { pg, text -> highlight = text; pageName = pg.name },
-            ) { pageName = it.name; highlight = null }
+                openHit = { pg, text -> go(pg, text) },
+            ) { go(it) }
         } else {
             val cat = CATEGORIES.first { it.page == p }
-            SubScreen(stringResource(cat.title), onBack = { pageName = Page.HOME.name; highlight = null }) {
+            SubScreen(stringResource(cat.title), onBack = { go(Page.HOME) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalHighlight provides highlight) {
                 when (p) {
                     Page.STYLE -> StylePage(store)
@@ -524,6 +533,7 @@ private fun ModeCard(store: PrefStore, actions: UiActions) {
                 store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
                 label = { stringResource(R.string.ui_mode_offset, it) },
                 summary = stringResource(R.string.ui_mode_offset_sum),
+                sketch = iconsSketch(store),
             )
             if (!PixelLook.applied(store)) {
                 FixRow(
@@ -884,7 +894,13 @@ private fun PreviewHeader(store: PrefStore, chargeSample: Boolean = false) {
             PhonePreview(store, Modifier.fillMaxWidth(), sample = true, chargeSample = chargeSample) { sample = it }
         }
         SmallCaption(
-            stringResource(if (sample) R.string.ui_preview_sample else R.string.ui_preview_hint),
+            stringResource(
+                when {
+                    store.trials.isNotEmpty() -> R.string.ui_preview_trial
+                    sample -> R.string.ui_preview_sample
+                    else -> R.string.ui_preview_hint
+                },
+            ),
             Modifier.padding(top = 6.dp),
         )
     }
@@ -892,18 +908,33 @@ private fun PreviewHeader(store: PrefStore, chargeSample: Boolean = false) {
 
 // ---- icons ---------------------------------------------------------------------
 
+/** What the height of the icons is measured from, and what the clock does. */
+private fun iconsSketch(store: PrefStore): Sketch {
+    val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+    return Sketch(
+        Sketch.Kind.ICONS_Y,
+        anchor = store.string(Prefs.ICON_Y_ANCHOR),
+        clock = when {
+            stock -> Sketch.Clock.STAYS     // the phone's own
+            store.string(Prefs.CLOCK_MODE) == Prefs.CLOCK_NONE -> null
+            store.int(Prefs.CLOCK_Y_DP) > 0 -> Sketch.Clock.STAYS
+            else -> Sketch.Clock.MOVES
+        },
+    )
+}
+
 @Composable
 private fun IconsPage(store: PrefStore) {
     val ctx = LocalContext.current
     PreviewHeader(store)
     // size and height together, right under the preview
     SettingsGroup(stringResource(R.string.ui_g_vertical)) {
-        val idx = IconSize.nearestIndex(store.int(Prefs.ICON_SIZE_DP))
-        SliderRow(
-            label = stringResource(R.string.ui_icon_size, IconSize.dp(idx)),
-            position = idx,
+        PrefSlider(
+            store, Prefs.ICON_SIZE_DP,
             count = IconSize.count(),
-            onPosition = { store.set(Prefs.ICON_SIZE_DP, IconSize.dp(it)) },
+            valueAt = { IconSize.dp(it) },
+            positionOf = { IconSize.nearestIndex(it) },
+            label = { stringResource(R.string.ui_icon_size, it) },
             startLabel = ctx.getString(R.string.size_dp, IconSize.dp(0)),
             endLabel = ctx.getString(R.string.size_dp, IconSize.dp(IconSize.count() - 1)),
         )
@@ -921,7 +952,8 @@ private fun IconsPage(store: PrefStore) {
             label = { stringResource(R.string.ui_offset_y, it) },
             summary = stringResource(
                 if (!store.bool(Prefs.SHOW_STOCK_AOD) && store.int(Prefs.CLOCK_Y_DP) > 0) R.string.ui_offset_y_own_sum
-                else R.string.ui_offset_y_sum))
+                else R.string.ui_offset_y_sum),
+            sketch = iconsSketch(store))
         // the clock keeps its place at the top of the group, so its distance
         // from the icons moves just the icons (not so from the bottom edge)
         if (!store.bool(Prefs.SHOW_STOCK_AOD) && ClockMath.showTime(store.string(Prefs.CLOCK_MODE)) &&
@@ -930,7 +962,8 @@ private fun IconsPage(store: PrefStore) {
             RowDivider()
             IntPrefSlider(store, Prefs.CLOCK_TIME_OFFSET_DP, 0, 400,
                 label = { stringResource(R.string.ui_icon_below_clock, it) },
-                summary = stringResource(R.string.ui_icon_below_clock_sum))
+                summary = stringResource(R.string.ui_icon_below_clock_sum),
+                sketch = Sketch(Sketch.Kind.CLOCK_GAP, clock = Sketch.Clock.STAYS))
         }
     }
     SettingsGroup(stringResource(R.string.ui_g_icon)) {
@@ -1005,23 +1038,22 @@ private fun PositionPage(store: PrefStore, actions: UiActions) {
             stringResource(R.string.ui_center_h_sum))
         RowDivider()
         IntPrefSlider(store, Prefs.ICON_OFFSET_X_DP, -200, 200,
-            label = { stringResource(R.string.ui_offset_x, it) })
+            label = { stringResource(R.string.ui_offset_x, it) }, sketch = Sketch(Sketch.Kind.ICONS_X))
     }
     SettingsGroup(stringResource(R.string.ui_g_rows)) {
-        val perRow = store.int(Prefs.ICON_PER_ROW)
-        SliderRow(
-            label = stringResource(
-                R.string.ui_per_row,
-                if (perRow == 0) stringResource(R.string.ui_per_row_auto) else perRow.toString(),
-            ),
-            position = perRow.coerceIn(0, 8),
-            count = 9,
-            onPosition = { store.set(Prefs.ICON_PER_ROW, it) },
-        )
+        IntPrefSlider(store, Prefs.ICON_PER_ROW, 0, 8,
+            label = {
+                stringResource(
+                    R.string.ui_per_row,
+                    if (it == 0) stringResource(R.string.ui_per_row_auto) else it.toString(),
+                )
+            })
         RowDivider()
-        IntPrefSlider(store, Prefs.ICON_GAP_DP, 0, 64, label = { stringResource(R.string.ui_gap, it) })
+        IntPrefSlider(store, Prefs.ICON_GAP_DP, 0, 64,
+            label = { stringResource(R.string.ui_gap, it) }, sketch = Sketch(Sketch.Kind.GAP))
         RowDivider()
-        IntPrefSlider(store, Prefs.ICON_ROW_GAP_DP, 0, 96, label = { stringResource(R.string.ui_row_gap, it) })
+        IntPrefSlider(store, Prefs.ICON_ROW_GAP_DP, 0, 96,
+            label = { stringResource(R.string.ui_row_gap, it) }, sketch = Sketch(Sketch.Kind.ROW_GAP))
         RowDivider()
         PrefSwitch(store, Prefs.ICON_LAST_ROW_CENTER, stringResource(R.string.ui_last_row),
             enabled = store.bool(Prefs.ICON_CENTER_H))
@@ -1051,7 +1083,8 @@ private fun NowPlayingGroup(store: PrefStore, stock: Boolean) {
         RowDivider()
         IntPrefSlider(store, Prefs.NOW_PLAYING_Y, 700, 970, step = 5,
             label = { stringResource(R.string.ui_now_playing_y, it / 10f) },
-            summary = stringResource(R.string.ui_now_playing_y_sum))
+            summary = stringResource(R.string.ui_now_playing_y_sum),
+            sketch = Sketch(Sketch.Kind.SONG_Y))
         RowDivider()
         if (store.bool(Prefs.ICONS_ONLY)) NoteRow(stringResource(R.string.ui_now_playing_hidden))
         val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(NowPlaying.seenAt))
@@ -1128,7 +1161,8 @@ private fun ClockPage(store: PrefStore) {
                 label = {
                     if (it == 0) stringResource(R.string.ui_clock_y_auto) else stringResource(R.string.ui_clock_y, it)
                 },
-                summary = stringResource(R.string.ui_clock_y_sum))
+                summary = stringResource(R.string.ui_clock_y_sum),
+                sketch = Sketch(Sketch.Kind.CLOCK_Y))
         }
     }
     val aligns = listOf(
@@ -1166,7 +1200,11 @@ private fun ClockPage(store: PrefStore) {
             PrefChoice(store, Prefs.CLOCK_TIME_ALIGN, stringResource(R.string.ui_align), aligns)
             RowDivider()
             IntPrefSlider(store, Prefs.CLOCK_TIME_OFFSET_DP, 0, 400,
-                label = { stringResource(R.string.ui_clock_offset, it) })
+                label = { stringResource(R.string.ui_clock_offset, it) },
+                // measured from the bottom edge, the icons stay and the clock moves
+                sketch = Sketch(Sketch.Kind.CLOCK_GAP, clock =
+                    if (store.string(Prefs.ICON_Y_ANCHOR) == Prefs.ICON_Y_BOTTOM) Sketch.Clock.MOVES
+                    else Sketch.Clock.STAYS))
         }
     }
     if (mode == Prefs.CLOCK_DATE || mode == Prefs.CLOCK_TIME_DATE) {
@@ -1178,7 +1216,9 @@ private fun ClockPage(store: PrefStore) {
             PrefChoice(store, Prefs.CLOCK_DATE_ALIGN, stringResource(R.string.ui_align), aligns)
             RowDivider()
             IntPrefSlider(store, Prefs.CLOCK_DATE_OFFSET_DP, 0, 400,
-                label = { stringResource(R.string.ui_clock_offset, it) })
+                label = { stringResource(R.string.ui_clock_offset, it) },
+                sketch = Sketch(Sketch.Kind.DATE_GAP,
+                    clock = if (ClockMath.showTime(mode)) Sketch.Clock.STAYS else null))
         }
     }
 }
@@ -1382,13 +1422,13 @@ private fun AppsPage(store: PrefStore, actions: UiActions) {
 private fun BatteryPage(store: PrefStore) {
     val ctx = LocalContext.current
     SettingsGroup(stringResource(R.string.ui_g_duration)) {
-        val idx = LightDuration.nearestIndex(store.int(Prefs.TIMEOUT_SEC))
-        SliderRow(
-            label = stringResource(R.string.ui_timeout, LightDuration.label(ctx, idx)),
-            summary = stringResource(R.string.ui_timeout_sum),
-            position = idx,
+        PrefSlider(
+            store, Prefs.TIMEOUT_SEC,
             count = LightDuration.count(),
-            onPosition = { store.set(Prefs.TIMEOUT_SEC, LightDuration.seconds(it)) },
+            valueAt = { LightDuration.seconds(it) },
+            positionOf = { LightDuration.nearestIndex(it) },
+            label = { stringResource(R.string.ui_timeout, LightDuration.label(ctx, LightDuration.nearestIndex(it))) },
+            summary = stringResource(R.string.ui_timeout_sum),
             startLabel = LightDuration.label(ctx, 0),
             endLabel = LightDuration.label(ctx, LightDuration.count() - 1),
         )
@@ -1430,17 +1470,19 @@ private fun BatteryPage(store: PrefStore) {
         val shift = store.bool(Prefs.ICON_SHIFT)
         PrefSwitch(store, Prefs.ICON_SHIFT, stringResource(R.string.ui_shift), stringResource(R.string.ui_shift_sum))
         RowDivider()
-        val idx = ShiftMinutes.nearestIndex(store.int(Prefs.ICON_SHIFT_MIN))
-        val half = ShiftMinutes.min(idx) == ShiftMinutes.HALF_MINUTE
-        SliderRow(
-            label = if (half) stringResource(R.string.ui_shift_30s)
-                    else stringResource(R.string.ui_shift_min, ShiftMinutes.min(idx)),
+        val half = store.shown.int(Prefs.ICON_SHIFT_MIN) == ShiftMinutes.HALF_MINUTE
+        PrefSlider(
+            store, Prefs.ICON_SHIFT_MIN,
+            count = ShiftMinutes.count(),
+            valueAt = { ShiftMinutes.min(it) },
+            positionOf = { ShiftMinutes.nearestIndex(it) },
+            label = {
+                if (it == ShiftMinutes.HALF_MINUTE) stringResource(R.string.ui_shift_30s)
+                else stringResource(R.string.ui_shift_min, it)
+            },
             // a dozing phone allows an app 72 alarms an hour unless it is
             // exempt from battery optimization; the clock ticks share them
             summary = if (half) stringResource(R.string.ui_shift_30s_sum) else null,
-            position = idx,
-            count = ShiftMinutes.count(),
-            onPosition = { store.set(Prefs.ICON_SHIFT_MIN, ShiftMinutes.min(it)) },
             enabled = shift,
         )
     }
@@ -1454,11 +1496,14 @@ private fun RingPage(store: PrefStore, actions: UiActions) {
         ActionRow(stringResource(R.string.ui_detect), stringResource(R.string.ui_detect_sum),
             icon = Icons.Outlined.PhotoCamera, onClick = actions::detectCutout)
         RowDivider()
-        IntPrefSlider(store, Prefs.CUTOUT_OFF_X, -100, 100, label = { stringResource(R.string.ui_ring_x, it) })
+        IntPrefSlider(store, Prefs.CUTOUT_OFF_X, -100, 100,
+            label = { stringResource(R.string.ui_ring_x, it) }, sketch = Sketch(Sketch.Kind.RING_X))
         RowDivider()
-        IntPrefSlider(store, Prefs.CUTOUT_OFF_Y, -100, 100, label = { stringResource(R.string.ui_ring_y, it) })
+        IntPrefSlider(store, Prefs.CUTOUT_OFF_Y, -100, 100,
+            label = { stringResource(R.string.ui_ring_y, it) }, sketch = Sketch(Sketch.Kind.RING_Y))
         RowDivider()
-        IntPrefSlider(store, Prefs.CUTOUT_SCALE, 50, 200, label = { stringResource(R.string.ui_ring_scale, it) })
+        IntPrefSlider(store, Prefs.CUTOUT_SCALE, 50, 200,
+            label = { stringResource(R.string.ui_ring_scale, it) }, sketch = Sketch(Sketch.Kind.RING_SIZE))
     }
 }
 
@@ -1522,7 +1567,8 @@ private fun AdvancedPage(store: PrefStore, log: String) {
                 RowDivider()
                 IntPrefSlider(store, Prefs.FP_SPOT_Y, 500, 950, step = 5,
                     label = { stringResource(R.string.ui_fp_spot_y, it / 10f) },
-                    summary = stringResource(R.string.ui_fp_spot_y_sum))
+                    summary = stringResource(R.string.ui_fp_spot_y_sum),
+                    sketch = Sketch(Sketch.Kind.FINGERPRINT_Y))
             }
         }
     }

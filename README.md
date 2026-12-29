@@ -29,6 +29,8 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
 - Optional: messages that pose as an incoming call hide AoD for one minute at
   most, not until they are swiped away.
+- **Sliders**: a moved slider only changes the preview until its Confirm button saves it; each has a reset to the default.
+  Those that move something have a small drawing with an arrow.
 - Quick Settings tile to switch AoD on/off; off keeps the accessibility permission.
 - **Updates from the app**: a new build shows an "Update" button on the main screen.
 - **Simulate icons (test)**: fake icons on the AOD until switched off.

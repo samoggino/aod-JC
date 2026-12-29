@@ -41,6 +41,10 @@
     <string name="ui_warn_style_fix">Use app icons</string>
     <string name="ui_preview_hint">What you would see with the screen off now</string>
     <string name="ui_preview_sample">Nothing to show right now: these icons are examples</string>
+    <string name="ui_preview_trial">Trying it out: not saved yet, press Confirm</string>
+    <string name="ui_slider_reset">Default</string>
+    <string name="ui_slider_confirm">Confirm</string>
+    <string name="ui_trial_dropped">Slider not confirmed: change dropped</string>
     <string name="ui_now_title">Notifications now</string>
     <string name="ui_now_empty">No notifications to show right now.</string>
     <string name="ui_now_hint">Long press an icon to choose its color.</string>

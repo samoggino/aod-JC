@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity(), UiActions {
         Prefs.persistentMode(this)
         Prefs.visibility(this)
         settleStepped()
+        savedInstanceState?.getBundle(TRIALS)?.let { b -> for (k in b.keySet()) store.tryOut(k, b.getInt(k)) }
 
         exporter = DocumentExporter(this, "aod_settings_dir", REQ_EXPORT_DIR)
         importer = DocumentImporter(this, REQ_IMPORT_FILE)
@@ -136,6 +137,12 @@ class MainActivity : ComponentActivity(), UiActions {
     override fun onPause() {
         store.stop()
         super.onPause()
+    }
+
+    /** Turning the phone must not lose a slider that waits for its confirmation. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBundle(TRIALS, Bundle().apply { store.trials.forEach { (k, v) -> putInt(k, v) } })
     }
 
     override fun onDestroy() {
@@ -270,6 +277,7 @@ class MainActivity : ComponentActivity(), UiActions {
     }
 
     override fun resetPosition() {
+        store.trials.clear()
         Prefs.resetIconLayout(this)
         Dbg.log("ui", "icon position reset to defaults")
         Toast.makeText(this, R.string.icon_pos_reset, Toast.LENGTH_SHORT).show()
@@ -372,6 +380,7 @@ class MainActivity : ComponentActivity(), UiActions {
     companion object {
         /** Opens a settings page directly, e.g. for screenshots: --es page position */
         const val EXTRA_PAGE = "page"
+        private const val TRIALS = "trials"
         private const val REQ_EXPORT_DIR = 4711
         private const val REQ_IMPORT_FILE = 4712
         private const val IMPORT_TMP = "aod-import.json"

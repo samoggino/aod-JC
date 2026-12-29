@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 
 /**
@@ -22,8 +23,27 @@ class PrefStore(val context: Context) {
     var tick by mutableIntStateOf(0)
         private set
 
+    /** Slider values not confirmed yet: only the previews show them. */
+    val trials = mutableStateMapOf<String, Int>()
+
+    /** The same settings with [trials] on top, to read only. */
+    val shown: PrefStore by lazy { PrefStore(TrialContext(context, trials)) }
+
+    /** Shows a value in the previews without saving it. */
+    fun tryOut(key: String, value: Int) {
+        if (value == prefs.getInt(key, SettingsSchema.defInt(key))) trials.remove(key) else trials[key] = value
+    }
+
+    fun confirm(key: String) {
+        trials[key]?.let { set(key, it) }
+    }
+
     // Kept in a field: SharedPreferences holds its listeners weakly.
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> tick++ }
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        // saved by something else meanwhile: that is the newer choice
+        if (key == null) trials.clear() else trials.remove(key)
+        tick++
+    }
 
     fun start() = prefs.registerOnSharedPreferenceChangeListener(listener)
 
@@ -54,6 +74,7 @@ class PrefStore(val context: Context) {
     fun set(key: String, value: Int) {
         val f = SettingsSchema.find(key)
         val v = if (f != null) SettingsSchema.clamp(f, value) else value
+        trials.remove(key)
         prefs.edit().putInt(key, v).apply()
     }
 

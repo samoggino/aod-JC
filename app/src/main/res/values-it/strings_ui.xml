@@ -41,6 +41,10 @@
     <string name="ui_warn_style_fix">Usa le icone delle app</string>
     <string name="ui_preview_hint">Quello che vedresti a schermo spento adesso</string>
     <string name="ui_preview_sample">Adesso non c\'\u00e8 niente da mostrare: le icone sono di esempio</string>
+    <string name="ui_preview_trial">In prova: non \u00e8 ancora salvato, premi Conferma</string>
+    <string name="ui_slider_reset">Predefinito</string>
+    <string name="ui_slider_confirm">Conferma</string>
+    <string name="ui_trial_dropped">Cursore non confermato: modifica scartata</string>
     <string name="ui_now_title">Notifiche adesso</string>
     <string name="ui_now_empty">Nessuna notifica da mostrare adesso.</string>
     <string name="ui_now_hint">Tieni premuta un\'icona per sceglierne il colore.</string>

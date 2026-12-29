@@ -109,7 +109,7 @@ private class Miniature(context: Context) : FrameLayout(context) {
  * What the always-on screen would show if the phone went dark now. AoD's part
  * is drawn by the renderer of the overlay itself, from the same settings and
  * notifications; only the phone's own always-on screen, which no app can read,
- * is a sketch.
+ * is a sketch. Slider values being tried out show here before they are saved.
  *
  * @param chargeSample show a made-up battery while the phone is not charging
  * @param sample show made-up icons when there is nothing to show, for the
@@ -126,7 +126,9 @@ fun PhonePreview(
 ) {
     val ctx = LocalContext.current
     val live = LocalNotifs.current
-    val place = AodModes.place(store, stockAod)
+    store.tick
+    val shown = store.shown
+    val place = AodModes.place(shown, stockAod)
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -155,7 +157,7 @@ fun PhonePreview(
     ) {
         val phoneShows = !store.bool(Prefs.ICONS_ONLY) && (stockAod || !store.bool(Prefs.BLACKOUT_FULL))
         if (phoneShows || !(store.bool(Prefs.ENABLED) || sample)) {
-            PhoneAod(now, store.int(Prefs.FP_SPOT_Y) / 1000f)
+            PhoneAod(now, shown.int(Prefs.FP_SPOT_Y) / 1000f)
         }
         AndroidView(
             factory = { Miniature(it) },
@@ -163,7 +165,7 @@ fun PhonePreview(
             update = {
                 store.tick   // any setting may change the picture
                 now
-                onSample(AodScene.preview(ctx, it.aod, stockAod, place, live.items, live.numbers, sample, chargeSample))
+                onSample(AodScene.preview(shown.context, it.aod, stockAod, place, live.items, live.numbers, sample, chargeSample))
             },
         )
         // camera hole
