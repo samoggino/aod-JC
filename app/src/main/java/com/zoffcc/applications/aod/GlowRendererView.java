@@ -439,8 +439,8 @@ public class GlowRendererView extends View
     }
 
     /**
-     * Right above the clock, or above where it would be, so that the battery
-     * does not jump when the clock comes and goes. The clock and the icons
+     * Halfway between the camera and the clock, or where the clock would be,
+     * so that the battery does not jump when it comes and goes. The clock and the icons
      * never move for it: with little room below the camera the battery gets
      * smaller, with less than that it goes beside the camera.
      */
@@ -453,7 +453,8 @@ public class GlowRendererView extends View
         chargeScale = Math.min(1f, (below - camera.bottom) / (full + (CHARGE_GAP_DP + 8f) * density));
         if (chargeScale >= CHARGE_MIN_SCALE)
         {
-            chargeTop = below - (CHARGE_GAP_DP * density + full) * chargeScale;
+            float middle = (camera.bottom + below - full * chargeScale) / 2f;
+            chargeTop = Math.min(middle, below - (CHARGE_GAP_DP * density + full) * chargeScale);
         }
         else
         {
