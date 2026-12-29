@@ -100,8 +100,8 @@ public class notificationobserver extends NotificationListenerService
      *  Filled only while an option needs it; tells a ranking update that
      *  changes something from the many that do not. Main thread only. */
     private final HashMap<String, Boolean> priorityChecked = new HashMap<>();
-    /** Did the last chat given to priorityAvatar() carry a picture at all. */
-    private boolean hasPicture = false;
+    /** Where priorityAvatar() found the last picture, one of ChatSeen's values. */
+    private int photoFrom = ChatSeen.NONE;
     private final HashMap<String, Integer> iconColorCache = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock briefLock;
@@ -554,8 +554,7 @@ public class notificationobserver extends NotificationListenerService
                 {
                     android.graphics.Bitmap avatar = priorityAvatar(n);
                     ConversationAvatars.put(item.convo, avatar);
-                    if (avatar != null) { photo = ChatSeen.LOADED; }
-                    else if (hasPicture) { photo = ChatSeen.FAILED; }
+                    photo = photoFrom;
                 }
                 String shortcut = n.getShortcutId();
                 if (item.convo != 0 || (shortcut != null && !shortcut.isEmpty()))
@@ -621,8 +620,9 @@ public class notificationobserver extends NotificationListenerService
     }
 
     /**
-     * PRIVACY EXCEPTION, the only one: the avatar of a priority conversation
-     * is the notification's large icon (the contact or group picture). It is
+     * PRIVACY EXCEPTION: the avatar of a priority conversation is the
+     * notification's large icon (the contact or group picture) or, without a
+     * usable one, the icon of the sender (see ChatPhoto). It is
      * read only for conversations the user marked as priority, only while
      * the option is on, rounded and kept in memory (ConversationAvatars). It
      * is an image, never text, and is never stored, logged or parcelled.
@@ -630,14 +630,21 @@ public class notificationobserver extends NotificationListenerService
      */
     private android.graphics.Bitmap priorityAvatar(Notification n)
     {
-        hasPicture = false;
-        try
-        {
-            android.graphics.drawable.Icon pic = n.getLargeIcon();
-            if (pic == null) { return null; }
-            hasPicture = true;
-            return ConversationAvatars.round(pic.loadDrawable(this));
-        }
+        android.graphics.drawable.Icon large = n.getLargeIcon();
+        android.graphics.Bitmap b = avatarOf(large);
+        photoFrom = b != null ? ChatSeen.LOADED : large != null ? ChatSeen.FAILED : ChatSeen.NONE;
+        if (b != null) { return b; }
+        android.graphics.drawable.Icon sender = null;
+        try { sender = ChatPhoto.sender(n.extras); }
+        catch (Throwable ignored) {}
+        b = avatarOf(sender);
+        if (sender != null) { photoFrom = b != null ? ChatSeen.SENDER : ChatSeen.FAILED; }
+        return b;
+    }
+
+    private android.graphics.Bitmap avatarOf(android.graphics.drawable.Icon pic)
+    {
+        try { return pic == null ? null : ConversationAvatars.round(pic.loadDrawable(this)); }
         catch (Throwable t) { return null; }
     }
 

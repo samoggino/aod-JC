@@ -14,6 +14,8 @@ final class ChatSeen
     static final int NONE = 0;
     static final int LOADED = 1;
     static final int FAILED = 2;
+    /** found with the message, not as the large icon (ChatPhoto) */
+    static final int SENDER = 3;
 
     final long at;
     final boolean priority;

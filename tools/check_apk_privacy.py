@@ -15,6 +15,10 @@ when no other class loads that string.
 
 Network access is accepted in one class only, UpdateNet (updates of the app).
 
+Another one (owner's decision, Dec 2026): the class ChatPhoto takes the
+sender's icon out of the messages of a priority chat. "android.messages" is
+accepted only when no other class loads that string.
+
 Standard library only; no Android SDK needed.
 """
 import re
@@ -78,6 +82,10 @@ ALLOWED_TEXT_READ_CALLERS = (
 # The only class that may name the title key and read it.
 SONG_CLASS = "Lcom/zoffcc/applications/aod/NowPlaying;"
 SONG_KEY = "android.title"
+
+# The only class that may open the messages of a chat, for the sender's icon.
+PHOTO_CLASS = "Lcom/zoffcc/applications/aod/ChatPhoto;"
+PHOTO_KEY = "android.messages"
 
 
 # The only class that may open a connection (updates from GitHub).
@@ -163,7 +171,8 @@ def invoked_methods(data, insns, size):
 
 def text_read_callers(data):
     """Classes whose code invokes Bundle.getCharSequence*(), and classes whose
-    code loads SONG_KEY, and classes that use the network, as three sets. Every method body
+    code loads SONG_KEY, classes that use the network, and classes whose code
+    loads PHOTO_KEY, as four sets. Every method body
     is decoded instruction by instruction, so only real invoke instructions
     count; a body that cannot be decoded counts as a caller (strict)."""
     strings = list(dex_strings(data))
@@ -173,6 +182,7 @@ def text_read_callers(data):
     wanted = set()
     net = set()
     keys = {("s", i) for i, s in enumerate(strings) if s == SONG_KEY}
+    photo_keys = {("s", i) for i, s in enumerate(strings) if s == PHOTO_KEY}
     for i in range(n_methods):
         cls, _proto, name = struct.unpack_from("<HHI", data, methods_off + 8 * i)
         if types[cls] == "Landroid/os/Bundle;" and strings[name] in BUNDLE_TEXT_READS:
@@ -182,8 +192,9 @@ def text_read_callers(data):
     callers = set()
     namers = set()
     connectors = set()
-    if not wanted and not keys and not net:
-        return callers, namers, connectors
+    openers = set()
+    if not wanted and not keys and not net and not photo_keys:
+        return callers, namers, connectors, openers
     n_classes, classes_off = struct.unpack_from("<II", data, 0x60)
     for c in range(n_classes):
         base = classes_off + 32 * c
@@ -213,7 +224,9 @@ def text_read_callers(data):
                 namers.add(types[cls_idx])
             if called is None or called & net:
                 connectors.add(types[cls_idx])
-    return callers, namers, connectors
+            if called is None or called & photo_keys:
+                openers.add(types[cls_idx])
+    return callers, namers, connectors, openers
 
 
 def main(path):
@@ -227,11 +240,13 @@ def main(path):
         callers = set()
         namers = set()
         connectors = set()
+        openers = set()
         for name in dexes:
             data = apk.read(name)
             for s in dex_strings(data):
                 strings.add(s)
-            c, n, w = text_read_callers(data)
+            c, n, w, o = text_read_callers(data)
+            openers |= o
             connectors |= w
             callers |= c
             namers |= n
@@ -246,6 +261,8 @@ def main(path):
                 continue
             if key == SONG_KEY and namers == {SONG_CLASS}:
                 continue
+            if key == PHOTO_KEY and openers == {PHOTO_CLASS}:
+                continue
             hits = [s for s in strings if s == key or (key in s and s.startswith("L") and key in s)]
             if hits:
                 found[key] = sorted(hits)[:3]
@@ -259,6 +276,8 @@ def main(path):
             print("  " + c)
     if namers == {SONG_CLASS}:
         print("Now Playing song title: read in " + SONG_CLASS + " only")
+    if openers == {PHOTO_CLASS}:
+        print("Messages of priority chats: opened in " + PHOTO_CLASS + " only, for the sender's icon")
     if connectors == {NET_CLASS}:
         print("Network: used in " + NET_CLASS + " only")
     if found:

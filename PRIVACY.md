@@ -39,7 +39,8 @@ has any reason to fetch it.
 ## What is read instead
 
 All notification access lives in **one class**, `notificationobserver.java`
-(and `NowPlaying.java` for the song below).
+(and `NowPlaying.java` for the song, `ChatPhoto.java` for the photo of a
+chat, both below).
 Everything it takes from a notification is metadata:
 
 | Value | Used for |
@@ -78,6 +79,14 @@ image, never text; never stored, logged or parcelled, and dropped when the
 conversation's notifications are gone. The build guard allows this one call,
 once, in `notificationobserver.java` only.
 
+Some apps set no large icon and attach the photo to each message instead. For
+the same conversations, under the same option, `ChatPhoto.java` then opens the
+messages and takes the icon of the sender, nothing else: text, name and
+address of the sender are never requested. The build guard allows each of
+those reads once, in that file; the APK check accepts `android.messages` in
+that class only. The settings show per app whether a photo was found and when,
+without a name.
+
 ## The Now Playing song
 
 Off by default. With "Now Playing song" on, the app shows on the dark screen
@@ -96,7 +105,7 @@ Every other title, and every text, stays unread.
 
 ## Everything else
 
-Otherwise the bundle is opened for those four keys only. No other `CharSequence` is ever
+Otherwise the bundle is opened for the four keys of the table only. No other `CharSequence` is ever
 requested from it, and no key outside that list is ever named in the code.
 
 Everything downstream — the overlay service, the renderer, the settings
