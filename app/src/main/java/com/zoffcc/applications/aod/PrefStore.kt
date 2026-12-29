@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
  * a screen redraws by itself whenever a value changes -- whether the change
  * came from this screen, an import, or the engine.
  */
-class PrefStore(private val context: Context) {
+class PrefStore(val context: Context) {
     val prefs: SharedPreferences = Prefs.get(context)
 
     var tick by mutableIntStateOf(0)

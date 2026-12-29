@@ -8,9 +8,9 @@ A notification light for phones without an LED: when a notification arrives,
 a colored light (camera ring, screen edges, LED dot) or the app icons appear
 on the lock screen and on the always-on display. No root, no Xposed.
 
-- Plain Java, no `INTERNET` permission, no tracking.
+- No tracking. Network access is used only to update the app from GitHub.
 - Never reads notification title or text: only package, time, counter and
-  icon. A build-time check enforces it. Details in [PRIVACY.md](PRIVACY.md).
+  icon. Only exception, off by default: the title of the Pixel's Now Playing. A build-time check enforces it. Details in [PRIVACY.md](PRIVACY.md).
 - Upstream app on [F-Droid](https://f-droid.org/app/com.zoffcc.applications.aod).
 
 ## What this fork adds
@@ -23,11 +23,22 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - Optional: hide icons older than N hours, hide in Focus mode.
 - **Large clock faces**: chunky, round, bubbles, outline, analog; optionally
   shown without notifications too.
+- **Icons only** switch (also a Quick Settings tile): hides clock and fingerprint symbol at once, and brings them back.
+- **Charging animation**: a battery with its level above the clock, with small balls running into it.
+- **Now Playing song** (off by default): the song the Pixel recognised, on the black screen.
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
 - Optional: messages that pose as an incoming call hide AoD for one minute at
   most, not until they are swiped away.
-- Quick Settings tile to switch AoD on/off.
+- Quick Settings tile to switch AoD on/off; off keeps the accessibility permission.
+- **Updates from the app**: a new build shows an "Update" button on the main screen.
 - **Simulate icons (test)**: fake icons on the AOD until switched off.
+
+## Updates
+
+CI builds `master` and every branch with an open PR, and publishes the newest
+build with `versione.json` (version, notes, SHA-256) on the release
+[`app-latest`](../../releases/tag/app-latest) (`tools/publish_update.py`).
+The app looks there. Details in [PRIVACY.md](PRIVACY.md#updates).
 
 ## Test APKs
 

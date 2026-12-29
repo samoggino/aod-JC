@@ -36,11 +36,18 @@ object AodModes {
         // would jump up there, onto the phone's: keep them where they are,
         // which is below the fingerprint symbol if they would cover it.
         if (now.anchor == Prefs.ICON_Y_BOTTOM) return Place(Prefs.CLOCK_NONE, now.anchor, now.offsetYDp)
-        val base = if (now.anchor == Prefs.ICON_Y_TOP) 0f else CAMERA_ANCHOR
+        val density = store.context.resources.displayMetrics.density
+        val panelH = CutoutLocator.realSize(store.context).y / density
+        // where the anchors start, as in GlowRendererView
+        val base = if (now.anchor == Prefs.ICON_Y_TOP) 0f
+        else maxOf(CutoutLocator.cameraRect(store.context).bottom / density + 22f, panelH * 0.10f)
         val top = base + now.offsetYDp + clockAboveDp(store, now.clockMode)
         val rowH = store.int(Prefs.ICON_SIZE_DP) +
             if (store.bool(Prefs.ICON_COUNT)) store.int(Prefs.ICON_COUNT_SIZE_DP) + 4f else 0f
-        val free = clearOfFingerprint(top, rowH, 0f, PHONE_W, store.int(Prefs.FP_SPOT_Y) / 1000f, top)
+        val spot = panelH * store.int(Prefs.FP_SPOT_Y) / 1000f
+        val half = GlowRendererView.FP_SIZE_DP / 2f + GlowRendererView.FP_GAP_DP
+        val clear = IconMath.clearOf(top, rowH, spot - half, spot + half, top, panelH - 16f)
+        val free = if (clear.isNaN()) top else clear
         return Place(Prefs.CLOCK_NONE, now.anchor, Math.round(free - base).coerceAtMost(800))
     }
 

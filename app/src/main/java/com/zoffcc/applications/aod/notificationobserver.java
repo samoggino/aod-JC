@@ -47,7 +47,9 @@ import java.util.Map;
  * style class name. With the priority-conversation option on it also asks
  * the system ranking whether the conversation is marked as priority, takes
  * its conversation/shortcut id (hashed to a number at once) and its large
- * icon, i.e. the contact picture, kept in memory only. It never reads, parses, copies, logs or stores any
+ * icon, i.e. the contact picture, kept in memory only. The one title the app
+ * can read, the song of Now Playing (opt-in), is read in NowPlaying, not here.
+ * It never reads, parses, copies, logs or stores any
  * notification title or message text: not EXTRA_TITLE, EXTRA_TEXT,
  * EXTRA_BIG_TEXT, EXTRA_SUB_TEXT, EXTRA_INFO_TEXT, EXTRA_SUMMARY_TEXT,
  * EXTRA_TEXT_LINES, EXTRA_MESSAGES, tickerText or anything similar. No such
@@ -71,6 +73,8 @@ public class notificationobserver extends NotificationListenerService
     /** any notification was posted: another app may have just put its own
      *  AOD overlay above ours (e.g. Essentials when music starts) */
     public static final String ACTION_RAISE = "com.zoffcc.applications.aod.RAISE";
+    /** the song in NowPlaying changed; carries no text */
+    public static final String ACTION_SONG = "com.zoffcc.applications.aod.SONG";
     public static final String EXTRA_ITEMS = "items";
     public static final String EXTRA_APP_NUMBERS = "app_numbers";
     /** true while a screen-takeover notification (incoming call, alarm) is active */
@@ -83,6 +87,8 @@ public class notificationobserver extends NotificationListenerService
 
     /** Latest snapshot, also used by the UI. Never null. */
     public static volatile List<NotificationItem> latest = new ArrayList<>();
+    /** The counters that go with {@link #latest}. */
+    public static volatile HashMap<String, Integer> latestNumbers = new HashMap<>();
 
     private final LinkedHashMap<String, NotificationItem> items = new LinkedHashMap<>();
     // screen-takeover notifications, tracked before any app filtering
@@ -147,6 +153,8 @@ public class notificationobserver extends NotificationListenerService
     {
         Dbg.log("observer", "onListenerDisconnected");
         connected = false;
+        NowPlaying.clear();
+        songChanged();
         super.onListenerDisconnected();
         // The system can unbind this listener on its own (update, crash, ROM
         // housekeeping). Without asking to be rebound the app would silently
@@ -212,6 +220,7 @@ public class notificationobserver extends NotificationListenerService
             if (summaries.remove(sbn.getKey()) != null) { changed = true; }
         }
         priorityChecked.remove(sbn.getKey());
+        if (NowPlaying.remove(sbn.getKey())) { songChanged(); }
         boolean takeoverChanged = takeover.remove(sbn.getKey());
         if (takeoverChanged)
         {
@@ -448,6 +457,18 @@ public class notificationobserver extends NotificationListenerService
             // remembered before any filtering, so the picker can offer this
             // app even while a filter is active (package name only)
             Prefs.rememberSeenPackage(this, pkg);
+            // the recognised song is a line of its own, not an icon
+            if (Prefs.nowPlaying(this) && NowPlaying.isSourcePackage(pkg))
+            {
+                boolean song = NowPlaying.take(sbn);
+                Dbg.log("observer", "now playing pkg=" + pkg + " channel="
+                        + (sbn.getNotification() == null ? "-" : sbn.getNotification().getChannelId())
+                        + " song=" + song);
+                NowPlaying.saw(sbn.getNotification() == null ? "" : sbn.getNotification().getChannelId(),
+                        song, sbn.getPostTime());
+                songChanged();
+                if (song) { return false; }
+            }
             if (!Prefs.appAllowed(this, pkg)) { return false; }
 
             Notification n = sbn.getNotification();
@@ -577,6 +598,7 @@ public class notificationobserver extends NotificationListenerService
             if (ch == null) { return 0; }
             String id = ch.getConversationId();
             if (id == null || id.isEmpty()) { id = n.getShortcutId(); }
+            if (id == null || id.isEmpty()) { id = ch.getId(); }
             if (id == null || id.isEmpty()) { return 0; }
             int h = (sbn.getPackageName() + '|' + id).hashCode();
             return h == 0 ? 1 : h;
@@ -585,8 +607,9 @@ public class notificationobserver extends NotificationListenerService
     }
 
     /**
-     * PRIVACY EXCEPTION, the only one: the avatar of a priority conversation
-     * is the notification's large icon (the contact or group picture). It is
+     * PRIVACY EXCEPTION: the avatar of a priority conversation is the
+     * notification's large icon (the contact or group picture) or, without a
+     * usable one, the icon of the sender (see ChatPhoto). It is
      * read only for conversations the user marked as priority, only while
      * the option is on, rounded and kept in memory (ConversationAvatars). It
      * is an image, never text, and is never stored, logged or parcelled.
@@ -594,12 +617,15 @@ public class notificationobserver extends NotificationListenerService
      */
     private android.graphics.Bitmap priorityAvatar(Notification n)
     {
-        try
-        {
-            android.graphics.drawable.Icon pic = n.getLargeIcon();
-            if (pic == null) { return null; }
-            return ConversationAvatars.round(pic.loadDrawable(this));
-        }
+        android.graphics.Bitmap b = avatarOf(n.getLargeIcon());
+        if (b != null) { return b; }
+        try { return avatarOf(ChatPhoto.sender(n.extras)); }
+        catch (Throwable t) { return null; }
+    }
+
+    private android.graphics.Bitmap avatarOf(android.graphics.drawable.Icon pic)
+    {
+        try { return pic == null ? null : ConversationAvatars.round(pic.loadDrawable(this)); }
         catch (Throwable t) { return null; }
     }
 
@@ -749,6 +775,8 @@ public class notificationobserver extends NotificationListenerService
         priorityChecked.clear();
         ConversationAvatars.clear();
         takeover.clear();
+        NowPlaying.clear();
+        songChanged();
         if (!connected) { return; }
         try
         {
@@ -760,6 +788,12 @@ public class notificationobserver extends NotificationListenerService
             Dbg.log("observer", "reloadActive: " + (active == null ? 0 : active.length) + " active");
         }
         catch (Exception e) { Log.w(TAG, "reload active: " + e); }
+    }
+
+    /** Tell the overlay and the preview; they ask NowPlaying for the text. */
+    private void songChanged()
+    {
+        sendBroadcast(new Intent(ACTION_SONG).setPackage(getPackageName()));
     }
 
     private void publish()
@@ -784,6 +818,7 @@ public class notificationobserver extends NotificationListenerService
         ConversationAvatars.retain(convos);
 
         HashMap<String, Integer> numbers = summaryNumbers();
+        latestNumbers = numbers;
         Intent intent = new Intent(ACTION_ITEMS);
         intent.setPackage(getPackageName());
         intent.putParcelableArrayListExtra(EXTRA_ITEMS, list);

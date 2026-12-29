@@ -9,11 +9,13 @@ that it needs to know **that** a notification exists — never **what it says**.
 > never copied into a variable or a field, never parcelled, never written to
 > disk and never logged.
 
+There is one opt-in exception for a title, the [Now Playing song](#the-now-playing-song).
+
 That covers every content field of `android.app.Notification`:
 
 | Never read | Key |
 |---|---|
-| `Notification.EXTRA_TITLE` | `android.title` |
+| `Notification.EXTRA_TITLE` | `android.title` (one exception, below) |
 | `Notification.EXTRA_TEXT` | `android.text` |
 | `Notification.EXTRA_BIG_TEXT` | `android.bigText` |
 | `Notification.EXTRA_SUB_TEXT` | `android.subText` |
@@ -29,14 +31,16 @@ That covers every content field of `android.app.Notification`:
 | `Notification.largeIcon` / `getLargeIcon()` | usually a contact photo (one exception, below) |
 | `Icon.loadDrawable()`, bitmap / URI / data icons | app-supplied image data of unknown provenance (same exception) |
 
-There is no "preview" feature any more, no text renderer, no text field on
+There is no "preview" feature any more, no message renderer, no text field on
 the object that travels between the components, and no setting that could
 turn one back on. Nothing in the app can display message text, so nothing
 has any reason to fetch it.
 
 ## What is read instead
 
-All notification access lives in **one class**, `notificationobserver.java`.
+All notification access lives in **one class**, `notificationobserver.java`
+(and `NowPlaying.java` for the song, `ChatPhoto.java` for the photo of a
+chat, both below).
 Everything it takes from a notification is metadata:
 
 | Value | Used for |
@@ -75,7 +79,32 @@ image, never text; never stored, logged or parcelled, and dropped when the
 conversation's notifications are gone. The build guard allows this one call,
 once, in `notificationobserver.java` only.
 
-The bundle is opened for those four keys only. No `CharSequence` is ever
+Some apps (Twitter) set no large icon and attach the photo to each message
+instead; no other source is open to this app. For the same conversations,
+under the same option, `ChatPhoto.java` then opens the messages and takes the
+icon of the sender, nothing else: text, name and address of the sender are
+never requested. The build guard allows each of those reads once, in that
+file; the APK check accepts `android.messages` in that class only.
+
+## The Now Playing song
+
+Off by default. With "Now Playing song" on, the app shows on the dark screen
+the song the Pixel recognised. The phone passes it to other apps only as the
+title of a notification, so `NowPlaying.java` reads that title:
+
+- only from `com.google.android.apps.pixel.nowplaying`, or from the song
+  channel of Android System Intelligence (`com.google.android.as`,
+  `com.google.intelligence.sense`); package and channel are checked first;
+- kept in memory for 6 minutes at most, or until the notification is gone;
+  never stored, logged, parcelled or broadcast;
+- the build guard allows the read once, in that file, after that check; the
+  APK check accepts `android.title` in that class only.
+
+Every other title, and every text, stays unread.
+
+## Everything else
+
+Otherwise the bundle is opened for the four keys of the table only. No other `CharSequence` is ever
 requested from it, and no key outside that list is ever named in the code.
 
 Everything downstream — the overlay service, the renderer, the settings
@@ -84,12 +113,28 @@ key, post time, color, a battery-event flag and a number. It has no field
 that could hold text.
 
 Logs (`adb logcat -s AODDBG`) print package names, keys, counters and state
-transitions. No content, because no content exists in the process.
+transitions. No content: the only one in the process, the Now Playing song, is never logged.
 
-Also: no `INTERNET` permission, no analytics, no accounts, no crash
-reporting, no network code at all. The accessibility service subscribes to a
+Also: no analytics, no accounts, no crash reporting. The network is used for
+one thing only, [updates of the app](#updates). The accessibility service subscribes to a
 non-existent package, so it receives no events and reads no screen content;
 it is used purely as the privilege to draw an overlay window.
+
+## Updates
+
+When the app is opened, at most once an hour, it fetches `versione.json` from
+this repository's GitHub release `app-latest`. "Update" fetches the APK named
+there, checks its SHA-256 and hands it to Android, which asks for
+confirmation and accepts only the same signing key and a newer version.
+
+- Both are plain downloads: nothing about you, your phone or your
+  notifications is sent. As with any download, GitHub sees the IP address.
+- Only `UpdateNet.java` may use the network. The source guard and the APK scan
+  below fail the build if any other class does.
+- `res/xml/network_security.xml` lets Android trust GitHub's hosts only.
+
+Up to December 2026 the app had no `INTERNET` permission; the owner of this
+fork added it for these updates.
 
 ## Enforced by the build, not by good intentions
 
@@ -160,8 +205,9 @@ content-reading API (`getCharSequence`, `tickerText`, `MessagingStyle`,
 ```
 dex files: 1, strings: 15398
 allowed metadata keys present: android.progress, android.progressMax, android.mediaSession, android.template
+Now Playing song title: read in Lcom/zoffcc/applications/aod/NowPlaying; only
 
-OK - no notification title or message text can be read by any code in this APK
+OK - no message text can be read by any code in this APK, and no title but the Now Playing song
 ```
 
 ## What is stored on the device

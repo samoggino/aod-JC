@@ -9,6 +9,16 @@ with shrinking (see app/proguard-rules.pro), even the unused AndroidX
 notification helpers are absent, so a clean APK contains none of these
 strings at all - not in our code and not in any library.
 
+One exception (owner's decision, Dec 2026): the class NowPlaying reads the
+title of the phone's own song recognition. "android.title" is accepted only
+when no other class loads that string.
+
+Network access is accepted in one class only, UpdateNet (updates of the app).
+
+Another one (owner's decision, Dec 2026): the class ChatPhoto takes the
+sender's icon out of the messages of a priority chat. "android.messages" is
+accepted only when no other class loads that string.
+
 Standard library only; no Android SDK needed.
 """
 import re
@@ -69,6 +79,32 @@ ALLOWED_TEXT_READ_CALLERS = (
 )
 
 
+# The only class that may name the title key and read it.
+SONG_CLASS = "Lcom/zoffcc/applications/aod/NowPlaying;"
+SONG_KEY = "android.title"
+
+# The only class that may open the messages of a chat, for the sender's icon.
+PHOTO_CLASS = "Lcom/zoffcc/applications/aod/ChatPhoto;"
+PHOTO_KEY = "android.messages"
+
+
+# The only class that may open a connection (updates from GitHub).
+NET_CLASS = "Lcom/zoffcc/applications/aod/UpdateNet;"
+
+
+def opens_connection(cls, name):
+    """Is this method a way onto the network?"""
+    return (
+        (cls == "Ljava/net/URL;" and name in ("openConnection", "openStream", "getContent"))
+        or cls.startswith((
+            "Ljava/net/Socket;", "Ljava/net/ServerSocket;", "Ljava/net/DatagramSocket;",
+            "Ljava/net/MulticastSocket;", "Ljava/net/HttpURLConnection;", "Ljava/net/URLConnection;",
+            "Ljava/nio/channels/SocketChannel;", "Ljava/nio/channels/DatagramChannel;",
+            "Ljavax/net/", "Landroid/net/http/", "Landroid/webkit/WebView;",
+            "Landroid/app/DownloadManager", "Landroid/net/LocalSocket;"))
+    )
+
+
 def uleb(data, pos):
     result = shift = 0
     while True:
@@ -101,7 +137,8 @@ WIDTHS = _widths()
 
 
 def invoked_methods(data, insns, size):
-    """Method indices invoked by one code item, decoding instruction by
+    """Method indices invoked and string indices loaded by one code item, as
+    ("m", i) and ("s", i), decoding instruction by
     instruction. None when the stream cannot be decoded (then the caller is
     treated as reading text: strict)."""
     out = set()
@@ -123,13 +160,19 @@ def invoked_methods(data, insns, size):
             k += (n * width + 1) // 2 + 4
             continue
         if 0x6E <= op <= 0x72 or 0x74 <= op <= 0x78:
-            out.add(struct.unpack_from("<H", data, insns + 2 * k + 2)[0])
+            out.add(("m", struct.unpack_from("<H", data, insns + 2 * k + 2)[0]))
+        elif op == 0x1A:        # const-string
+            out.add(("s", struct.unpack_from("<H", data, insns + 2 * k + 2)[0]))
+        elif op == 0x1B:        # const-string/jumbo
+            out.add(("s", struct.unpack_from("<I", data, insns + 2 * k + 2)[0]))
         k += WIDTHS[op]
     return out if k == size else None
 
 
 def text_read_callers(data):
-    """Classes whose code invokes Bundle.getCharSequence*(). Every method body
+    """Classes whose code invokes Bundle.getCharSequence*(), and classes whose
+    code loads SONG_KEY, classes that use the network, and classes whose code
+    loads PHOTO_KEY, as four sets. Every method body
     is decoded instruction by instruction, so only real invoke instructions
     count; a body that cannot be decoded counts as a caller (strict)."""
     strings = list(dex_strings(data))
@@ -137,13 +180,21 @@ def text_read_callers(data):
     types = [strings[struct.unpack_from("<I", data, types_off + 4 * i)[0]] for i in range(n_types)]
     n_methods, methods_off = struct.unpack_from("<II", data, 0x58)
     wanted = set()
+    net = set()
+    keys = {("s", i) for i, s in enumerate(strings) if s == SONG_KEY}
+    photo_keys = {("s", i) for i, s in enumerate(strings) if s == PHOTO_KEY}
     for i in range(n_methods):
         cls, _proto, name = struct.unpack_from("<HHI", data, methods_off + 8 * i)
         if types[cls] == "Landroid/os/Bundle;" and strings[name] in BUNDLE_TEXT_READS:
-            wanted.add(i)
+            wanted.add(("m", i))
+        if opens_connection(types[cls], strings[name]):
+            net.add(("m", i))
     callers = set()
-    if not wanted:
-        return callers
+    namers = set()
+    connectors = set()
+    openers = set()
+    if not wanted and not keys and not net and not photo_keys:
+        return callers, namers, connectors, openers
     n_classes, classes_off = struct.unpack_from("<II", data, 0x60)
     for c in range(n_classes):
         base = classes_off + 32 * c
@@ -169,7 +220,13 @@ def text_read_callers(data):
             called = invoked_methods(data, code_off + 16, size)
             if called is None or called & wanted:
                 callers.add(types[cls_idx])
-    return callers
+            if called is None or called & keys:
+                namers.add(types[cls_idx])
+            if called is None or called & net:
+                connectors.add(types[cls_idx])
+            if called is None or called & photo_keys:
+                openers.add(types[cls_idx])
+    return callers, namers, connectors, openers
 
 
 def main(path):
@@ -181,17 +238,30 @@ def main(path):
         found = {}
         strings = set()
         callers = set()
+        namers = set()
+        connectors = set()
+        openers = set()
         for name in dexes:
             data = apk.read(name)
             for s in dex_strings(data):
                 strings.add(s)
-            callers |= text_read_callers(data)
+            c, n, w, o = text_read_callers(data)
+            openers |= o
+            connectors |= w
+            callers |= c
+            namers |= n
         allowed_callers = sorted(c for c in callers if c.startswith(ALLOWED_TEXT_READ_CALLERS))
-        other_callers = sorted(c for c in callers if not c.startswith(ALLOWED_TEXT_READ_CALLERS))
+        other_callers = sorted(c for c in callers if not c.startswith(ALLOWED_TEXT_READ_CALLERS) and c != SONG_CLASS)
+        if connectors - {NET_CLASS}:
+            found["network access"] = sorted(connectors - {NET_CLASS})[:10]
         if other_callers:
             found["Bundle text read"] = other_callers[:10]
         for key in FORBIDDEN:
             if key in BUNDLE_TEXT_READS:
+                continue
+            if key == SONG_KEY and namers == {SONG_CLASS}:
+                continue
+            if key == PHOTO_KEY and openers == {PHOTO_CLASS}:
                 continue
             hits = [s for s in strings if s == key or (key in s and s.startswith("L") and key in s)]
             if hits:
@@ -204,12 +274,18 @@ def main(path):
         print("Bundle text reads, UI libraries only (accessibility / input): %d classes" % len(allowed_callers))
         for c in allowed_callers:
             print("  " + c)
+    if namers == {SONG_CLASS}:
+        print("Now Playing song title: read in " + SONG_CLASS + " only")
+    if openers == {PHOTO_CLASS}:
+        print("Messages of priority chats: opened in " + PHOTO_CLASS + " only, for the sender's icon")
+    if connectors == {NET_CLASS}:
+        print("Network: used in " + NET_CLASS + " only")
     if found:
-        print("\nFAIL - notification content could be read:")
+        print("\nFAIL - notification content could be read, or the network used:")
         for key, hits in sorted(found.items()):
             print("  %-28s e.g. %s" % (key, ", ".join(hits)))
         return 1
-    print("\nOK - no notification title or message text can be read by any code in this APK")
+    print("\nOK - no message text can be read by any code in this APK, and no title but the Now Playing song")
     return 0
 
 

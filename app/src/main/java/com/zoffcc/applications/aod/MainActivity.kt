@@ -1,12 +1,15 @@
 package com.zoffcc.applications.aod
 
 import android.annotation.SuppressLint
+import android.app.StatusBarManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -44,13 +47,17 @@ class MainActivity : ComponentActivity(), UiActions {
 
     private var perms by mutableStateOf(Perms(listener = true, access = true, battery = true, canAuto = false))
     private val items = mutableStateListOf<String>()
+    private var live by mutableStateOf(LiveNotifs(emptyList(), emptyMap()))
 
     private val itemsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             @Suppress("DEPRECATION")
             val list: ArrayList<NotificationItem>? =
                 intent.getParcelableArrayListExtra(notificationobserver.EXTRA_ITEMS)
-            refreshItems(list)
+            // a song change carries no list
+            refreshItems(list ?: notificationobserver.latest)
+            // the overlay hears this too and may decide after us
+            handler.postDelayed({ store.refresh() }, 300L)
         }
     }
 
@@ -70,6 +77,7 @@ class MainActivity : ComponentActivity(), UiActions {
         // The notification-text preview is gone for good: this app never
         // reads titles or message bodies. Drop the flag old installs kept.
         store.prefs.edit().remove("preview").apply()
+        Prefs.clockYDp(this)
         // Run the one-time migrations of old values now, before the screen
         // reads them, so no value is rewritten while it is being drawn.
         Prefs.persistentMode(this)
@@ -87,12 +95,13 @@ class MainActivity : ComponentActivity(), UiActions {
 
         setContent {
             AodTheme {
-                AodApp(store, perms, items, UiLog.text, this, start)
+                AodApp(store, perms, items, live, UiLog.text, this, start)
             }
         }
 
         ContextCompat.registerReceiver(
-            this, itemsReceiver, IntentFilter(notificationobserver.ACTION_ITEMS),
+            this, itemsReceiver,
+            IntentFilter(notificationobserver.ACTION_ITEMS).apply { addAction(notificationobserver.ACTION_SONG) },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         UiLog.add("start " + BuildConfig.GitHash)
@@ -121,6 +130,7 @@ class MainActivity : ComponentActivity(), UiActions {
         store.start()
         store.refresh()
         updatePerms()
+        Updater.onOpen(this)
     }
 
     override fun onPause() {
@@ -144,6 +154,7 @@ class MainActivity : ComponentActivity(), UiActions {
             }
             UiLog.add("items: " + list.size)
         }
+        live = LiveNotifs(list.orEmpty().toList(), notificationobserver.latestNumbers)
     }
 
     // ---- permissions -----------------------------------------------------------
@@ -201,6 +212,10 @@ class MainActivity : ComponentActivity(), UiActions {
         updatePerms()
     }
 
+    override fun checkUpdate() = Updater.check(this, true)
+
+    override fun installUpdate() = Updater.start(this)
+
     private fun startSafely(i: Intent) {
         try {
             startActivity(i)
@@ -216,6 +231,28 @@ class MainActivity : ComponentActivity(), UiActions {
         i.setPackage(packageName)
         i.putExtra("color", Prefs.color(this))
         sendBroadcast(i)
+    }
+
+    /** Android asks the user, then puts the "icons only" tile in the panel. */
+    override fun addIconsTile() {
+        if (Build.VERSION.SDK_INT < 33) return
+        try {
+            getSystemService(StatusBarManager::class.java).requestAddTileService(
+                ComponentName(this, IconsOnlyTileService::class.java),
+                getString(R.string.ui_icons_only),
+                Icon.createWithResource(this, R.drawable.ic_tile_icons),
+                mainExecutor,
+            ) { result ->
+                Dbg.log("ui", "add tile: $result")
+                if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                    result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                ) {
+                    store.set(Prefs.ICONS_TILE, true)
+                }
+            }
+        } catch (e: Exception) {
+            toast(e.toString())
+        }
     }
 
     override fun hideLight() = PrefStore.sendLocal(this, notificationobserver.ACTION_HIDE)

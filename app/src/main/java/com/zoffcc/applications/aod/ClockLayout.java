@@ -18,6 +18,8 @@ public final class ClockLayout
 {
     public boolean showTime = false;
     public boolean showDate = false;
+    /** Not drawn, but its room is kept: the icons stay where they are. */
+    public boolean hidden = false;
     public float timeSizePx = 28f;
     public float dateSizePx = 16f;
     /** Prefs.FACE_*: the plain line of text or one of the large faces. */
@@ -28,6 +30,8 @@ public final class ClockLayout
     public String dateFont = "normal";
     public String timeAlign = "center";
     public String dateAlign = "center";
+    /** Top of the clock on the panel; 0 = right above the icons. */
+    public float yPx = 0f;
     public float timeOffsetPx = 44f;
     public float dateOffsetPx = 16f;
 
@@ -39,6 +43,7 @@ public final class ClockLayout
         String mode = Prefs.clockMode(c);
         l.showTime = ClockMath.showTime(mode);
         l.showDate = ClockMath.showDate(mode);
+        l.hidden = Prefs.iconsOnly(c);
         // text follows the font scale like the counter numbers do
         l.timeSizePx = Math.max(8f, Prefs.clockTimeSizeDp(c) * dm.scaledDensity);
         l.dateSizePx = Math.max(8f, Prefs.clockDateSizeDp(c) * dm.scaledDensity);
@@ -49,6 +54,7 @@ public final class ClockLayout
         l.dateFont = Prefs.clockDateFont(c);
         l.timeAlign = Prefs.clockTimeAlign(c);
         l.dateAlign = Prefs.clockDateAlign(c);
+        l.yPx = Prefs.clockYDp(c) * d;
         l.timeOffsetPx = Prefs.clockTimeOffsetDp(c) * d;
         l.dateOffsetPx = Prefs.clockDateOffsetDp(c) * d;
         return l;
@@ -83,6 +89,30 @@ public final class ClockLayout
             }
         }
         return typeface(key);
+    }
+
+    /** Google Sans Flex, the Pixel's own text face, for the song. Letters it
+     *  does not have come from the system fonts. */
+    static Typeface songTypeface(Context c, int weight)
+    {
+        String key = "song" + weight;
+        synchronized (ASSET_FACES)
+        {
+            Typeface t = ASSET_FACES.get(key);
+            if (t == null)
+            {
+                try
+                {
+                    t = new Typeface.Builder(c.getAssets(), "fonts/google_sans_flex_text.ttf")
+                            .setFontVariationSettings("'wght' " + weight)
+                            .setWeight(weight).build();
+                }
+                catch (Throwable ignored) {}
+                if (t == null) { return weight >= 700 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT; }
+                ASSET_FACES.put(key, t);
+            }
+            return t;
+        }
     }
 
     /** Asset path of a bundled font, or null for built-in/unknown keys. */

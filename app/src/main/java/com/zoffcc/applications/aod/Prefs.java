@@ -24,11 +24,15 @@ public final class Prefs
     public static final String CANVAS_FALLBACK = "canvas_fallback"; // dim activity canvas, phones without AOD
     public static final String BLACKOUT_FULL = "blackout_full";     // also cover the bottom third
     public static final String SHOW_STOCK_AOD = "show_stock_aod";   // no black field: draw over the stock AOD
+    public static final String ICONS_ONLY = "icons_only";           // nothing but the icons, on a full black field
+    public static final String ICONS_TILE = "icons_tile_added";     // its Quick Settings tile is in the panel
     public static final String STAY_ON_TOP = "stay_on_top";         // re-raise over other apps' AOD overlays
     public static final String ACCESS_SEEN = "access_seen";         // service was enabled here once
     /** Test only: fake icons until switched off. Not in SettingsSchema, so
      *  it is never exported or imported. */
     public static final String SIM_ICONS = "sim_icons";
+    /** Test only: X (Twitter) accounts the simulation shows as priority chats. */
+    public static final String SIM_ACCOUNTS = "sim_accounts";
 
     // ---- appearance -----------------------------------------------------
     public static final String STYLE = "style";                     // ring | edge | dot | icons
@@ -110,6 +114,10 @@ public final class Prefs
     public static final String CLOCK_DATE = "date";
     public static final String FP_SPOT = "fp_spot";                 // fingerprint symbol on the black field
     public static final String FP_SPOT_Y = "fp_spot_y";             // its center, per mille of the panel height
+    public static final String NOW_PLAYING = "now_playing";         // the song the Pixel recognised, on the black field
+    public static final String NOW_PLAYING_Y = "now_playing_y";     // its center, per mille of the panel height
+    public static final String CLOCK_Y_DP = "clock_y_dp";           // top of the clock; 0 = it follows the icons
+    public static final String CHARGE_ANIM = "charge_anim";         // battery and balls over the clock while charging
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
     public static final String FACE_TEXT = "text";
@@ -192,21 +200,27 @@ public final class Prefs
     public static boolean canvasFallback(Context c) { return get(c).getBoolean(CANVAS_FALLBACK, SettingsSchema.defBool(CANVAS_FALLBACK)); }
     /** On by default: the whole panel is covered. Switching it off leaves
      *  the bottom third exactly as the phone draws it. */
-    public static boolean blackoutFull(Context c) { return get(c).getBoolean(BLACKOUT_FULL, SettingsSchema.defBool(BLACKOUT_FULL)); }
+    public static boolean blackoutFull(Context c) { return iconsOnly(c) || get(c).getBoolean(BLACKOUT_FULL, SettingsSchema.defBool(BLACKOUT_FULL)); }
+    /** Off by default. On: no clock and no fingerprint symbol, neither AoD's
+     *  nor the phone's own (hence blackoutFull and showStockAod above and
+     *  below). The settings it overrides keep their values. */
+    public static boolean iconsOnly(Context c) { return get(c).getBoolean(ICONS_ONLY, SettingsSchema.defBool(ICONS_ONLY)); }
     /** Off by default. On: the screen-off overlay stays transparent, so the
      *  phone's own always-on clock shows and only the items are drawn on top. */
-    public static boolean showStockAod(Context c) { return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
-    /** Off by default. On (only with showStockAod): after the screen goes off
+    public static boolean showStockAod(Context c) { return !iconsOnly(c) && get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD)); }
+    /** Off by default. On (only in stock AOD mode): after the screen goes off
      *  and after each new notification, the window is added again so it sits
      *  above an AOD drawn by another app (e.g. Essentials) as an overlay. */
     public static boolean stayOnTop(Context c)
     {
-        return showStockAod(c) && get(c).getBoolean(STAY_ON_TOP, SettingsSchema.defBool(STAY_ON_TOP));
+        return get(c).getBoolean(SHOW_STOCK_AOD, SettingsSchema.defBool(SHOW_STOCK_AOD))
+                && get(c).getBoolean(STAY_ON_TOP, SettingsSchema.defBool(STAY_ON_TOP));
     }
 
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }
     public static String anim(Context c) { return get(c).getString(ANIM, SettingsSchema.defString(ANIM)); }
     public static boolean eco(Context c) { return get(c).getBoolean(ECO, SettingsSchema.defBool(ECO)); }
+    public static String simAccounts(Context c) { return get(c).getString(SIM_ACCOUNTS, ""); }
     public static boolean simIcons(Context c) { return get(c).getBoolean(SIM_ICONS, false); }
     public static int color(Context c) { return get(c).getInt(COLOR, SettingsSchema.defInt(COLOR)); }
     public static boolean autoColor(Context c) { return get(c).getBoolean(AUTO_COLOR, SettingsSchema.defBool(AUTO_COLOR)); }
@@ -303,6 +317,9 @@ public final class Prefs
 
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
     public static boolean fpSpot(Context c) { return get(c).getBoolean(FP_SPOT, SettingsSchema.defBool(FP_SPOT)); }
+    public static boolean nowPlaying(Context c) { return get(c).getBoolean(NOW_PLAYING, SettingsSchema.defBool(NOW_PLAYING)); }
+    public static boolean chargeAnim(Context c) { return get(c).getBoolean(CHARGE_ANIM, SettingsSchema.defBool(CHARGE_ANIM)); }
+    public static int nowPlayingY(Context c) { return get(c).getInt(NOW_PLAYING_Y, SettingsSchema.defInt(NOW_PLAYING_Y)); }
     public static int fpSpotY(Context c) { return get(c).getInt(FP_SPOT_Y, SettingsSchema.defInt(FP_SPOT_Y)); }
     public static boolean clockAlways(Context c) { return get(c).getBoolean(CLOCK_ALWAYS, SettingsSchema.defBool(CLOCK_ALWAYS)); }
     public static String clockFace(Context c) { return get(c).getString(CLOCK_FACE, SettingsSchema.defString(CLOCK_FACE)); }
@@ -316,6 +333,28 @@ public final class Prefs
     public static String clockDateFont(Context c) { return get(c).getString(CLOCK_DATE_FONT, SettingsSchema.defString(CLOCK_DATE_FONT)); }
     public static String clockDateAlign(Context c) { return get(c).getString(CLOCK_DATE_ALIGN, SettingsSchema.defString(CLOCK_DATE_ALIGN)); }
     public static int clockDateOffsetDp(Context c) { return get(c).getInt(CLOCK_DATE_OFFSET_DP, SettingsSchema.defInt(CLOCK_DATE_OFFSET_DP)); }
+
+    /**
+     * Height of the clock by itself, or 0 when it follows the icons.
+     *
+     * "Match the Pixel clock" once set only the height of the icons, so the
+     * clock left its place as soon as those were moved. A clock that still
+     * has that size and distance goes back to the Pixel's height, once.
+     */
+    public static int clockYDp(Context c)
+    {
+        SharedPreferences p = get(c);
+        if (!p.contains(CLOCK_Y_DP) && FACE_CHUNKY.equals(clockFace(c)) && clockFaceSizeDp(c) == 275
+                && clockFaceWidth(c) == 30 && clockTimeOffsetDp(c) == 61)
+        {
+            p.edit().putInt(CLOCK_Y_DP, PIXEL_CLOCK_Y_DP).apply();
+            return PIXEL_CLOCK_Y_DP;
+        }
+        return p.getInt(CLOCK_Y_DP, SettingsSchema.defInt(CLOCK_Y_DP));
+    }
+
+    /** Measured on a Pixel 9. */
+    public static final int PIXEL_CLOCK_Y_DP = 262;
 
     /** Position and spacing only: colors, size, plate and the count settings
      *  are deliberately left alone by "reset position". */

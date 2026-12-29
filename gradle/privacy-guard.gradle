@@ -11,8 +11,14 @@
  * name). Everything else is refused by this task, which runs before every
  * compile:  ./gradlew :app:verifyNoMessageTextAccess
  *
- * Single exception: notificationobserver.java may read the large icon of a
+ * First exception: notificationobserver.java may read the large icon of a
  * priority conversation (an image, never text) for its avatar; see below.
+ *
+ * Second exception (owner's decision, Dec 2026): NowPlaying.java may read
+ * one title, that of the phone's own song recognition; see below.
+ *
+ * Network access (owner's decision, Dec 2026): only UpdateNet.java, only to
+ * fetch updates of the app from its GitHub release; see below.
  *
  * The checks are deliberately blunt. Adding a new notification field means
  * editing this file on purpose, which is exactly the review step that should
@@ -83,7 +89,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             [~/\blargeIcon\b/, 'the large icon is usually a contact photo'],
             [~/\bIcon\s*\.\s*TYPE_(?:BITMAP|URI|DATA)\b/, 'only resource-type icons are accepted'],
             [~/\b(?:MessagingStyle|NotificationCompat|RemoteInput)\b/, 'messaging/compat APIs expose message text'],
-            [~/\bandroid\s*\.\s*app\s*\.\s*Person\b/, 'Person carries names and addresses'],
+            [~/\bPerson\b/, 'Person carries names and addresses'],
             [~/\bgetCharSequence(?:Array|ArrayList)?\s*\(/, 'CharSequence values out of a bundle are text'],
     ]
 
@@ -94,6 +100,33 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             [~/\bgetLargeIcon\s*\(/, 'getLargeIcon()'],
             [~/\bloadDrawable\s*\(/, 'Icon.loadDrawable()'],
     ]
+
+    // The sender's photo (see PRIVACY.md): this file may open the messages of a
+    // priority chat and take the icon of a sender, nothing else.
+    def photoFile = 'ChatPhoto.java'
+    def photoKeys = ['android.messages', 'sender_person']
+    def photoCalls = [
+            [~/\bgetParcelableArray\s*\(/, 'getParcelableArray()'],
+            [~/\bgetParcelable\s*\(/, 'getParcelable()'],
+            [~/\bgetIcon\s*\(/, 'getIcon()'],
+    ]
+    def photoOther = ~/\.\s*(?!getParcelableArray\b|getParcelable\b|getIcon\b|length\b)\w+/
+
+    // Network access (see PRIVACY.md): one file, for updates of the app.
+    // Updater.kt names two exception types of java.net, nothing that connects.
+    def netFile = 'UpdateNet.java'
+    def network = ~/\b(?:URL|URLConnection|HttpURLConnection|HttpsURLConnection|Socket|SSLSocket|ServerSocket|DatagramSocket|SocketChannel|DatagramChannel|LocalSocket|InetAddress|WebView|DownloadManager|ConnectivityManager)\b|\bopenConnection\b|\bjava\s*\.\s*net\s*\.\s*(?!UnknownHostException|SocketTimeoutException|ConnectException)\w/
+
+    // The song title (see PRIVACY.md): this file may open one notification,
+    // after checking who posted it, and read one key, each exactly once.
+    def songFile = 'NowPlaying.java'
+    def songKey = 'android.title'
+    def songCalls = [
+            [~/\bgetNotification\s*\(\s*\)/, 'getNotification()'],
+            [~/\.\s*extras\s*\.\s*\w+/, 'a read from Notification.extras'],
+            [~/\bgetCharSequence\s*\(/, 'getCharSequence()'],
+    ]
+    def songCheck = ~/(?s)\bgetNotification\s*\(\s*\).*?!\s*isSource\s*\([^;{]*\{\s*return\s+false;\s*\}.*?\bgetCharSequence\s*\(/
 
     inputs.dir(srcRoot)
 
@@ -109,8 +142,46 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             def body = code.readLines().findAll { !it.trim().startsWith('import ') && !it.trim().startsWith('package ') }.join('\n')
             def where = { String what -> problems << ("${f.name}: " + what) }
 
+            boolean song = f.name == songFile
+            if (song)
+            {
+                songCalls.each { rule ->
+                    def m = rule[0].matcher(body)
+                    int count = 0
+                    while (m.find()) { count++ }
+                    if (count != 1) { where(rule[1] + ' must appear exactly once (the Now Playing song)') }
+                }
+                if (!songCheck.matcher(body).find()) { where('the title may be read only after isSource() accepted the notification') }
+                if (literals.count { it == songKey } != 1) { where('"' + songKey + '" must appear exactly once') }
+            }
+
+            boolean photo = f.name == photoFile
+            if (photo)
+            {
+                photoCalls.each { rule ->
+                    def m = rule[0].matcher(body)
+                    int count = 0
+                    while (m.find()) { count++ }
+                    if (count != 1) { where(rule[1] + ' must appear exactly once (the sender photo)') }
+                }
+                if (literals != photoKeys) { where('may name only ' + photoKeys.join(' and ')) }
+                if (photoOther.matcher(body).find()) { where('may take only the icon of a sender') }
+            }
+            else if (literals.contains('sender_person')) { where('only ' + photoFile + ' may open a message') }
+
             banned.each { rule ->
+                if (photo && rule[1].startsWith('Person')) { return }   // checked above
+                if (song && rule[1].startsWith('CharSequence')) { return }   // counted above
                 if (rule[0].matcher(body).find()) { where(rule[1]) }
+            }
+
+            if (f.name != netFile && network.matcher(body).find()) { where('only ' + netFile + ' may use the network') }
+            if (f.name == netFile)
+            {
+                // GitHub's release of this repository, and no input but the parsed versione.json
+                def urls = literals.findAll { it.contains('://') }
+                if (urls != ['https://github.com/samoggino/aod-JC/releases/download/app-latest/']) { where('may name only the release address') }
+                if (body =~ /\b(?:setRequestMethod|setDoOutput|getOutputStream|setRequestProperty|addRequestProperty|SharedPreferences|Prefs|NotificationItem|Context)\b/) { where('may only fetch, and send nothing') }
             }
 
             avatarCalls.each { rule ->
@@ -121,7 +192,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
                 if (count > 1) { where(rule[1] + ' may appear only once (priority-conversation avatar)') }
             }
 
-            if (f.name != boundary)
+            if (f.name != boundary && !song)
             {
                 if (body =~ /\.\s*extras\b/) { where('only ' + boundary + ' may open Notification.extras') }
                 if (body =~ /\bgetNotification\s*\(\s*\)/) { where('only ' + boundary + ' may call getNotification()') }
@@ -137,7 +208,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
                 def um = use.matcher(body)
                 while (um.find())
                 {
-                    if (!allowedBundleCalls.contains(um.group(1)))
+                    if (!allowedBundleCalls.contains(um.group(1)) && !(photo && um.group(1) == 'getParcelableArray'))
                     {
                         where('Bundle.' + um.group(1) + '() is not an allowed metadata read ' +
                                 '(allowed: ' + allowedBundleCalls.join(', ') + ')')
@@ -147,7 +218,8 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
 
             // no content key may even be named in a string
             literals.each { lit ->
-                if (lit.startsWith('android.') && !lit.startsWith('android.permission.') && !allowedKeys.contains(lit))
+                if (lit.startsWith('android.') && !lit.startsWith('android.permission.') && !allowedKeys.contains(lit)
+                        && !(song && lit == songKey) && !(photo && lit == photoKeys[0]))
                 {
                     where('"' + lit + '" is not an allowed notification key (allowed: ' + allowedKeys.join(', ') + ')')
                 }
@@ -172,7 +244,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             throw new GradleException('PRIVACY GUARD FAILED - notification content must never be read:\n  ' +
                     problems.unique().join('\n  ') + '\nSee PRIVACY.md.')
         }
-        logger.lifecycle('privacy guard: ' + checked + ' source files checked, no notification title or message text is read')
+        logger.lifecycle('privacy guard: ' + checked + ' source files checked, no message text is read, and no title but the Now Playing song')
     }
 }
 

@@ -61,9 +61,11 @@ public final class SettingsSchema
             b(Prefs.DOUBLE_TAP_WAKE, false), b(Prefs.CLEAR_ON_UNLOCK, false),
             b(Prefs.RELIGHT_RELOCK, true), b(Prefs.CANVAS_FALLBACK, false),
             b(Prefs.BLACKOUT_FULL, true), b(Prefs.SHOW_STOCK_AOD, false),
-            b(Prefs.STAY_ON_TOP, false),
+            b(Prefs.STAY_ON_TOP, false), b(Prefs.ICONS_ONLY, false),
             // 730: measured on a Pixel 9 (sensor center at 1770 of 2424 px)
             b(Prefs.FP_SPOT, true), i(Prefs.FP_SPOT_Y, 500, 950, 730),
+            b(Prefs.NOW_PLAYING, false), i(Prefs.NOW_PLAYING_Y, 700, 970, 900),
+            b(Prefs.CHARGE_ANIM, true),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),
@@ -124,7 +126,7 @@ public final class SettingsSchema
             // clock above the icons
             s(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE,
                     Prefs.CLOCK_NONE, Prefs.CLOCK_TIME, Prefs.CLOCK_TIME_DATE, Prefs.CLOCK_DATE),
-            b(Prefs.CLOCK_ALWAYS, false),
+            b(Prefs.CLOCK_ALWAYS, false), i(Prefs.CLOCK_Y_DP, 0, 600, 0),
             s(Prefs.CLOCK_FACE, Prefs.FACE_TEXT,
                     Prefs.FACE_TEXT, Prefs.FACE_CHUNKY, Prefs.FACE_ROUND,
                     Prefs.FACE_BUBBLE, Prefs.FACE_OUTLINE, Prefs.FACE_ANALOG),
@@ -153,7 +155,8 @@ public final class SettingsSchema
     /** Keys that exist in the store but are deliberately not part of a backup. */
     public static final String[] NOT_EXPORTED = {
             Prefs.ACCESS_SEEN, Prefs.SEEN_PKGS, Prefs.IGNORE_PERSISTENT, Prefs.BRIGHTNESS,
-            Prefs.SIM_ICONS   // test simulation, never restored
+            Prefs.ICONS_TILE,
+            Prefs.SIM_ACCOUNTS, Prefs.SIM_ICONS   // test simulation, never restored
     };
 
     /**

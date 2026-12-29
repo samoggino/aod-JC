@@ -11,9 +11,10 @@ import android.service.quicksettings.TileService;
  * Quick Settings tile: one tap switches AoD on or off (the same master
  * switch as the main screen, Prefs.ENABLED).
  *
- * Switching off also turns the accessibility service off (overlayservice
- * does that on its own). Switching on puts it back when the adb grant allows
- * it (AccessRestore); otherwise the app opens, so the user can enable it.
+ * The accessibility service stays enabled either way (overlayservice only
+ * takes its window down). Should it be missing when switching on, it is put
+ * back when the adb grant allows it (AccessRestore); otherwise the app opens,
+ * so the user can enable it.
  */
 public class AodTileService extends TileService
 {

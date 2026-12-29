@@ -1,5 +1,9 @@
 package com.zoffcc.applications.aod
 
+import java.util.Date
+import java.text.DateFormat
+import android.provider.Settings
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -117,8 +121,11 @@ interface UiActions {
     fun openAccessibility()
     fun requestBattery()
     fun autoEnable()
+    fun checkUpdate()
+    fun installUpdate()
     fun testLight()
     fun hideLight()
+    fun addIconsTile()
     fun pickApps(persistent: Boolean)
     fun exportSettings(otherFolder: Boolean)
     fun importSettings()
@@ -148,6 +155,7 @@ fun AodApp(
     store: PrefStore,
     perms: Perms,
     items: List<String>,
+    live: LiveNotifs,
     log: String,
     actions: UiActions,
     startPage: Page = Page.HOME,
@@ -157,7 +165,7 @@ fun AodApp(
     // the setting a search result pointed at, highlighted on its page
     var highlight by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = page != Page.HOME) { pageName = Page.HOME.name; highlight = null }
-    androidx.compose.runtime.CompositionLocalProvider(LocalNotifPkgs provides items.distinct()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalNotifs provides live) {
 
     AnimatedContent(
         targetState = page,
@@ -175,7 +183,7 @@ fun AodApp(
                 when (p) {
                     Page.STYLE -> StylePage(store)
                     Page.ICONS -> IconsPage(store)
-                    Page.POSITION -> PositionPage(store, items, actions)
+                    Page.POSITION -> PositionPage(store, actions)
                     Page.CLOCK -> ClockPage(store)
                     Page.WHEN -> WhenPage(store)
                     Page.APPS -> AppsPage(store, actions)
@@ -284,9 +292,10 @@ private fun HomeScreen(
             if (query.isNotBlank()) {
                 SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), openHit)
             } else {
+            UpdateCard(actions)
             SetupCard(perms, actions)
             MasterCard(store)
-            ModeCard(store)
+            ModeCard(store, actions)
             NowCard(store, items, actions)
             SectionLabel(stringResource(R.string.ui_settings))
             SettingsGroup(null) {
@@ -318,13 +327,62 @@ private fun HomeScreen(
                     )
                 }
             }
+            if (Updater.info == null) {
+                SettingsGroup(null) {
+                    ActionRow(
+                        title = stringResource(R.string.ui_upd_check),
+                        summary = if (Updater.step == Updater.Step.CHECKING) stringResource(R.string.ui_upd_checking)
+                        else Updater.message ?: stringResource(R.string.ui_upd_check_sum),
+                        enabled = Updater.step == Updater.Step.IDLE,
+                        onClick = actions::checkUpdate,
+                    )
+                }
+            }
             SmallCaption(
-                stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME, BuildConfig.GitHash),
+                stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME + "." + BuildConfig.VERSION_CODE, BuildConfig.GitHash),
                 Modifier
                     .fillMaxWidth()
                     .padding(24.dp),
             )
             }
+        }
+    }
+}
+
+/** On top of the home page, only while there is a new version. */
+@Composable
+private fun UpdateCard(actions: UiActions) {
+    val new = Updater.info ?: return
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Text(
+                stringResource(R.string.ui_upd_new, new.versionName + "." + new.versionCode),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (new.notes.isNotEmpty()) {
+                Text(new.notes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            }
+            val busy = when (Updater.step) {
+                Updater.Step.DOWNLOADING -> stringResource(R.string.ui_upd_downloading, Updater.percent)
+                Updater.Step.INSTALLING -> stringResource(R.string.ui_upd_installing)
+                else -> null
+            }
+            Text(
+                busy ?: Updater.message ?: stringResource(R.string.ui_upd_reopen),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Button(
+                onClick = actions::installUpdate,
+                enabled = Updater.step == Updater.Step.IDLE,
+                modifier = Modifier.align(Alignment.End).padding(top = 8.dp),
+            ) { Text(stringResource(R.string.ui_upd_install)) }
         }
     }
 }
@@ -424,9 +482,22 @@ private fun MasterCard(store: PrefStore) {
 
 /** The headline choice: keep the phone's own AOD visible, or cover it. */
 @Composable
-private fun ModeCard(store: PrefStore) {
+private fun ModeCard(store: PrefStore, actions: UiActions) {
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
     SettingsGroup(stringResource(R.string.ui_mode_title)) {
+        PrefSwitch(
+            store, Prefs.ICONS_ONLY,
+            stringResource(R.string.ui_icons_only),
+            stringResource(R.string.ui_icons_only_sum),
+            icon = Icons.Outlined.VisibilityOff,
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !store.bool(Prefs.ICONS_TILE)) {
+            FilledTonalButton(
+                onClick = actions::addIconsTile,
+                modifier = Modifier.padding(start = 56.dp, bottom = 12.dp),
+            ) { Text(stringResource(R.string.ui_icons_only_tile)) }
+        }
+        RowDivider()
         Row(
             Modifier
                 .fillMaxWidth()
@@ -472,7 +543,7 @@ private fun ModeCard(store: PrefStore) {
                     store.set(Prefs.STYLE, Prefs.STYLE_ICONS)
                 }
             }
-            if (store.string(Prefs.CLOCK_MODE) != Prefs.CLOCK_NONE) {
+            if (store.string(Prefs.CLOCK_MODE) != Prefs.CLOCK_NONE && !store.bool(Prefs.ICONS_ONLY)) {
                 FixRow(stringResource(R.string.ui_warn_two_clocks), stringResource(R.string.ui_warn_two_clocks_fix)) {
                     store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE)
                 }
@@ -523,13 +594,12 @@ private object PixelClock {
         Prefs.CLOCK_TIME_OFFSET_DP to 61,
         Prefs.CLOCK_DATE_OFFSET_DP to 12,
         Prefs.CLOCK_DATE_SIZE_DP to 16,
-        Prefs.ICON_OFFSET_Y_DP to 262,
+        Prefs.CLOCK_Y_DP to Prefs.PIXEL_CLOCK_Y_DP,
     )
     private val strings = listOf(
         Prefs.CLOCK_TIME_ALIGN to "center",
         Prefs.CLOCK_DATE_ALIGN to "center",
         Prefs.CLOCK_DATE_FONT to "medium",
-        Prefs.ICON_Y_ANCHOR to Prefs.ICON_Y_TOP,
     )
 
     fun applied(store: PrefStore) = store.bool(Prefs.BLACKOUT_FULL) &&
@@ -556,6 +626,15 @@ private fun FixRow(
     }
 }
 
+/** On pages whose settings "icons only" leaves without effect. */
+@Composable
+private fun IconsOnlyNote(store: PrefStore) {
+    if (!store.bool(Prefs.ICONS_ONLY)) return
+    FixRow(stringResource(R.string.ui_icons_only_note), stringResource(R.string.ui_icons_only_off)) {
+        store.set(Prefs.ICONS_ONLY, false)
+    }
+}
+
 @Composable
 private fun ModeOption(
     store: PrefStore,
@@ -577,8 +656,8 @@ private fun ModeOption(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // fixed size: the cards measure their height before the miniature does
-        Box(Modifier.size(96.dp, 96.dp * (PHONE_H / PHONE_W))) {
-            PhonePreview(PreviewState.from(store, stockAod = stockMode), Modifier.fillMaxWidth())
+        Box(Modifier.size(128.dp, 128.dp / panelRatio(LocalContext.current))) {
+            PhonePreview(store, Modifier.fillMaxWidth(), stockAod = stockMode)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -653,6 +732,7 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
             onChange = { store.set(Prefs.SIM_ICONS, it) },
             icon = Icons.Outlined.Science,
         )
+        if (store.let { it.tick; Prefs.simIcons(ctx) }) SimAccountsRow(store)
     }
     val pkg = colorFor
     if (pkg != null) {
@@ -665,6 +745,49 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
                 colorFor = null
             },
             onDismiss = { colorFor = null },
+        )
+    }
+}
+
+/** Test only: which X accounts the simulation shows as priority chats. */
+@Composable
+private fun SimAccountsRow(store: PrefStore) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val names = SimAccounts.parse(store.string(Prefs.SIM_ACCOUNTS))
+    ActionRow(
+        stringResource(R.string.ui_sim_x),
+        when {
+            names.isEmpty() -> stringResource(R.string.ui_sim_x_none)
+            store.bool(Prefs.ICON_PRIORITY_CONVO) -> names.joinToString { "@$it" }
+            else -> stringResource(R.string.ui_sim_x_merged, names.joinToString { "@$it" })
+        },
+    ) { editing = true }
+    if (editing) {
+        var text by rememberSaveable { mutableStateOf(names.joinToString { "@$it" }) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.ui_sim_x)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.ui_sim_x_text))
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        singleLine = true,
+                        placeholder = { Text("@nasa, @android") },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.set(Prefs.SIM_ACCOUNTS, SimAccounts.parse(text).joinToString(","))
+                    editing = false
+                }) { Text(stringResource(R.string.ui_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = false }) { Text(stringResource(R.string.ui_cancel)) }
+            },
         )
     }
 }
@@ -749,7 +872,8 @@ private fun StylePage(store: PrefStore) {
 }
 
 @Composable
-private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
+private fun PreviewHeader(store: PrefStore, chargeSample: Boolean = false) {
+    var sample by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -757,9 +881,12 @@ private fun PreviewHeader(store: PrefStore, pkgs: List<String> = emptyList()) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.width(180.dp)) {
-            PhonePreview(PreviewState.from(store), Modifier.fillMaxWidth(), pkgs.ifEmpty { LocalNotifPkgs.current })
+            PhonePreview(store, Modifier.fillMaxWidth(), sample = true, chargeSample = chargeSample) { sample = it }
         }
-        SmallCaption(stringResource(R.string.ui_preview_hint), Modifier.padding(top = 6.dp))
+        SmallCaption(
+            stringResource(if (sample) R.string.ui_preview_sample else R.string.ui_preview_hint),
+            Modifier.padding(top = 6.dp),
+        )
     }
 }
 
@@ -792,7 +919,9 @@ private fun IconsPage(store: PrefStore) {
         RowDivider()
         IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
             label = { stringResource(R.string.ui_offset_y, it) },
-            summary = stringResource(R.string.ui_offset_y_sum))
+            summary = stringResource(
+                if (!store.bool(Prefs.SHOW_STOCK_AOD) && store.int(Prefs.CLOCK_Y_DP) > 0) R.string.ui_offset_y_own_sum
+                else R.string.ui_offset_y_sum))
         // the clock keeps its place at the top of the group, so its distance
         // from the icons moves just the icons (not so from the bottom edge)
         if (!store.bool(Prefs.SHOW_STOCK_AOD) && ClockMath.showTime(store.string(Prefs.CLOCK_MODE)) &&
@@ -869,8 +998,8 @@ private fun IconsPage(store: PrefStore) {
 // ---- position ------------------------------------------------------------------
 
 @Composable
-private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActions) {
-    PreviewHeader(store, items.distinct())
+private fun PositionPage(store: PrefStore, actions: UiActions) {
+    PreviewHeader(store)
     SettingsGroup(stringResource(R.string.ui_g_horizontal)) {
         PrefSwitch(store, Prefs.ICON_CENTER_H, stringResource(R.string.ui_center_h),
             stringResource(R.string.ui_center_h_sum))
@@ -907,10 +1036,57 @@ private fun PositionPage(store: PrefStore, items: List<String>, actions: UiActio
 
 // ---- clock ---------------------------------------------------------------------
 
+/** The song, and whether the phone's notification reaches the app at all. */
+@Composable
+private fun NowPlayingGroup(store: PrefStore, stock: Boolean) {
+    store.tick      // a notification may have arrived
+    val ctx = LocalContext.current
+    // elsewhere the phone's own line is visible already
+    val usable = !stock && store.bool(Prefs.BLACKOUT_FULL)
+    SettingsGroup(null) {
+        PrefSwitch(store, Prefs.NOW_PLAYING, stringResource(R.string.ui_now_playing),
+            stringResource(if (usable) R.string.ui_now_playing_sum else R.string.ui_now_playing_phone),
+            enabled = usable)
+        if (!usable || !store.bool(Prefs.NOW_PLAYING)) return@SettingsGroup
+        RowDivider()
+        IntPrefSlider(store, Prefs.NOW_PLAYING_Y, 700, 970, step = 5,
+            label = { stringResource(R.string.ui_now_playing_y, it / 10f) },
+            summary = stringResource(R.string.ui_now_playing_y_sum))
+        RowDivider()
+        if (store.bool(Prefs.ICONS_ONLY)) NoteRow(stringResource(R.string.ui_now_playing_hidden))
+        val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(NowPlaying.seenAt))
+        NoteRow(
+            when {
+                NowPlaying.seenAt == 0L -> stringResource(R.string.ui_now_playing_none)
+                NowPlaying.seenSong -> stringResource(R.string.ui_now_playing_got, at)
+                else -> stringResource(R.string.ui_now_playing_other, at, NowPlaying.seenChannel)
+            },
+        )
+        if (!NowPlaying.seenSong) {
+            ActionRow(stringResource(R.string.ui_now_playing_open), stringResource(R.string.ui_now_playing_open_sum)) {
+                openQuietly(ctx, ctx.packageManager.getLaunchIntentForPackage(NowPlaying.PKG_APP))
+            }
+            ActionRow(stringResource(R.string.ui_now_playing_system), stringResource(R.string.ui_now_playing_system_sum)) {
+                openQuietly(ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, NowPlaying.PKG_SYSTEM))
+            }
+        }
+    }
+}
+
+private fun openQuietly(ctx: android.content.Context, intent: Intent?) {
+    try {
+        ctx.startActivity(intent!!)
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(ctx, R.string.ui_now_playing_missing, android.widget.Toast.LENGTH_LONG).show()
+    }
+}
+
 @Composable
 private fun ClockPage(store: PrefStore) {
     val mode = store.string(Prefs.CLOCK_MODE)
     val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+    IconsOnlyNote(store)
     SettingsGroup(null, note = if (stock) stringResource(R.string.ui_clock_stock_note) else null) {
         PrefChoice(
             store, Prefs.CLOCK_MODE, stringResource(R.string.ui_clock_mode),
@@ -932,13 +1108,29 @@ private fun ClockPage(store: PrefStore) {
             )
         }
     }
+    if (!stock) {
+        SettingsGroup(null) {
+            PrefSwitch(store, Prefs.CHARGE_ANIM, stringResource(R.string.ui_charge),
+                stringResource(R.string.ui_charge_sum))
+        }
+    }
+    NowPlayingGroup(store, stock)
     // right above the styles, so a choice and its effect are seen together
-    PreviewHeader(store)
+    PreviewHeader(store, chargeSample = true)
     if (stock) return
     val fontVals = listOf("normal", "light", "medium", "condensed", "serif", "monospace",
         "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette")
     val fontNames = stringArrayResource(R.array.clock_font_entries)
     val fonts = fontVals.mapIndexed { i, v -> Choice(v, fontNames.getOrElse(i) { v }) }
+    if (mode != Prefs.CLOCK_NONE) {
+        SettingsGroup(null) {
+            IntPrefSlider(store, Prefs.CLOCK_Y_DP, 0, 600, step = 2,
+                label = {
+                    if (it == 0) stringResource(R.string.ui_clock_y_auto) else stringResource(R.string.ui_clock_y, it)
+                },
+                summary = stringResource(R.string.ui_clock_y_sum))
+        }
+    }
     val aligns = listOf(
         Choice("left", stringResource(R.string.ui_align_left)),
         Choice("center", stringResource(R.string.ui_align_center)),
@@ -1308,6 +1500,7 @@ private fun BackupPage(actions: UiActions) {
 
 @Composable
 private fun AdvancedPage(store: PrefStore, log: String) {
+    IconsOnlyNote(store)
     SettingsGroup(null) {
         val canvas = store.bool(Prefs.CANVAS_FALLBACK)
         val stock = store.bool(Prefs.SHOW_STOCK_AOD)
@@ -1355,9 +1548,9 @@ private fun AdvancedPage(store: PrefStore, log: String) {
 /** Every label and explanation of each page, for the settings search. */
 private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.STYLE to listOf(R.string.ui_g_style, R.string.ui_style, R.string.ui_style_icons, R.string.ui_style_icons_sum, R.string.ui_style_ring, R.string.ui_style_ring_sum, R.string.ui_style_edge, R.string.ui_style_edge_sum, R.string.ui_style_dot, R.string.ui_style_dot_sum, R.string.ui_g_color, R.string.ui_auto_color, R.string.ui_auto_color_sum, R.string.ui_fixed_color, R.string.ui_fixed_color_sum, R.string.ui_g_anim, R.string.ui_g_anim_sum, R.string.ui_anim, R.string.ui_anim_pulse, R.string.ui_anim_rotate, R.string.ui_anim_flash, R.string.ui_anim_steady, R.string.ui_speed, R.string.ui_stroke, R.string.ui_eco, R.string.ui_eco_sum),
-    Page.ICONS to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
+    Page.ICONS to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_offset_y_own_sum, R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
     Page.POSITION to listOf(R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),
-    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
+    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_clock_y, R.string.ui_clock_y_sum, R.string.ui_charge, R.string.ui_charge_sum, R.string.ui_now_playing, R.string.ui_now_playing_sum, R.string.ui_now_playing_y, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
     Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
     Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_choose_apps_all_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps, R.string.ui_takeover_limit, R.string.ui_takeover_limit_sum),
     Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_icon_vis_own, R.string.ui_icon_vis_own_sum, R.string.ui_icon_vis, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min, R.string.ui_shift_30s, R.string.ui_shift_30s_sum),

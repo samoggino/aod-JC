@@ -71,9 +71,10 @@ public class GlowRendererView extends View
     private int sweepColor = 0;
     private final android.graphics.Matrix sweepMatrix = new android.graphics.Matrix();
 
-    // No notification text is drawn here, or anywhere else in the app: the
+    // No message text is drawn here, or anywhere else in the app: the
     // renderer only ever sees app icons, numbers and -- when the user asks
-    // for it -- the current time and date. See PRIVACY.md.
+    // for it -- the current time and date and the song of Now Playing. See
+    // PRIVACY.md.
 
     // App icons: ready-made bitmaps, laid out once, blitted without any
     // animation. This is the "no LED, no blinking" style.
@@ -115,6 +116,34 @@ public class GlowRendererView extends View
     private boolean fpSpot = false;
     private float fpCenterY = 0f;   // fraction of the panel height
 
+    // The song the phone recognised, set like on the Pixel's lock screen
+    // (measured there): song above artist, a note on the left. Each line is cut to the panel width when it
+    // is set, moved off the icons and the fingerprint symbol when drawn.
+    private static final float SONG_SP = 14f;
+    private static final float SONG_LINE = 1.36f;   // line distance, times the text size
+    private static final float SONG_CAP = 0.72f;    // height of a capital, times the text size
+    private static final float SONG_ICON_W_DP = 21f;
+    private static final float SONG_ICON_H_DP = 20f;
+    private static final float SONG_ICON_GAP_DP = 15.5f;
+    private String song = null;         // as given
+    private String songLine = null;     // as drawn
+    private String artistLine = null;
+    private float songCenterY = 0f;     // fraction of the panel height
+    private android.graphics.drawable.Drawable songIcon = null;
+    private final Paint songPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint artistPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    // The battery above the clock while charging, or null. The only thing
+    // that moves next to the icons and the clock.
+    private static final float CHARGE_GAP_DP = 14f;
+    private static final long CHARGE_FRAME_MS = 33L;
+    private AodScene.Charge charge = null;
+    private ChargeArt chargeArt = null;
+    private static final float CHARGE_MIN_SCALE = 0.5f;     // smaller is hard to read
+    private float chargeTop = 0f;
+    private float chargeCx = 0f;
+    private float chargeScale = 1f;
+
     // Clock above the icons: pre-formatted strings, drawn only while icons
     // are visible, refreshed once per minute. An idle black panel gets no
     // timer and no redraws at all.
@@ -150,6 +179,12 @@ public class GlowRendererView extends View
         countDescent = fm.descent;
         timePaint.setColor(0xFFF2F2F2);
         datePaint.setColor(0xFFF2F2F2);
+        songPaint.setColor(0xFFF2F2F2);
+        songPaint.setTextSize(SONG_SP * getResources().getDisplayMetrics().scaledDensity);
+        artistPaint.setColor(0xFFF2F2F2);
+        artistPaint.setTextSize(songPaint.getTextSize());
+        songPaint.setLetterSpacing(0.016f);
+        artistPaint.setLetterSpacing(0.016f);
     }
 
     // ---- configuration ----------------------------------------------------
@@ -181,6 +216,7 @@ public class GlowRendererView extends View
         buildFace();   // its size is limited by the panel width
         rebuildPaths();
         layoutIcons();
+        layoutSong();
         invalidate();
     }
 
@@ -369,6 +405,210 @@ public class GlowRendererView extends View
         fpIcon.draw(canvas);
     }
 
+    /** The battery on its charger, or null for none. */
+    public void setCharge(AodScene.Charge c)
+    {
+        if (c == null ? charge == null : c.same(charge)) { return; }
+        charge = c;
+        if (c != null)
+        {
+            if (chargeArt == null) { chargeArt = new ChargeArt(getResources().getDisplayMetrics().density); }
+            chargeArt.setLevel(c.pct);
+        }
+        removeCallbacks(chargeTick);
+        layoutIcons();
+        invalidate();
+    }
+
+    private final Runnable chargeTick = this::invalidate;
+
+    /** Top of the highest clock line, or where it would be. */
+    private float clockTop(float base, float density)
+    {
+        float margin = 16f * density;
+        float top = base;
+        if (clockCfg.showTime)
+        {
+            top = Math.min(top, ClockMath.topY(base, clockCfg.timeOffsetPx, timeH(), margin));
+        }
+        if (clockCfg.showDate)
+        {
+            top = Math.min(top, ClockMath.topY(base, clockCfg.dateOffsetPx, dateAscent + dateDescent, margin));
+        }
+        return top;
+    }
+
+    /**
+     * Right above the clock, or above where it would be, so that the battery
+     * does not jump when the clock comes and goes. The clock and the icons
+     * never move for it: with little room below the camera the battery gets
+     * smaller, with less than that it goes beside the camera.
+     */
+    private void placeCharge(float base, float density)
+    {
+        if (charge == null) { return; }
+        float full = ChargeArt.HEIGHT_DP * density;
+        float below = clockTop(base, density);
+        chargeCx = screenW / 2f;
+        chargeScale = Math.min(1f, (below - camera.bottom) / (full + (CHARGE_GAP_DP + 8f) * density));
+        if (chargeScale >= CHARGE_MIN_SCALE)
+        {
+            chargeTop = below - (CHARGE_GAP_DP * density + full) * chargeScale;
+        }
+        else
+        {
+            // the wider side of the camera, balls included
+            boolean right = screenW - camera.right >= camera.left;
+            float side = right ? screenW - camera.right : camera.left;
+            chargeScale = Math.max(0.1f, Math.min(1f, Math.min(below / (full + 8f * density),
+                    side / (2f * chargeArt.halfWidth() + 16f * density))));
+            chargeCx = right ? camera.right + side / 2f : side / 2f;
+            chargeTop = Math.min(Math.max(0f, camera.exactCenterY() - full * chargeScale / 2f),
+                    below - (full + 4f * density) * chargeScale);
+        }
+        if (fpSpot)
+        {
+            float h = chargeH();
+            float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
+            float cy = screenH * fpCenterY;
+            if (chargeTop < cy + half && chargeTop + h > cy - half) { chargeTop = cy - half - h; }
+        }
+    }
+
+    private float chargeH()
+    {
+        return ChargeArt.HEIGHT_DP * getResources().getDisplayMetrics().density * chargeScale;
+    }
+
+    /** Only on the black field, never next to an animated light. */
+    private void drawCharge(Canvas canvas)
+    {
+        if (charge == null || transparentOff || elementVisibility <= 0f) { return; }
+        if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
+        float cx = chargeCx + shiftX;
+        float cy = chargeTop + chargeH() / 2f + shiftY;
+        float half = chargeArt.halfWidth();
+        canvas.save();
+        canvas.scale(chargeScale, chargeScale, cx, cy);
+        int save = elementVisibility >= 1f ? canvas.save()
+                : canvas.saveLayerAlpha(cx - half, cy - chargeArt.height(), cx + half, cy + chargeArt.height(),
+                        Math.round(255 * elementVisibility));
+        chargeArt.draw(canvas, cx, cy, charge.flowing, SystemClock.elapsedRealtime());
+        canvas.restoreToCount(save);
+        canvas.restore();
+        if (charge.flowing)
+        {
+            removeCallbacks(chargeTick);
+            postDelayed(chargeTick, eco ? 66L : CHARGE_FRAME_MS);
+        }
+    }
+
+    /** Show the recognised song, centered at this fraction of the height, or
+     *  nothing for null. */
+    public void setNowPlaying(String text, float centerY)
+    {
+        if (java.util.Objects.equals(song, text) && songCenterY == centerY) { return; }
+        song = text;
+        songCenterY = centerY;
+        if (text != null && songIcon == null)
+        {
+            songIcon = getContext().getDrawable(R.drawable.ic_music_note);
+            songPaint.setTypeface(ClockLayout.songTypeface(getContext(), 800));
+            artistPaint.setTypeface(ClockLayout.songTypeface(getContext(), 500));
+        }
+        layoutSong();
+        invalidate();
+    }
+
+    private void layoutSong()
+    {
+        songLine = null;
+        artistLine = null;
+        if (song == null) { return; }
+        String[] parts = SongText.split(getContext(), song);
+        float room = screenW - (48f + SONG_ICON_W_DP + SONG_ICON_GAP_DP)
+                * getResources().getDisplayMetrics().density;
+        songLine = cut(parts[0], songPaint, room);
+        if (parts[1] != null) { artistLine = cut(parts[1], artistPaint, room); }
+    }
+
+    private static String cut(String text, Paint p, float room)
+    {
+        if (p.measureText(text) <= room) { return text; }
+        int fits = p.breakText(text, true, room - p.measureText("\u2026"), null);
+        return text.substring(0, fits).trim() + "\u2026";
+    }
+
+    /** Only on the black field, never next to an animated light. */
+    private void drawSong(Canvas canvas)
+    {
+        if (songLine == null || songIcon == null || transparentOff || elementVisibility <= 0f) { return; }
+        if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
+        float density = getResources().getDisplayMetrics().density;
+        float size = songPaint.getTextSize();
+        float textH = SONG_CAP * size + (artistLine != null ? SONG_LINE * size : 0f);
+        float h = Math.max(textH, SONG_ICON_H_DP * density);
+        float gap = 8f * density;
+        float margin = 16f * density;
+        float top = screenH * songCenterY - h / 2f;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            float asked = top;
+            top = clearOfIcons(top, h, gap, margin);
+            top = clearOfFingerprint(top, h, density, margin);
+            if (Float.isNaN(top)) { return; }       // no room left
+            if (charge != null)
+            {
+                top = IconMath.clearOf(top, h, chargeTop - gap, chargeTop + chargeH() + gap,
+                        margin, screenH - margin);
+            }
+            if (Float.isNaN(top)) { return; }
+            if (top == asked) { break; }
+            if (pass == 1) { return; }              // pushed back and forth
+        }
+        float textX = (SONG_ICON_W_DP + SONG_ICON_GAP_DP) * density;
+        float textW = songPaint.measureText(songLine);
+        if (artistLine != null) { textW = Math.max(textW, artistPaint.measureText(artistLine)); }
+        float x = (screenW - textX - textW) / 2f + shiftX;
+        float cy = top + h / 2f + shiftY;
+        int alpha = Math.round(255 * elementVisibility);
+        int left = Math.round(x);
+        int iconTopPx = Math.round(cy - SONG_ICON_H_DP * density / 2f);
+        songIcon.setBounds(left, iconTopPx, left + Math.round(SONG_ICON_W_DP * density),
+                iconTopPx + Math.round(SONG_ICON_H_DP * density));
+        songIcon.setAlpha(alpha);
+        songIcon.draw(canvas);
+        float base = cy - textH / 2f + SONG_CAP * size;
+        songPaint.setAlpha(alpha);
+        canvas.drawText(songLine, x + textX, base, songPaint);
+        if (artistLine != null)
+        {
+            artistPaint.setAlpha(alpha);
+            canvas.drawText(artistLine, x + textX, base + SONG_LINE * size, artistPaint);
+        }
+    }
+
+    /** Below or above the clock, the icons and the battery dot. */
+    private float clearOfIcons(float top, float h, float gap, float margin)
+    {
+        boolean clock = !clockCfg.hidden && (clockCfg.showTime || clockCfg.showDate)
+                && (iconCount > 0 || clockAlone);
+        if (!running || (iconCount <= 0 && !clock && batteryDot == 0)) { return top; }
+        float from = iconTop;
+        if (clock) { from = Math.min(from, clockBase - clockAboveH()); }
+        float to = Math.max(iconTop, iconsBottom);
+        if (batteryDot != 0) { to = Math.max(to, dotCy + dotR); }
+        return IconMath.clearOf(top, h, from - gap, to + gap, margin, screenH - margin);
+    }
+
+    private float clearOfFingerprint(float top, float h, float density, float margin)
+    {
+        if (!fpSpot || fpCovered) { return top; }
+        float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
+        float cy = screenH * fpCenterY;
+        return IconMath.clearOf(top, h, cy - half, cy + half, margin, screenH - margin);
+    }
+
     /** Draw the clock even while there is no icon. Reset by clearIcons. */
     public void setClockAlone(boolean on)
     {
@@ -436,7 +676,7 @@ public class GlowRendererView extends View
      */
     public void refreshClock()
     {
-        if (!running || (icons == null && !clockAlone) || (!clockCfg.showTime && !clockCfg.showDate)) { return; }
+        if (clockCfg.hidden || !running || (icons == null && !clockAlone) || (!clockCfg.showTime && !clockCfg.showDate)) { return; }
         formatClockTexts();
         invalidate();
     }
@@ -468,7 +708,7 @@ public class GlowRendererView extends View
     /** Time and date above the icon block, drifting with it against burn-in. */
     private void drawClock(Canvas canvas)
     {
-        if (iconCount <= 0 && !clockAlone) { return; }
+        if (clockCfg.hidden || (iconCount <= 0 && !clockAlone)) { return; }
         float density = getResources().getDisplayMetrics().density;
         float margin = 16f * density;
         if (clockFace != null && timeText != null)
@@ -512,8 +752,11 @@ public class GlowRendererView extends View
         {
             // nothing but the clock and/or the battery dot: both sit where
             // they would with one row of icons
-            iconTop = iconTopFor(clockAlone ? iconPx : 0f, density, clockAlone ? clockAboveH() : 0f);
-            clockBase = iconTop;
+            iconTop = clearOfClock(iconTopFor(clockAlone ? iconPx : 0f, density, clockAlone ? clockAboveH() : 0f),
+                    clockAlone ? iconPx : 0f);
+            // where it is, or would be
+            clockBase = clockBaseFor(iconTopFor(iconPx, density, clockAboveH()), density);
+            placeCharge(clockBase, density);
             if (batteryDot != 0) { placeBatteryDot(iconTop, 0f, density); }
             return;
         }
@@ -534,20 +777,21 @@ public class GlowRendererView extends View
         // the shared vertical offset marks the top of the whole group: when
         // the clock is on, lower the icons so the top clock line lands there
         float clockAboveH = clockAboveH();
-        float top = iconTopFor(blockH, density, clockAboveH);
+        float top = clearOfClock(iconTopFor(blockH, density, clockAboveH), blockH);
         float limit = (iconCfg.clipToBlackout ? screenH * blackoutFraction : screenH) - margin;
         int fit = IconMath.rowsThatFit(top, limit, cellH, iconRowGap);
         if (rows > fit)
         {
             rows = fit;
             blockH = rows * cellH + (rows - 1) * iconRowGap;
-            top = iconTopFor(blockH, density, clockAboveH);
+            top = clearOfClock(iconTopFor(blockH, density, clockAboveH), blockH);
         }
 
         iconCols = cols;
         iconRows = rows;
         iconCount = Math.min(icons.size(), rows * cols);
-        clockBase = top;
+        clockBase = clockBaseFor(top, density);
+        placeCharge(clockBase, density);
         if (fpSpot)
         {
             float rowW = Math.min(cols, icons.size()) * (iconPx + iconGap) - iconGap;
@@ -572,6 +816,37 @@ public class GlowRendererView extends View
             float fullRowW = cols * iconPx + (cols - 1) * iconGap;
             placeBatteryDot(iconsBottom + 8f * density, fullRowW, density);
         }
+    }
+
+    /** The clock stays at a height of its own, whatever the icons do. */
+    private boolean clockOwnY() { return clockCfg.yPx > 0f && clockAboveH() > 0f; }
+
+    /** Icons that would cover a clock with its own height go below it. */
+    private float clearOfClock(float top, float blockH)
+    {
+        if (!clockOwnY()) { return top; }
+        float below = clockCfg.yPx + clockAboveH();
+        if (top >= below || top + blockH <= clockCfg.yPx) { return top; }
+        return Math.max(0f, Math.min(below, screenH - blockH));
+    }
+
+    /**
+     * The line the clock stands on: from its own height, or the top of the
+     * icons. With the icons low on the screen the latter would put a centered
+     * clock on the fingerprint symbol: it stays above that.
+     */
+    private float clockBaseFor(float iconsTop, float density)
+    {
+        float above = clockAboveH();
+        if (clockOwnY()) { return Math.min(screenH, clockCfg.yPx + above); }
+        boolean centered = (clockCfg.showTime && "center".equals(clockCfg.timeAlign))
+                || (clockCfg.showDate && "center".equals(clockCfg.dateAlign));
+        if (!fpSpot || above <= 0f || !centered) { return iconsTop; }
+        float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
+        float cy = screenH * fpCenterY;
+        if (iconsTop <= cy - half || iconsTop - above >= cy + half) { return iconsTop; }
+        float up = cy - half;
+        return up - above >= camera.bottom + 8f * density ? up : iconsTop;
     }
 
     private float clockAboveH()
@@ -742,6 +1017,8 @@ public class GlowRendererView extends View
                 canvas.drawRect(0f, 0f, screenW, screenH * blackoutFraction, blackPaint);
             }
             drawFingerprintSpot(canvas);
+            drawSong(canvas);
+            drawCharge(canvas);
             if (running && (icons != null || batteryDot != 0 || clockAlone)) { drawItems(canvas); }
         }
         else if (running && (icons != null || batteryDot != 0) && iconCfg.overUi)

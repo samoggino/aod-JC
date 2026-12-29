@@ -4,8 +4,10 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
 
-    <!-- Quick Settings tile: the launcher's ring and dot, monochrome. -->
-    <path android:pathData="M6.5,12 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" android:fillColor="#00000000"
-        android:strokeWidth="1.8" android:strokeColor="#FFFFFFFF" />
-    <path android:pathData="M15.2,7.6 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" android:fillColor="#FFFFFFFF" />
+    <!-- Quick Settings tile: a plain clock, monochrome. -->
+    <path android:pathData="M3.5,12 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0" android:fillColor="#00000000"
+        android:strokeWidth="2" android:strokeColor="#FFFFFFFF" />
+    <path android:pathData="M12,7 V12 L15.5,14" android:fillColor="#00000000"
+        android:strokeWidth="2" android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>
