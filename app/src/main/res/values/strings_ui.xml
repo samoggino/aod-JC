@@ -247,8 +247,8 @@
     <string name="ui_interval_on">On for %1$d s</string>
     <string name="ui_interval_off">Off for %1$d s</string>
     <string name="ui_g_burnin">Burn-in protection</string>
-    <string name="ui_shift">Move the icons slightly</string>
-    <string name="ui_shift_sum">A tiny jump now and then, so no pixel stays lit for long</string>
+    <string name="ui_shift">Move everything slightly</string>
+    <string name="ui_shift_sum">Clock, icons, battery, fingerprint and song make a small hop now and then, so no pixel stays lit for long</string>
     <string name="ui_shift_30s">Every 30 s</string>
     <string name="ui_shift_30s_sum">Uses more battery. Turn off battery optimization for AoD, or Android may delay the moves and the clock.</string>
     <string name="ui_shift_min">Every %1$d min</string>

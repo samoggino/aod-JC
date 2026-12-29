@@ -247,8 +247,8 @@
     <string name="ui_interval_on">Accesa per %1$d s</string>
     <string name="ui_interval_off">Spenta per %1$d s</string>
     <string name="ui_g_burnin">Protezione burn-in</string>
-    <string name="ui_shift">Sposta di poco le icone</string>
-    <string name="ui_shift_sum">Un piccolo salto ogni tanto, cos\u00ec nessun pixel resta acceso a lungo</string>
+    <string name="ui_shift">Sposta di poco tutto</string>
+    <string name="ui_shift_sum">Orologio, icone, batteria, impronta e brano fanno un piccolo salto ogni tanto, cos\u00ec nessun pixel resta acceso a lungo</string>
     <string name="ui_shift_30s">Ogni 30 s</string>
     <string name="ui_shift_30s_sum">Consuma di pi\u00f9. Disattiva l\'ottimizzazione batteria per AoD, altrimenti Android pu\u00f2 ritardare spostamenti e orologio.</string>
     <string name="ui_shift_min">Ogni %1$d min</string>

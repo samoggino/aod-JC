@@ -285,6 +285,79 @@ public class ChargeTest
         idle(500);
     }
 
+    /** Burn-in: the small move reaches every item, each one alone here. */
+    @Test
+    public void everyItemMoves()
+    {
+        float d = c.getResources().getDisplayMetrics().density;
+        Bitmap icon = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+        icon.eraseColor(Color.WHITE);
+        IconLayout l = new IconLayout();
+        l.sizePx = 120;
+        l.centerH = true;
+        l.count = false;
+        l.yAnchor = Prefs.ICON_Y_TOP;
+        l.offsetYPx = 900;
+        ClockLayout clock = new ClockLayout();
+        clock.showTime = true;
+        clock.yPx = 262 * d;
+        ClockLayout large = new ClockLayout();
+        large.showTime = true;
+        large.showDate = true;
+        large.face = Prefs.FACE_CHUNKY;
+        large.faceSizePx = 275 * d;
+        large.yPx = 262 * d;
+        for (String item : new String[]{"battery", "fingerprint", "song", "icon", "clock", "large clock"})
+        {
+            GlowRendererView v = view();
+            if ("battery".equals(item)) { v.setCharge(new AodScene.Charge(100, false)); }
+            if ("fingerprint".equals(item)) { v.setFingerprintSpot(true, 0.73f); }
+            if ("song".equals(item)) { v.setNowPlaying("Song by Artist", 0.9f); }
+            if ("icon".equals(item))
+            {
+                v.setIcons(Collections.singletonList(icon), new int[]{1}, l);
+                v.start();
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
+            }
+            if (item.endsWith("clock"))
+            {
+                v.setClock("clock".equals(item) ? clock : large);
+                v.showClockOnly(l);
+            }
+            Rect a = lit(draw(v), false);
+            v.setShift(2 * d, -2 * d);
+            Rect b = lit(draw(v), false);
+            assertNotNull(item, a);
+            assertEquals(item, a.left + 2 * d, b.left, 1.5f);
+            assertEquals(item, a.top - 2 * d, b.top, 1.5f);
+        }
+    }
+
+    /** Burn-in: the battery makes the same small moves as the clock. */
+    @Test
+    public void theBatteryMovesAgainstBurnIn() throws Exception
+    {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true);
+        shadowOf((android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE)).setKeyguardLocked(true);
+        Prefs.get(c).edit().clear().putBoolean(Prefs.FP_SPOT, false).commit();
+        plug(battery(1, BatteryManager.BATTERY_STATUS_FULL, 100));      // no balls: a still image
+        overlayservice service = Robolectric.buildService(overlayservice.class).create().get();
+        service.onServiceConnected();
+        idle(1000);
+        c.sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
+        idle(5000);
+        GlowRendererView v = (GlowRendererView) field(service, "view");
+        java.util.Set<String> places = new java.util.HashSet<>();
+        for (int i = 0; i < 5; i++)
+        {
+            Rect r = lit(draw(v), true);
+            places.add(r.left + "," + r.top);
+            c.sendBroadcast(new Intent("com.zoffcc.applications.aod.ALARM_DRIFT").setPackage(c.getPackageName()));
+            idle(500);
+        }
+        assertEquals("" + places, 5, places.size());
+    }
+
     @Test
     public void followsTheChargerOnTheDarkScreen() throws Exception
     {
