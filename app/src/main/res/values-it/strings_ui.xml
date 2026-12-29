@@ -175,6 +175,10 @@
     <string name="ui_face_outline">Contorno</string>
     <string name="ui_face_analog">Analogico</string>
     <string name="ui_face_width">Larghezza delle cifre: %1$d</string>
+    <string name="ui_offset_y_own_sum">Sposta solo le icone. L\'altezza dell\'orologio \u00e8 nella pagina Orologio</string>
+    <string name="ui_clock_y">Altezza dell\'orologio: %1$d dp</string>
+    <string name="ui_clock_y_auto">Altezza dell\'orologio: segue le icone</string>
+    <string name="ui_clock_y_sum">Dal bordo in alto. A 0 l\'orologio si sposta insieme alle icone</string>
     <string name="ui_pixel_clock">Stessa misura e posizione dell\'orologio del Pixel. Le icone si spostano sotto.</string>
     <string name="ui_pixel_clock_fix">Rendilo uguale al Pixel</string>
     <string name="ui_not_with_stock">Non serve con l\'AOD del telefono</string>
@@ -266,7 +270,7 @@
     <string name="ui_blackout">Oscura tutto lo schermo</string>
     <string name="ui_blackout_sum">Spento: viene coperta solo la parte alta (2/3)</string>
     <string name="ui_charge">Animazione di ricarica</string>
-    <string name="ui_charge_sum">Mentre il telefono \u00e8 in carica, sopra l\'orologio c\'\u00e8 una batteria con il suo livello e delle palline che ci entrano. Quando \u00e8 piena si fermano. L\'orologio scende se manca lo spazio. Senza icone, le ore di silenzio la spengono.</string>
+    <string name="ui_charge_sum">Mentre il telefono \u00e8 in carica, sopra l\'orologio c\'\u00e8 una batteria con il suo livello e delle palline che ci entrano. Quando \u00e8 piena si fermano. L\'orologio non si sposta: se c\'\u00e8 poco spazio la batteria si rimpicciolisce. Senza icone, le ore di silenzio la spengono.</string>
     <string name="ui_now_playing">Brano di Now Playing</string>
     <string name="ui_now_playing_sum">Mostra il brano che il Pixel riconosce intorno a te, per 6 minuti al massimo. Legge il titolo della notifica di Now Playing e di nessun\'altra, senza salvarlo. Attiva le notifiche nell\'app Now Playing e quelle di Android System Intelligence. Le ore di silenzio e la pausa con batteria scarica lo spengono.</string>
     <string name="ui_now_playing_y">Altezza del brano: %1$.1f%%</string>

@@ -538,13 +538,12 @@ private object PixelClock {
         Prefs.CLOCK_TIME_OFFSET_DP to 61,
         Prefs.CLOCK_DATE_OFFSET_DP to 12,
         Prefs.CLOCK_DATE_SIZE_DP to 16,
-        Prefs.ICON_OFFSET_Y_DP to 262,
+        Prefs.CLOCK_Y_DP to Prefs.PIXEL_CLOCK_Y_DP,
     )
     private val strings = listOf(
         Prefs.CLOCK_TIME_ALIGN to "center",
         Prefs.CLOCK_DATE_ALIGN to "center",
         Prefs.CLOCK_DATE_FONT to "medium",
-        Prefs.ICON_Y_ANCHOR to Prefs.ICON_Y_TOP,
     )
 
     fun applied(store: PrefStore) = store.bool(Prefs.BLACKOUT_FULL) &&
@@ -820,7 +819,9 @@ private fun IconsPage(store: PrefStore) {
         RowDivider()
         IntPrefSlider(store, Prefs.ICON_OFFSET_Y_DP, 0, 800,
             label = { stringResource(R.string.ui_offset_y, it) },
-            summary = stringResource(R.string.ui_offset_y_sum))
+            summary = stringResource(
+                if (!store.bool(Prefs.SHOW_STOCK_AOD) && store.int(Prefs.CLOCK_Y_DP) > 0) R.string.ui_offset_y_own_sum
+                else R.string.ui_offset_y_sum))
         // the clock keeps its place at the top of the group, so its distance
         // from the icons moves just the icons (not so from the bottom edge)
         if (!store.bool(Prefs.SHOW_STOCK_AOD) && ClockMath.showTime(store.string(Prefs.CLOCK_MODE)) &&
@@ -987,6 +988,15 @@ private fun ClockPage(store: PrefStore) {
         "ubuntu_sans_mono", "roboto_flex", "press_start_2p", "baloo_2", "courgette")
     val fontNames = stringArrayResource(R.array.clock_font_entries)
     val fonts = fontVals.mapIndexed { i, v -> Choice(v, fontNames.getOrElse(i) { v }) }
+    if (mode != Prefs.CLOCK_NONE) {
+        SettingsGroup(null) {
+            IntPrefSlider(store, Prefs.CLOCK_Y_DP, 0, 600, step = 2,
+                label = {
+                    if (it == 0) stringResource(R.string.ui_clock_y_auto) else stringResource(R.string.ui_clock_y, it)
+                },
+                summary = stringResource(R.string.ui_clock_y_sum))
+        }
+    }
     val aligns = listOf(
         Choice("left", stringResource(R.string.ui_align_left)),
         Choice("center", stringResource(R.string.ui_align_center)),
@@ -1404,9 +1414,9 @@ private fun AdvancedPage(store: PrefStore, log: String) {
 /** Every label and explanation of each page, for the settings search. */
 private val SEARCH_INDEX: List<Pair<Page, List<Int>>> = listOf(
     Page.STYLE to listOf(R.string.ui_g_style, R.string.ui_style, R.string.ui_style_icons, R.string.ui_style_icons_sum, R.string.ui_style_ring, R.string.ui_style_ring_sum, R.string.ui_style_edge, R.string.ui_style_edge_sum, R.string.ui_style_dot, R.string.ui_style_dot_sum, R.string.ui_g_color, R.string.ui_auto_color, R.string.ui_auto_color_sum, R.string.ui_fixed_color, R.string.ui_fixed_color_sum, R.string.ui_g_anim, R.string.ui_g_anim_sum, R.string.ui_anim, R.string.ui_anim_pulse, R.string.ui_anim_rotate, R.string.ui_anim_flash, R.string.ui_anim_steady, R.string.ui_speed, R.string.ui_stroke, R.string.ui_eco, R.string.ui_eco_sum),
-    Page.ICONS to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
+    Page.ICONS to listOf(R.string.ui_g_vertical, R.string.ui_anchor, R.string.ui_anchor_camera, R.string.ui_anchor_top, R.string.ui_anchor_bottom, R.string.ui_offset_y, R.string.ui_offset_y_sum, R.string.ui_offset_y_own_sum, R.string.ui_g_icon, R.string.ui_icon_source, R.string.ui_icon_src_app, R.string.ui_icon_src_app_sum, R.string.ui_icon_src_notif, R.string.ui_icon_src_notif_sum, R.string.ui_icon_tint, R.string.ui_tint_color, R.string.ui_tint_white, R.string.ui_tint_black, R.string.ui_icon_size, R.string.ui_icon_max, R.string.ui_icon_age_off, R.string.ui_icon_age_sum, R.string.ui_icon_plate, R.string.ui_icon_plate_sum, R.string.ui_icon_convo, R.string.ui_icon_convo_sum, R.string.ui_g_counters, R.string.ui_count, R.string.ui_count_sum, R.string.ui_count_always, R.string.ui_count_always_sum, R.string.ui_count_source, R.string.ui_count_src_notif, R.string.ui_count_src_notif_sum, R.string.ui_count_src_app, R.string.ui_count_src_app_sum, R.string.ui_count_add, R.string.ui_count_add_sum, R.string.ui_count_size, R.string.ui_count_badge),
     Page.POSITION to listOf(R.string.ui_g_horizontal, R.string.ui_center_h, R.string.ui_center_h_sum, R.string.ui_offset_x, R.string.ui_g_rows, R.string.ui_per_row, R.string.ui_gap, R.string.ui_row_gap, R.string.ui_last_row, R.string.ui_clip, R.string.ui_clip_sum, R.string.ui_reset_pos),
-    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_charge, R.string.ui_charge_sum, R.string.ui_now_playing, R.string.ui_now_playing_sum, R.string.ui_now_playing_y, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
+    Page.CLOCK to listOf(R.string.ui_clock_stock_note, R.string.ui_clock_mode, R.string.ui_clock_none, R.string.ui_clock_time, R.string.ui_clock_time_date, R.string.ui_clock_date, R.string.ui_align_left, R.string.ui_align_center, R.string.ui_align_right, R.string.ui_clock_always, R.string.ui_clock_always_sum, R.string.ui_clock_y, R.string.ui_clock_y_sum, R.string.ui_charge, R.string.ui_charge_sum, R.string.ui_now_playing, R.string.ui_now_playing_sum, R.string.ui_now_playing_y, R.string.ui_g_time, R.string.ui_face, R.string.ui_face_text, R.string.ui_face_chunky, R.string.ui_face_round, R.string.ui_face_bubble, R.string.ui_face_outline, R.string.ui_face_analog, R.string.ui_face_width, R.string.ui_pixel_clock, R.string.ui_size, R.string.ui_font, R.string.ui_align, R.string.ui_clock_offset, R.string.ui_g_date),
     Page.WHEN to listOf(R.string.ui_g_moments, R.string.ui_aod_light, R.string.ui_aod_light_sum, R.string.ui_lock_light, R.string.ui_lock_light_sum, R.string.ui_relight, R.string.ui_relight_sum, R.string.ui_clear_unlock, R.string.ui_clear_unlock_sum, R.string.ui_g_quiet, R.string.ui_night, R.string.ui_night_sum, R.string.ui_night_start, R.string.ui_night_end, R.string.ui_dnd, R.string.ui_dnd_sum, R.string.ui_battery_light, R.string.ui_battery_light_sum),
     Page.APPS to listOf(R.string.ui_filter, R.string.ui_filter_all, R.string.ui_filter_selected, R.string.ui_choose_apps, R.string.ui_choose_apps_sum, R.string.ui_choose_apps_all_sum, R.string.ui_g_persistent, R.string.ui_g_persistent_sum, R.string.ui_persistent, R.string.ui_pers_none, R.string.ui_pers_calls, R.string.ui_pers_calls_apps, R.string.ui_pers_all, R.string.ui_pers_apps, R.string.ui_takeover_limit, R.string.ui_takeover_limit_sum),
     Page.BATTERY to listOf(R.string.ui_g_duration, R.string.ui_timeout, R.string.ui_timeout_sum, R.string.ui_interval, R.string.ui_interval_sum, R.string.ui_interval_on, R.string.ui_interval_off, R.string.ui_g_visibility, R.string.ui_visibility, R.string.ui_visibility_sum, R.string.ui_icon_vis_own, R.string.ui_icon_vis_own_sum, R.string.ui_icon_vis, R.string.ui_awake, R.string.ui_awake_sum, R.string.ui_low_bat_off, R.string.ui_low_bat_sum, R.string.ui_g_burnin, R.string.ui_shift, R.string.ui_shift_sum, R.string.ui_shift_min, R.string.ui_shift_30s, R.string.ui_shift_30s_sum),

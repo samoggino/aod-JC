@@ -114,6 +114,7 @@ public final class Prefs
     public static final String FP_SPOT_Y = "fp_spot_y";             // its center, per mille of the panel height
     public static final String NOW_PLAYING = "now_playing";         // the song the Pixel recognised, on the black field
     public static final String NOW_PLAYING_Y = "now_playing_y";     // its center, per mille of the panel height
+    public static final String CLOCK_Y_DP = "clock_y_dp";           // top of the clock; 0 = it follows the icons
     public static final String CHARGE_ANIM = "charge_anim";         // battery and balls over the clock while charging
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
@@ -329,6 +330,28 @@ public final class Prefs
     public static String clockDateFont(Context c) { return get(c).getString(CLOCK_DATE_FONT, SettingsSchema.defString(CLOCK_DATE_FONT)); }
     public static String clockDateAlign(Context c) { return get(c).getString(CLOCK_DATE_ALIGN, SettingsSchema.defString(CLOCK_DATE_ALIGN)); }
     public static int clockDateOffsetDp(Context c) { return get(c).getInt(CLOCK_DATE_OFFSET_DP, SettingsSchema.defInt(CLOCK_DATE_OFFSET_DP)); }
+
+    /**
+     * Height of the clock by itself, or 0 when it follows the icons.
+     *
+     * "Match the Pixel clock" once set only the height of the icons, so the
+     * clock left its place as soon as those were moved. A clock that still
+     * has that size and distance goes back to the Pixel's height, once.
+     */
+    public static int clockYDp(Context c)
+    {
+        SharedPreferences p = get(c);
+        if (!p.contains(CLOCK_Y_DP) && FACE_CHUNKY.equals(clockFace(c)) && clockFaceSizeDp(c) == 275
+                && clockFaceWidth(c) == 30 && clockTimeOffsetDp(c) == 61)
+        {
+            p.edit().putInt(CLOCK_Y_DP, PIXEL_CLOCK_Y_DP).apply();
+            return PIXEL_CLOCK_Y_DP;
+        }
+        return p.getInt(CLOCK_Y_DP, SettingsSchema.defInt(CLOCK_Y_DP));
+    }
+
+    /** Measured on a Pixel 9. */
+    public static final int PIXEL_CLOCK_Y_DP = 262;
 
     /** Position and spacing only: colors, size, plate and the count settings
      *  are deliberately left alone by "reset position". */

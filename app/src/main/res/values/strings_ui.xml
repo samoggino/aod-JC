@@ -175,6 +175,10 @@
     <string name="ui_face_outline">Outline</string>
     <string name="ui_face_analog">Analog</string>
     <string name="ui_face_width">Digit width: %1$d</string>
+    <string name="ui_offset_y_own_sum">Moves the icons only. The height of the clock is on the Clock page</string>
+    <string name="ui_clock_y">Clock height: %1$d dp</string>
+    <string name="ui_clock_y_auto">Clock height: follows the icons</string>
+    <string name="ui_clock_y_sum">From the top edge. At 0 the clock moves together with the icons</string>
     <string name="ui_pixel_clock">Same size and place as the Pixel lock screen clock. The icons move below it.</string>
     <string name="ui_pixel_clock_fix">Match the Pixel clock</string>
     <string name="ui_not_with_stock">Not used with the phone\'s AOD</string>
@@ -266,7 +270,7 @@
     <string name="ui_blackout">Black out the whole screen</string>
     <string name="ui_blackout_sum">Off: only the top two thirds are covered</string>
     <string name="ui_charge">Charging animation</string>
-    <string name="ui_charge_sum">While the phone charges, a battery with its level sits above the clock and small balls run into it. They stop when it is full. The clock moves down if there is no room. Quiet hours turn it off when no icons show.</string>
+    <string name="ui_charge_sum">While the phone charges, a battery with its level sits above the clock and small balls run into it. They stop when it is full. The clock stays where it is: with little room the battery gets smaller. Quiet hours turn it off when no icons show.</string>
     <string name="ui_now_playing">Now Playing song</string>
     <string name="ui_now_playing_sum">Shows the song the Pixel recognised around you, for 6 minutes at most. Reads the title of the Now Playing notification and of no other; it is not stored. Switch on Notifications in the Now Playing app, and those of Android System Intelligence. Quiet hours and the low battery pause turn it off.</string>
     <string name="ui_now_playing_y">Song height: %1$.1f%%</string>

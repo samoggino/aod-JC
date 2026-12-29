@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity(), UiActions {
         // The notification-text preview is gone for good: this app never
         // reads titles or message bodies. Drop the flag old installs kept.
         store.prefs.edit().remove("preview").apply()
+        Prefs.clockYDp(this)
         // Run the one-time migrations of old values now, before the screen
         // reads them, so no value is rewritten while it is being drawn.
         Prefs.persistentMode(this)

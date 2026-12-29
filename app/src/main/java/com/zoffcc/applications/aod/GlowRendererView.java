@@ -131,7 +131,10 @@ public class GlowRendererView extends View
     private static final long CHARGE_FRAME_MS = 33L;
     private AodScene.Charge charge = null;
     private ChargeArt chargeArt = null;
+    private static final float CHARGE_MIN_SCALE = 0.5f;     // smaller is hard to read
     private float chargeTop = 0f;
+    private float chargeCx = 0f;
+    private float chargeScale = 1f;
 
     // Clock above the icons: pre-formatted strings, drawn only while icons
     // are visible, refreshed once per minute. An idle black panel gets no
@@ -407,22 +410,62 @@ public class GlowRendererView extends View
 
     private final Runnable chargeTick = this::invalidate;
 
-    /** Highest place for the battery: just below the camera. */
-    private float chargeMinTop(float density) { return Math.max(16f * density, camera.bottom + 8f * density); }
+    /** Top of the highest clock line, or where it would be. */
+    private float clockTop(float base, float density)
+    {
+        float margin = 16f * density;
+        float top = base;
+        if (clockCfg.showTime)
+        {
+            top = Math.min(top, ClockMath.topY(base, clockCfg.timeOffsetPx, timeH(), margin));
+        }
+        if (clockCfg.showDate)
+        {
+            top = Math.min(top, ClockMath.topY(base, clockCfg.dateOffsetPx, dateAscent + dateDescent, margin));
+        }
+        return top;
+    }
 
-    /** Right above the clock, or above where it would be, so that the battery
-     *  does not jump when the clock comes and goes. */
+    /**
+     * Right above the clock, or above where it would be, so that the battery
+     * does not jump when the clock comes and goes. The clock and the icons
+     * never move for it: with little room below the camera the battery gets
+     * smaller, with less than that it goes beside the camera.
+     */
     private void placeCharge(float base, float density)
     {
         if (charge == null) { return; }
-        float h = chargeArt.height();
-        chargeTop = Math.max(chargeMinTop(density), base - clockAboveH() - CHARGE_GAP_DP * density - h);
+        float full = ChargeArt.HEIGHT_DP * density;
+        float below = clockTop(base, density);
+        chargeCx = screenW / 2f;
+        chargeScale = Math.min(1f, (below - camera.bottom) / (full + (CHARGE_GAP_DP + 8f) * density));
+        if (chargeScale >= CHARGE_MIN_SCALE)
+        {
+            chargeTop = below - (CHARGE_GAP_DP * density + full) * chargeScale;
+        }
+        else
+        {
+            // the wider side of the camera, balls included
+            boolean right = screenW - camera.right >= camera.left;
+            float side = right ? screenW - camera.right : camera.left;
+            chargeScale = Math.max(0.1f, Math.min(1f, Math.min(below / (full + 8f * density),
+                    side / (2f * chargeArt.halfWidth() + 16f * density))));
+            chargeCx = right ? camera.right + side / 2f : side / 2f;
+            chargeTop = Math.min(Math.max(0f, camera.exactCenterY() - full * chargeScale / 2f),
+                    below - (full + 4f * density) * chargeScale);
+        }
         if (fpSpot)
         {
+            float h = chargeH();
             float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
             float cy = screenH * fpCenterY;
             if (chargeTop < cy + half && chargeTop + h > cy - half) { chargeTop = cy - half - h; }
         }
+    }
+
+    private float chargeH()
+    {
+        return ChargeArt.HEIGHT_DP * getResources().getDisplayMetrics().density * chargeScale;
     }
 
     /** Only on the black field, never next to an animated light. */
@@ -430,14 +473,17 @@ public class GlowRendererView extends View
     {
         if (charge == null || transparentOff || elementVisibility <= 0f) { return; }
         if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
-        float cx = screenW / 2f + shiftX;
-        float cy = chargeTop + chargeArt.height() / 2f + shiftY;
+        float cx = chargeCx + shiftX;
+        float cy = chargeTop + chargeH() / 2f + shiftY;
         float half = chargeArt.halfWidth();
+        canvas.save();
+        canvas.scale(chargeScale, chargeScale, cx, cy);
         int save = elementVisibility >= 1f ? canvas.save()
                 : canvas.saveLayerAlpha(cx - half, cy - chargeArt.height(), cx + half, cy + chargeArt.height(),
                         Math.round(255 * elementVisibility));
         chargeArt.draw(canvas, cx, cy, charge.flowing, SystemClock.elapsedRealtime());
         canvas.restoreToCount(save);
+        canvas.restore();
         if (charge.flowing)
         {
             removeCallbacks(chargeTick);
@@ -490,7 +536,7 @@ public class GlowRendererView extends View
             if (Float.isNaN(top)) { return; }       // no room left
             if (charge != null)
             {
-                top = IconMath.clearOf(top, h, chargeTop - gap, chargeTop + chargeArt.height() + gap,
+                top = IconMath.clearOf(top, h, chargeTop - gap, chargeTop + chargeH() + gap,
                         margin, screenH - margin);
             }
             if (Float.isNaN(top)) { return; }
@@ -674,9 +720,11 @@ public class GlowRendererView extends View
         {
             // nothing but the clock and/or the battery dot: both sit where
             // they would with one row of icons
-            iconTop = iconTopFor(clockAlone ? iconPx : 0f, density, clockAlone ? clockAboveH() : 0f);
-            clockBase = iconTop;
-            placeCharge(iconTopFor(iconPx, density, clockAboveH()), density);
+            iconTop = clearOfClock(iconTopFor(clockAlone ? iconPx : 0f, density, clockAlone ? clockAboveH() : 0f),
+                    clockAlone ? iconPx : 0f);
+            // where it is, or would be
+            clockBase = clockBaseFor(iconTopFor(iconPx, density, clockAboveH()), density);
+            placeCharge(clockBase, density);
             if (batteryDot != 0) { placeBatteryDot(iconTop, 0f, density); }
             return;
         }
@@ -697,21 +745,21 @@ public class GlowRendererView extends View
         // the shared vertical offset marks the top of the whole group: when
         // the clock is on, lower the icons so the top clock line lands there
         float clockAboveH = clockAboveH();
-        float top = iconTopFor(blockH, density, clockAboveH);
+        float top = clearOfClock(iconTopFor(blockH, density, clockAboveH), blockH);
         float limit = (iconCfg.clipToBlackout ? screenH * blackoutFraction : screenH) - margin;
         int fit = IconMath.rowsThatFit(top, limit, cellH, iconRowGap);
         if (rows > fit)
         {
             rows = fit;
             blockH = rows * cellH + (rows - 1) * iconRowGap;
-            top = iconTopFor(blockH, density, clockAboveH);
+            top = clearOfClock(iconTopFor(blockH, density, clockAboveH), blockH);
         }
 
         iconCols = cols;
         iconRows = rows;
         iconCount = Math.min(icons.size(), rows * cols);
-        clockBase = top;
-        placeCharge(top, density);
+        clockBase = clockBaseFor(top, density);
+        placeCharge(clockBase, density);
         if (fpSpot)
         {
             float rowW = Math.min(cols, icons.size()) * (iconPx + iconGap) - iconGap;
@@ -736,6 +784,37 @@ public class GlowRendererView extends View
             float fullRowW = cols * iconPx + (cols - 1) * iconGap;
             placeBatteryDot(iconsBottom + 8f * density, fullRowW, density);
         }
+    }
+
+    /** The clock stays at a height of its own, whatever the icons do. */
+    private boolean clockOwnY() { return clockCfg.yPx > 0f && clockAboveH() > 0f; }
+
+    /** Icons that would cover a clock with its own height go below it. */
+    private float clearOfClock(float top, float blockH)
+    {
+        if (!clockOwnY()) { return top; }
+        float below = clockCfg.yPx + clockAboveH();
+        if (top >= below || top + blockH <= clockCfg.yPx) { return top; }
+        return Math.max(0f, Math.min(below, screenH - blockH));
+    }
+
+    /**
+     * The line the clock stands on: from its own height, or the top of the
+     * icons. With the icons low on the screen the latter would put a centered
+     * clock on the fingerprint symbol: it stays above that.
+     */
+    private float clockBaseFor(float iconsTop, float density)
+    {
+        float above = clockAboveH();
+        if (clockOwnY()) { return Math.min(screenH, clockCfg.yPx + above); }
+        boolean centered = (clockCfg.showTime && "center".equals(clockCfg.timeAlign))
+                || (clockCfg.showDate && "center".equals(clockCfg.dateAlign));
+        if (!fpSpot || above <= 0f || !centered) { return iconsTop; }
+        float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
+        float cy = screenH * fpCenterY;
+        if (iconsTop <= cy - half || iconsTop - above >= cy + half) { return iconsTop; }
+        float up = cy - half;
+        return up - above >= camera.bottom + 8f * density ? up : iconsTop;
     }
 
     private float clockAboveH()
@@ -773,11 +852,6 @@ public class GlowRendererView extends View
         else
         {
             top = Math.max(camera.bottom + 22f * density, screenH * 0.10f) + iconCfg.offsetYPx + clockAboveH;
-        }
-        // the battery needs its room between the camera and the clock
-        if (charge != null && !Prefs.ICON_Y_BOTTOM.equals(iconCfg.yAnchor))
-        {
-            top = Math.max(top, chargeMinTop(density) + chargeArt.height() + CHARGE_GAP_DP * density + clockAboveH);
         }
         // never let the block leave the panel, whatever offset was dialled in
         return Math.max(0f, Math.min(top, Math.max(0f, screenH - blockH)));

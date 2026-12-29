@@ -126,7 +126,7 @@ public final class SettingsSchema
             // clock above the icons
             s(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE,
                     Prefs.CLOCK_NONE, Prefs.CLOCK_TIME, Prefs.CLOCK_TIME_DATE, Prefs.CLOCK_DATE),
-            b(Prefs.CLOCK_ALWAYS, false),
+            b(Prefs.CLOCK_ALWAYS, false), i(Prefs.CLOCK_Y_DP, 0, 600, 0),
             s(Prefs.CLOCK_FACE, Prefs.FACE_TEXT,
                     Prefs.FACE_TEXT, Prefs.FACE_CHUNKY, Prefs.FACE_ROUND,
                     Prefs.FACE_BUBBLE, Prefs.FACE_OUTLINE, Prefs.FACE_ANALOG),

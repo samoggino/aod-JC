@@ -30,6 +30,8 @@ public final class ClockLayout
     public String dateFont = "normal";
     public String timeAlign = "center";
     public String dateAlign = "center";
+    /** Top of the clock on the panel; 0 = right above the icons. */
+    public float yPx = 0f;
     public float timeOffsetPx = 44f;
     public float dateOffsetPx = 16f;
 
@@ -52,6 +54,7 @@ public final class ClockLayout
         l.dateFont = Prefs.clockDateFont(c);
         l.timeAlign = Prefs.clockTimeAlign(c);
         l.dateAlign = Prefs.clockDateAlign(c);
+        l.yPx = Prefs.clockYDp(c) * d;
         l.timeOffsetPx = Prefs.clockTimeOffsetDp(c) * d;
         l.dateOffsetPx = Prefs.clockDateOffsetDp(c) * d;
         return l;

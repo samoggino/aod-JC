@@ -23,6 +23,7 @@ import org.robolectric.shadows.ShadowSystemClock;
 
 import java.lang.reflect.Field;
 import java.time.Duration;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -98,37 +99,145 @@ public class ChargeTest
         assertFalse(AodScene.charge(battery(4, BatteryManager.BATTERY_STATUS_NOT_CHARGING, 80)).flowing);
     }
 
+    /** Clock, date and icons are drawn exactly as without the charger,
+     *  wherever they are, and the battery is always whole and above them. */
     @Test
-    public void sitsBetweenTheCameraAndTheClock()
+    public void nothingElseMoves()
     {
+        float d = c.getResources().getDisplayMetrics().density;
+        Bitmap icon = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+        icon.eraseColor(Color.WHITE);
+        for (String face : new String[]{Prefs.FACE_TEXT, Prefs.FACE_CHUNKY})
         for (String anchor : new String[]{Prefs.ICON_Y_CAMERA, Prefs.ICON_Y_TOP, Prefs.ICON_Y_BOTTOM})
+        for (int offset : new int[]{0, 20, 40, 60, 80, 92, 120, 262})
+        for (boolean icons : new boolean[]{false, true})
         {
-            for (int offset : new int[]{0, 700})
+            GlowRendererView v = view();
+            ClockLayout clock = new ClockLayout();
+            clock.showTime = true;
+            clock.showDate = true;
+            clock.face = face;
+            clock.faceSizePx = 275f * d;
+            clock.timeSizePx = 50f * d;
+            clock.timeOffsetPx = 61f * d;
+            clock.dateOffsetPx = 12f * d;
+            v.setClock(clock);
+            IconLayout l = new IconLayout();
+            l.sizePx = 120;
+            l.centerH = true;
+            l.count = false;
+            l.yAnchor = anchor;
+            l.offsetYPx = Math.round(offset * d);
+            if (icons)
             {
-                GlowRendererView v = view();
-                ClockLayout clock = new ClockLayout();
-                clock.showTime = true;
-                clock.timeSizePx = 120f;
-                clock.timeOffsetPx = 40f;
-                v.setClock(clock);
-                IconLayout l = new IconLayout();
-                l.sizePx = 120;
-                l.yAnchor = anchor;
-                l.offsetYPx = offset;
-                v.showClockOnly(l);
-                Rect alone = lit(draw(v), false);
-                v.setCharge(new AodScene.Charge(60, false));
-                Rect charge = lit(draw(v), true);
-                Rect all = lit(draw(v), false);
-                String at = anchor + offset + " " + charge + " " + all;
-                assertNotNull(at, charge);
-                assertTrue(at, charge.top > CAMERA.bottom);
-                assertTrue(at, all.bottom - alone.height() >= charge.bottom);
-                if (offset == 700) { assertEquals(at, alone.bottom, all.bottom); }   // had the room already
-                v.setCharge(null);
-                assertEquals(alone, lit(draw(v), false));
+                v.setIcons(Collections.singletonList(icon), new int[]{1}, l);
+                v.start();
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
             }
+            else { v.showClockOnly(l); }
+            Bitmap before = draw(v);
+            v.setCharge(new AodScene.Charge(60, true));
+            Bitmap after = draw(v);
+            String at = face + " " + anchor + " " + offset + " icons=" + icons;
+            int[] a = pixels(before);
+            int[] b = pixels(after);
+            Rect added = null;
+            for (int i = 0; i < a.length; i++)
+            {
+                if (a[i] == b[i]) { continue; }
+                int x = i % W;
+                int y = i / W;
+                // the battery comes on black, and not under the camera
+                assertEquals(at + " covered at " + x + "," + y, 0, a[i] & 0xFFFFFF);
+                assertFalse(at + " camera", CAMERA.contains(x, y));
+                if (added == null) { added = new Rect(x, y, x + 1, y + 1); }
+                else { added.union(x, y, x + 1, y + 1); }
+            }
+            assertNotNull(at, added);
+            assertTrue(at + " " + added, added.height() >= 10 * d);
+            assertTrue(at + " " + added, added.top >= 0 && added.bottom <= lit(before, false).top);
+            assertTrue(at + " " + added, added.left > 0 && added.right < W);
         }
+    }
+
+    /** The clock's rows; icons are drawn green here to tell them apart. */
+    private Rect[] clockAndIcon(String anchor, int offsetDp, boolean charging, boolean icons)
+    {
+        float d = c.getResources().getDisplayMetrics().density;
+        Bitmap icon = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+        icon.eraseColor(Color.GREEN);
+        GlowRendererView v = view();
+        v.setClock(ClockLayout.from(c));
+        IconLayout l = new IconLayout();
+        l.sizePx = Math.round(56 * d);
+        l.centerH = true;
+        l.count = false;
+        l.yAnchor = anchor;
+        l.offsetYPx = Math.round(offsetDp * d);
+        if (icons)
+        {
+            v.setIcons(Collections.singletonList(icon), new int[]{1}, l);
+            v.setClockAlone(true);
+            v.start();
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
+        }
+        else { v.showClockOnly(l); }
+        v.setFingerprintSpot(true, 0.73f);
+        v.setFingerprintSpot(false, 0.73f);
+        v.setFingerprintSpot(true, 0.73f);
+        v.setCharge(charging ? new AodScene.Charge(43, true) : null);
+        int[] px = pixels(draw(v));
+        Rect clock = null;
+        Rect green = null;
+        for (int i = 0; i < px.length; i++)
+        {
+            int r = Color.red(px[i]);
+            int g = Color.green(px[i]);
+            int b = Color.blue(px[i]);
+            int x = i % W;
+            int y = i / W;
+            if (r == 0 && g == 255 && b == 0) { if (green == null) { green = new Rect(x, y, x + 1, y + 1); } else { green.union(x, y, x + 1, y + 1); } }
+            // the pale blue of the large digits
+            if (b > 240 && r > 150 && r < 230) { if (clock == null) { clock = new Rect(x, y, x + 1, y + 1); } else { clock.union(x, y, x + 1, y + 1); } }
+        }
+        return new Rect[]{clock, green};
+    }
+
+    /** The case of the owner's screenshot: icons moved to the bottom took
+     *  the Pixel clock along, down onto the fingerprint symbol. */
+    @Test
+    public void thePixelClockStaysWhenTheIconsMove()
+    {
+        float d = c.getResources().getDisplayMetrics().density;
+        Prefs.get(c).edit().clear().putString(Prefs.CLOCK_MODE, Prefs.CLOCK_TIME_DATE)
+                .putString(Prefs.CLOCK_FACE, Prefs.FACE_CHUNKY).putInt(Prefs.CLOCK_FACE_SIZE_DP, 275)
+                .putInt(Prefs.CLOCK_FACE_WIDTH, 30).putInt(Prefs.CLOCK_TIME_OFFSET_DP, 61)
+                .putInt(Prefs.CLOCK_DATE_OFFSET_DP, 12).putInt(Prefs.CLOCK_DATE_SIZE_DP, 16).commit();
+        float fpTop = H * 0.73f - (GlowRendererView.FP_SIZE_DP / 2f + GlowRendererView.FP_GAP_DP) * d;
+        for (boolean charging : new boolean[]{false, true})
+        for (String[] at : new String[][]{{Prefs.ICON_Y_BOTTOM, "92"}, {Prefs.ICON_Y_TOP, "437"},
+                {Prefs.ICON_Y_TOP, "262"}, {Prefs.ICON_Y_TOP, "0"}, {Prefs.ICON_Y_CAMERA, "92"}})
+        for (boolean icons : new boolean[]{false, true})
+        {
+            Rect[] r = clockAndIcon(at[0], Integer.parseInt(at[1]), charging, icons);
+            String m = at[0] + at[1] + " charging=" + charging + " " + r[0] + " " + r[1];
+            assertEquals(m, 262 * d, r[0].top, 4 * d);
+            assertTrue(m, r[0].bottom < fpTop);
+            if (icons) { assertTrue(m, r[1].top >= r[0].bottom); }
+        }
+        // following the icons again: never onto the symbol
+        Prefs.get(c).edit().putInt(Prefs.CLOCK_Y_DP, 0).commit();
+        for (boolean charging : new boolean[]{false, true})
+        {
+            assertTrue(clockAndIcon(Prefs.ICON_Y_BOTTOM, 92, charging, true)[0].bottom < fpTop);
+        }
+    }
+
+    private static int[] pixels(Bitmap b)
+    {
+        int[] px = new int[W * H];
+        b.getPixels(px, 0, W, 0, 0, W, H);
+        return px;
     }
 
     @Test
