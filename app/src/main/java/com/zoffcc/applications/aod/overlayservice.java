@@ -2203,6 +2203,7 @@ public class overlayservice extends AccessibilityService
         if (Prefs.ICONS_ONLY.equals(key))
         {
             Dbg.log("overlay", "icons only: " + Prefs.iconsOnly(this));
+            if (view != null) { view.setPlaces(ItemPlaces.from(this)); }
             refreshGeometry();
             applyAppearance();
             syncOverlay();

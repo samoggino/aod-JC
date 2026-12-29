@@ -240,6 +240,101 @@ class LayoutPageTest {
         }
     }
 
+    // ---- switches -------------------------------------------------------------------
+
+    private val none = LiveNotifs(emptyList(), emptyMap())
+
+    private fun switch(key: String, on: Boolean) = keepPlaces(store, none, key) {
+        if (key == Prefs.CLOCK_MODE) store.set(key, if (on) Prefs.CLOCK_TIME_DATE else Prefs.CLOCK_NONE)
+        else store.set(key, on)
+    }
+
+    private fun all(): Map<AodItem, RectF> {
+        ed.place()
+        return AodItem.entries.mapNotNull { i -> ed.bounds(i)?.let { i to it } }.toMap()
+    }
+
+    private fun same(m: String, was: Map<AodItem, RectF>, now: Map<AodItem, RectF>, except: AodItem?) {
+        for ((i, b) in was) {
+            if (i == except) continue
+            val n = now[i] ?: throw AssertionError("$m: $i is gone")
+            near("$m: $i top", n.top, b.top, 1.1f * d)
+            near("$m: $i x", n.centerX(), b.centerX(), 1.1f * d)
+        }
+    }
+
+    /** The owner's report: without the clock the icons went up. */
+    @Test
+    fun switchingAnItemMovesNoOther() {
+        val switches = mapOf(Prefs.CLOCK_MODE to AodItem.CLOCK, Prefs.CHARGE_ANIM to AodItem.BATTERY,
+            Prefs.NOW_PLAYING to AodItem.SONG, Prefs.BATTERY_LIGHT to AodItem.DOT, Prefs.FP_SPOT to null)
+        for (anchor in listOf(Prefs.ICON_Y_CAMERA, Prefs.ICON_Y_TOP, Prefs.ICON_Y_BOTTOM))
+        for (face in listOf(Prefs.FACE_CHUNKY, Prefs.FACE_TEXT))
+        for (clockY in listOf(0, 262)) for (offset in listOf(20, 300)) for ((key, item) in switches) {
+            fresh(anchor)
+            store.set(Prefs.CLOCK_FACE, face)
+            store.set(Prefs.CLOCK_Y_DP, clockY)
+            store.set(Prefs.ICON_OFFSET_Y_DP, offset)
+            val m = "$anchor $face $clockY $offset $key"
+            val was = all()
+            switch(key, false)
+            assertTrue(m, store.trials.isEmpty())
+            same("$m off", was, all(), item)
+            switch(key, true)
+            same("$m on again", was, all(), null)
+        }
+    }
+
+    @Test
+    fun theDateStaysWithoutTheTime() {
+        for (clockY in listOf(0, 262)) {
+            fresh()
+            store.set(Prefs.CLOCK_Y_DP, clockY)
+            val was = all()
+            keepPlaces(store, none, Prefs.CLOCK_MODE) { store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_DATE) }
+            near("date", all()[AodItem.CLOCK]!!.bottom, was[AodItem.CLOCK]!!.bottom)
+            same("date", was, all(), AodItem.CLOCK)
+            keepPlaces(store, none, Prefs.CLOCK_MODE) { store.set(Prefs.CLOCK_MODE, Prefs.CLOCK_TIME_DATE) }
+            same("time", was, all(), null)
+        }
+    }
+
+    /** A clock that was never on finds a free place; the icons stay. */
+    @Test
+    fun aNewClockMakesNoIconMove() {
+        for (face in listOf(Prefs.FACE_CHUNKY, Prefs.FACE_TEXT)) for (offset in listOf(0, 92, 300)) {
+            fresh()
+            store.prefs.edit().putString(Prefs.CLOCK_MODE, Prefs.CLOCK_NONE).putString(Prefs.CLOCK_FACE, face)
+                .putInt(Prefs.CLOCK_Y_DP, 0).putInt(Prefs.ICON_OFFSET_Y_DP, offset).commit()
+            val was = all()
+            switch(Prefs.CLOCK_MODE, true)
+            near("$face $offset", all()[AodItem.ICONS]!!.top, was[AodItem.ICONS]!!.top, 1.1f * d)
+        }
+    }
+
+    @Test
+    fun aDragOnTrialSurvivesASwitch() {
+        moveTo(AodItem.ICONS, 300f, 560 * d)
+        val was = all()
+        val saved = store.prefs.getInt(Prefs.ICON_OFFSET_X_DP, 0)
+        switch(Prefs.CLOCK_MODE, false)
+        same("trial", was, all(), AodItem.CLOCK)
+        assertTrue(store.trials.isNotEmpty())
+        assertEquals(saved, store.prefs.getInt(Prefs.ICON_OFFSET_X_DP, 0))
+    }
+
+    @Test
+    fun iconsOnlyMovesNothing() {
+        for (offset in 0..400 step 25) {
+            fresh()
+            store.set(Prefs.ICON_OFFSET_Y_DP, offset)
+            store.set(Prefs.CLOCK_Y_DP, 120)
+            val was = all()
+            store.set(Prefs.ICONS_ONLY, true)
+            same("$offset", was.filterKeys { it == AodItem.ICONS || it == AodItem.DOT }, all(), null)
+        }
+    }
+
     // ---- the page itself -----------------------------------------------------------
 
     private fun compose(v: View): View? {

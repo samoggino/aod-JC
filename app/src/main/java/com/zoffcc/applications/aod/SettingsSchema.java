@@ -67,7 +67,7 @@ public final class SettingsSchema
             b(Prefs.NOW_PLAYING, false), i(Prefs.NOW_PLAYING_Y, 30, 970, 900),
             i(Prefs.NOW_PLAYING_X_DP, -200, 200, 0), i(Prefs.NOW_PLAYING_SIZE, 60, 200, 100),
             b(Prefs.CHARGE_ANIM, true), i(Prefs.CHARGE_X_DP, -200, 200, 0),
-            i(Prefs.CHARGE_Y_DP, 0, 1000, 0), i(Prefs.CHARGE_SIZE, 50, 250, 100),
+            i(Prefs.CHARGE_Y_DP, 0, 1000, 0), i(Prefs.CHARGE_SIZE, 10, 250, 100),
             // appearance
             s(Prefs.STYLE, Prefs.STYLE_ICONS,
                     Prefs.STYLE_RING, Prefs.STYLE_EDGE, Prefs.STYLE_DOT, Prefs.STYLE_ICONS),

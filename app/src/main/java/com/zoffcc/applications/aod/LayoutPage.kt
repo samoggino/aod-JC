@@ -115,6 +115,78 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
         store.tryOut(key, if (min != null) v.coerceAtLeast(min) else v)
     }
 
+    // ---- items switched on and off ------------------------------------------------
+
+    /** Where everything is, to put it back there. */
+    inner class Places {
+        val items = AodItem.entries.associateWith { bounds(it) }
+        val base = probe.clockBasePx()
+    }
+
+    fun places(): Places {
+        place()
+        return Places()
+    }
+
+    /** After a switch: what moved goes back, what has just come finds room. */
+    fun restore(was: Places) {
+        // a clock that follows the icons is back in place once they are; only
+        // when it is not does it get a height of its own, the second time
+        restore(was, first = true)
+        restore(was, first = false)
+    }
+
+    private fun restore(was: Places, first: Boolean) {
+        place()
+        val clockWas = was.items[AodItem.CLOCK]
+        val clock = bounds(AodItem.CLOCK)
+        if (clockWas != null && clock == null && store.shown.int(Prefs.CLOCK_Y_DP) == 0) {
+            // it followed the icons: remember where it was
+            tryOut(Prefs.CLOCK_Y_DP, clockWas.top / density, min = 1)
+        }
+        if (clockWas != null && clock != null && abs(probe.clockBasePx() - was.base) > 1f) {
+            // the time or the date alone came or went: the other line stays
+            if (!first || store.shown.int(Prefs.CLOCK_Y_DP) > 0) {
+                tryOut(Prefs.CLOCK_Y_DP, probe.clockYFor(was.base) / density, min = 1)
+            }
+        }
+        if (first && clockWas == null && clock != null) {
+            val icons = was.items[AodItem.ICONS]
+            val own = store.shown.int(Prefs.CLOCK_Y_DP) * density
+            val asked = if (own > 0f || icons == null) own else probe.clockYFor(icons.top)
+            if (asked > 0f || icons != null) {
+                val top = probe.freeClockTop(asked, icons, own == 0f)
+                if (!top.isNaN() && (own == 0f || abs(top - own) > 1f)) {
+                    tryOut(Prefs.CLOCK_Y_DP, top / density, min = 1)
+                }
+            }
+        }
+        // in the order in which they make room for each other
+        for (item in listOf(AodItem.ICONS, AodItem.DOT, AodItem.BATTERY, AodItem.SONG)) {
+            val b = was.items[item] ?: continue
+            place()
+            val now = bounds(item) ?: continue
+            if (abs(now.top - b.top) <= 1f && abs(now.centerX() - b.centerX()) <= 1f) continue
+            val size = store.shown.int(Prefs.CHARGE_SIZE)
+            val x = store.shown.int(item.x)
+            val y = store.shown.int(item.y)
+            if (item == AodItem.DOT || item == AodItem.BATTERY) tryOut(item.x, (b.centerX() - panel.x / 2f) / density)
+            if (item == AodItem.BATTERY) {
+                // squeezed beside the camera it is smaller than its setting
+                tryOut(Prefs.CHARGE_SIZE, b.height() * 100f / (ChargeArt.HEIGHT_DP * density))
+            }
+            setTop(item, b.top, b.height())
+            place()
+            if (abs((bounds(item) ?: continue).top - b.top) > 1f * density) {
+                // its place is taken now: it goes on finding one by itself
+                store.tryOut(item.x, x)
+                store.tryOut(item.y, y)
+                if (item == AodItem.BATTERY) store.tryOut(Prefs.CHARGE_SIZE, size)
+            }
+        }
+        place()
+    }
+
     // ---- one drag -------------------------------------------------------------
 
     private var grab: Grab? = null
@@ -187,7 +259,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
                 store.tryOut(key, IconSize.dp(IconSize.nearestIndex((startSize * k).roundToInt())))
             // the date in the frame keeps its size
             key == Prefs.CLOCK_FACE_SIZE_DP -> tryOut(key, startSize + start.height() / density * (k - 1f))
-            else -> tryOut(key, startSize * k, min = 4)
+            else -> tryOut(key, startSize * k, min = if (key == Prefs.CHARGE_SIZE) 40 else 4)
         }
         place()
         val b = bounds(g.item) ?: return
@@ -269,6 +341,32 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
             .minByOrNull { it.second.width * it.second.height }
             ?.let { Grab(it.first) }
     }
+}
+
+/** Settings that put an item on the screen or take it away. */
+private val ITEM_SWITCHES = setOf(
+    Prefs.CLOCK_MODE, Prefs.CHARGE_ANIM, Prefs.NOW_PLAYING, Prefs.BATTERY_LIGHT, Prefs.FP_SPOT,
+)
+
+/**
+ * Makes a change; when it switches an item on or off, all the others stay
+ * exactly where they are. That is saved together with the change. Places
+ * still on trial stay on trial, and in place too.
+ */
+fun keepPlaces(store: PrefStore, live: LiveNotifs, key: String, change: () -> Unit) {
+    if (key !in ITEM_SWITCHES) return change()
+    val editor = LayoutEditor(store.context, store)
+    editor.live = live
+    val trials = store.trials.toMap()
+    val onTrial = if (trials.isEmpty()) null else editor.places()
+    store.trials.clear()
+    val saved = editor.places()
+    change()
+    editor.restore(saved)
+    store.trials.keys.toList().forEach(store::confirm)
+    if (onTrial == null) return
+    trials.forEach { (k, v) -> store.tryOut(k, v) }
+    editor.restore(onTrial)
 }
 
 /** Drag the items of the always-on screen to where they should be. */
@@ -399,6 +497,7 @@ private fun ItemCard(store: PrefStore, editor: LayoutEditor, item: AodItem, stoc
     // over the phone's own screen AoD draws only the icons and their light
     val phone = stock && item != AodItem.ICONS && item != AodItem.DOT
     val songPhone = item == AodItem.SONG && !store.bool(Prefs.BLACKOUT_FULL)
+    val live = LocalNotifs.current
     val title = stringResource(item.title)
     val summary = when {
         phone -> stringResource(R.string.ui_not_with_stock)
@@ -409,7 +508,11 @@ private fun ItemCard(store: PrefStore, editor: LayoutEditor, item: AodItem, stoc
         when (item) {
             AodItem.ICONS -> NoteRow(summary)
             AodItem.CLOCK -> SwitchRow(title, summary, store.string(Prefs.CLOCK_MODE) != Prefs.CLOCK_NONE,
-                { store.set(Prefs.CLOCK_MODE, if (it) Prefs.CLOCK_TIME_DATE else Prefs.CLOCK_NONE) }, enabled = !phone)
+                { on ->
+                    keepPlaces(store, live, Prefs.CLOCK_MODE) {
+                        store.set(Prefs.CLOCK_MODE, if (on) Prefs.CLOCK_TIME_DATE else Prefs.CLOCK_NONE)
+                    }
+                }, enabled = !phone)
             AodItem.BATTERY -> PrefSwitch(store, Prefs.CHARGE_ANIM, title, summary, enabled = !phone)
             AodItem.SONG -> PrefSwitch(store, Prefs.NOW_PLAYING, title, summary, enabled = !phone && !songPhone)
             AodItem.DOT -> PrefSwitch(store, Prefs.BATTERY_LIGHT, title, summary)

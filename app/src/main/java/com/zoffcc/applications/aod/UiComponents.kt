@@ -437,12 +437,13 @@ fun PrefSwitch(
     icon: ImageVector? = null,
     onChanged: (() -> Unit)? = null,
 ) {
+    val live = LocalNotifs.current
     SwitchRow(
         title = title,
         summary = summary,
         checked = store.bool(key),
         onChange = {
-            store.set(key, it)
+            keepPlaces(store, live, key) { store.set(key, it) }
             onChanged?.invoke()
         },
         enabled = enabled,
@@ -460,12 +461,13 @@ fun PrefChoice(
     icon: ImageVector? = null,
     onChanged: (() -> Unit)? = null,
 ) {
+    val live = LocalNotifs.current
     ChoiceRow(
         title = title,
         choices = choices,
         selected = store.string(key),
         onSelect = {
-            store.set(key, it)
+            keepPlaces(store, live, key) { store.set(key, it) }
             onChanged?.invoke()
         },
         enabled = enabled,

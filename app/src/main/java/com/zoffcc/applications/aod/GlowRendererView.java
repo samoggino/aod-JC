@@ -397,6 +397,9 @@ public class GlowRendererView extends View
         invalidate();
     }
 
+    /** Everything stays clear of the symbol. */
+    private boolean fpRoom() { return fpSpot || places.fpRoom; }
+
     /** Show the fingerprint symbol, centered at this fraction of the height. */
     public void setFingerprintSpot(boolean on, float centerY)
     {
@@ -534,7 +537,7 @@ public class GlowRendererView extends View
                     below - (full + 4f * density) * chargeScale);
         }
         chargeScale *= size;
-        if (fpSpot)
+        if (fpRoom())
         {
             float h = chargeH();
             float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
@@ -557,7 +560,7 @@ public class GlowRendererView extends View
         float density = getResources().getDisplayMetrics().density;
         spotCount = 0;
         addSpot(camera.left, camera.top, camera.right, camera.bottom, gap / 2f);
-        if (fpSpot && !fpCovered)
+        if (fpRoom() && !fpCovered)
         {
             float half = FP_SIZE_DP / 2f * density;
             addSpot(screenW / 2f - half, screenH * fpCenterY - half,
@@ -565,7 +568,7 @@ public class GlowRendererView extends View
         }
         if (!Prefs.STYLE_ICONS.equals(style)) { return; }
         // the clock counts even while it is away: nothing jumps when it comes
-        if (!clockCfg.hidden && (clockCfg.showTime || clockCfg.showDate))
+        if (clockCfg.showTime || clockCfg.showDate)
         {
             clockBox(songBox);
             addSpot(songBox.left, songBox.top, songBox.right, songBox.bottom, gap);
@@ -599,14 +602,15 @@ public class GlowRendererView extends View
         return best;
     }
 
-    /** The battery light, and the battery when it was given a height. */
+    /** The battery light and the battery, clear of what is in place already. */
     private void placeOwn()
     {
         float density = getResources().getDisplayMetrics().density;
-        float gap = 4f * density;
+        // small: a battery squeezed over the clock must be able to stay there
+        float gap = 1f * density;
         boolean dot = batteryDot != 0;
         boolean bat = charge != null && places.chargeY > 0f;
-        if (!dot && !bat) { return; }
+        if (!dot && charge == null) { return; }
         collectSpots(gap);
         if (dot)
         {
@@ -638,6 +642,13 @@ public class GlowRendererView extends View
                 else if (s.left >= chargeCx) { roomRight = Math.min(roomRight, s.left - chargeCx - half); }
             }
             chargeArt.setRoom(roomLeft / chargeScale, roomRight / chargeScale);
+        }
+        else if (charge != null)
+        {
+            // halfway to the clock there may be icons that were put above it
+            float half = ChargeArt.BODY_HALF_DP * density * chargeScale;
+            float top = settle(chargeTop, chargeH(), chargeCx - half, chargeCx + half, 0f);
+            if (!Float.isNaN(top)) { chargeTop = top; }
         }
     }
 
@@ -698,6 +709,34 @@ public class GlowRendererView extends View
             default:
                 return false;
         }
+    }
+
+    /** The line the clock stands on, and the height of its own that puts it there. */
+    float clockBasePx() { return clockBase; }
+
+    float clockYFor(float base) { return base - clockAboveH(); }
+
+    /**
+     * The top nearest to the asked one where a clock covers neither the icons
+     * nor the fingerprint symbol (nor the camera); NaN when it fits nowhere.
+     */
+    float freeClockTop(float top, RectF icons, boolean clearOfCamera)
+    {
+        float density = getResources().getDisplayMetrics().density;
+        float gap = 4f * density;
+        RectF clock = new RectF();
+        clockSpan(clock);
+        spotCount = 0;
+        if (clearOfCamera) { addSpot(camera.left, camera.top, camera.right, camera.bottom, gap); }
+        if (fpRoom())
+        {
+            float half = FP_SIZE_DP / 2f * density;
+            addSpot(screenW / 2f - half, screenH * fpCenterY - half,
+                    screenW / 2f + half, screenH * fpCenterY + half, FP_GAP_DP * density);
+        }
+        // side by side they would not stay: more icons take the whole width
+        if (icons != null) { addSpot(0f, icons.top, screenW, icons.bottom, 0f); }
+        return settle(top, clockAboveH(), clock.left, clock.right, 16f * density);
     }
 
     /** The vertical icon offset that puts the top of the icons here. */
@@ -1033,7 +1072,7 @@ public class GlowRendererView extends View
         iconCount = Math.min(icons.size(), rows * cols);
         clockBase = clockBaseFor(top, density);
         placeCharge(clockBase, density);
-        if (fpSpot)
+        if (fpRoom())
         {
             float rowW = Math.min(cols, icons.size()) * (iconPx + iconGap) - iconGap;
             float left = IconMath.rowStartX(screenW, rowW, rowW, iconCfg.centerH,
@@ -1041,7 +1080,6 @@ public class GlowRendererView extends View
             float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
             if (left < screenW / 2f + half && left + rowW > screenW / 2f - half)
             {
-                float dotH = batteryDot != 0 && places.dotY <= 0f ? 8f * density + 2f * (places.dotR > 0f ? places.dotR : Math.max(4f * density, iconPx * 0.09f)) : 0f;
                 float cy = screenH * fpCenterY;
                 // with a clock above there is no room to move up, unless the
                 // clock has a place of its own: then up to that
@@ -1053,7 +1091,7 @@ public class GlowRendererView extends View
                     if (top >= clockY + clockAboveH) { minTop = clockY + clockAboveH; }
                     else { minTop = margin; maxBottom = clockY; }
                 }
-                float free = IconMath.clearOf(top, blockH + dotH, cy - half, cy + half, minTop, maxBottom);
+                float free = IconMath.clearOf(top, blockH, cy - half, cy + half, minTop, maxBottom);
                 if (Float.isNaN(free)) { fpCovered = true; }
                 else { top = free; }
             }
@@ -1073,7 +1111,7 @@ public class GlowRendererView extends View
     /** That height, or the nearest one that leaves the fingerprint symbol free. */
     private float ownClockTop()
     {
-        if (!fpSpot) { return clockCfg.yPx; }
+        if (!fpRoom()) { return clockCfg.yPx; }
         float density = getResources().getDisplayMetrics().density;
         float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
         clockSpan(songBox);
@@ -1107,7 +1145,7 @@ public class GlowRendererView extends View
         if (clockOwnY()) { return Math.min(screenH, ownClockTop() + above); }
         boolean centered = (clockCfg.showTime && "center".equals(clockCfg.timeAlign))
                 || (clockCfg.showDate && "center".equals(clockCfg.dateAlign));
-        if (!fpSpot || above <= 0f || !centered) { return iconsTop; }
+        if (!fpRoom() || above <= 0f || !centered) { return iconsTop; }
         float half = (FP_SIZE_DP / 2f + FP_GAP_DP) * density;
         float cy = screenH * fpCenterY;
         if (iconsTop <= cy - half || iconsTop - above >= cy + half) { return iconsTop; }
