@@ -120,6 +120,12 @@
     <string name="ui_icon_plate_sum">A rounded plate helps busy icons stand out</string>
     <string name="ui_icon_convo">Separate priority conversations</string>
     <string name="ui_icon_convo_sum">Android 11+: a priority conversation gets its own icon with the contact\'s picture</string>
+    <string name="ui_photo_no_chat">No chat has arrived since the app started.</string>
+    <string name="ui_photo_line">%1$s, last chat at %2$s: %3$s</string>
+    <string name="ui_photo_ordinary">not marked as priority in Android</string>
+    <string name="ui_photo_loaded">priority, photo found</string>
+    <string name="ui_photo_failed">priority, the photo is there but could not be loaded</string>
+    <string name="ui_photo_missing">priority, but the app puts no photo where AoD may look</string>
     <string name="ui_icon_max">At most %1$d icons</string>
     <string name="ui_icon_age_off">Show notifications of any age</string>
     <string name="ui_icon_age_sum">Hide icons of notifications older than this. Left end: off</string>

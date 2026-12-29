@@ -966,6 +966,7 @@ private fun IconsPage(store: PrefStore) {
         RowDivider()
         PrefSwitch(store, Prefs.ICON_PRIORITY_CONVO, stringResource(R.string.ui_icon_convo),
             stringResource(R.string.ui_icon_convo_sum), onChanged = { store.reeval() })
+        if (store.bool(Prefs.ICON_PRIORITY_CONVO)) ChatNotes()
     }
     SettingsGroup(stringResource(R.string.ui_g_counters)) {
         val on = store.bool(Prefs.ICON_COUNT)
@@ -1031,6 +1032,25 @@ private fun PositionPage(store: PrefStore, actions: UiActions) {
     SettingsGroup(null) {
         ActionRow(stringResource(R.string.ui_reset_pos), icon = Icons.Outlined.RestartAlt,
             onClick = actions::resetPosition)
+    }
+}
+
+/** Per app, what became of the photo of its last chat. No name, no text. */
+@Composable
+private fun ChatNotes() {
+    val ctx = LocalContext.current
+    val seen = ChatSeen.all()
+    if (seen.isEmpty()) NoteRow(stringResource(R.string.ui_photo_no_chat))
+    for ((pkg, s) in seen) {
+        val app = remember(pkg) { appLabel(ctx, pkg) }
+        val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(s.at))
+        val what = when {
+            !s.priority -> R.string.ui_photo_ordinary
+            s.photo == ChatSeen.LOADED -> R.string.ui_photo_loaded
+            s.photo == ChatSeen.FAILED -> R.string.ui_photo_failed
+            else -> R.string.ui_photo_missing
+        }
+        NoteRow(stringResource(R.string.ui_photo_line, app, at, stringResource(what)))
     }
 }
 

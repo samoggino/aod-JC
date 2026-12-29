@@ -100,6 +100,8 @@ public class notificationobserver extends NotificationListenerService
      *  Filled only while an option needs it; tells a ranking update that
      *  changes something from the many that do not. Main thread only. */
     private final HashMap<String, Boolean> priorityChecked = new HashMap<>();
+    /** Did the last chat given to priorityAvatar() carry a picture at all. */
+    private boolean hasPicture = false;
     private final HashMap<String, Integer> iconColorCache = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock briefLock;
@@ -547,7 +549,19 @@ public class notificationobserver extends NotificationListenerService
             if (Build.VERSION.SDK_INT >= 30 && Prefs.iconPriorityConvo(this))
             {
                 item.convo = priorityConversation(sbn, n);
-                if (item.convo != 0) { ConversationAvatars.put(item.convo, priorityAvatar(n)); }
+                int photo = ChatSeen.NONE;
+                if (item.convo != 0)
+                {
+                    android.graphics.Bitmap avatar = priorityAvatar(n);
+                    ConversationAvatars.put(item.convo, avatar);
+                    if (avatar != null) { photo = ChatSeen.LOADED; }
+                    else if (hasPicture) { photo = ChatSeen.FAILED; }
+                }
+                String shortcut = n.getShortcutId();
+                if (item.convo != 0 || (shortcut != null && !shortcut.isEmpty()))
+                {
+                    ChatSeen.saw(pkg, new ChatSeen(System.currentTimeMillis(), item.convo != 0, photo));
+                }
             }
 
             synchronized (items)
@@ -598,6 +612,7 @@ public class notificationobserver extends NotificationListenerService
             if (ch == null) { return 0; }
             String id = ch.getConversationId();
             if (id == null || id.isEmpty()) { id = n.getShortcutId(); }
+            if (id == null || id.isEmpty()) { id = ch.getId(); }
             if (id == null || id.isEmpty()) { return 0; }
             int h = (sbn.getPackageName() + '|' + id).hashCode();
             return h == 0 ? 1 : h;
@@ -615,10 +630,12 @@ public class notificationobserver extends NotificationListenerService
      */
     private android.graphics.Bitmap priorityAvatar(Notification n)
     {
+        hasPicture = false;
         try
         {
             android.graphics.drawable.Icon pic = n.getLargeIcon();
             if (pic == null) { return null; }
+            hasPicture = true;
             return ConversationAvatars.round(pic.loadDrawable(this));
         }
         catch (Throwable t) { return null; }
