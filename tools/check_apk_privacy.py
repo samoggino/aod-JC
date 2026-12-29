@@ -13,6 +13,8 @@ One exception (owner's decision, Dec 2026): the class NowPlaying reads the
 title of the phone's own song recognition. "android.title" is accepted only
 when no other class loads that string.
 
+Network access is accepted in one class only, UpdateNet (updates of the app).
+
 Standard library only; no Android SDK needed.
 """
 import re
@@ -76,6 +78,23 @@ ALLOWED_TEXT_READ_CALLERS = (
 # The only class that may name the title key and read it.
 SONG_CLASS = "Lcom/zoffcc/applications/aod/NowPlaying;"
 SONG_KEY = "android.title"
+
+
+# The only class that may open a connection (updates from GitHub).
+NET_CLASS = "Lcom/zoffcc/applications/aod/UpdateNet;"
+
+
+def opens_connection(cls, name):
+    """Is this method a way onto the network?"""
+    return (
+        (cls == "Ljava/net/URL;" and name in ("openConnection", "openStream", "getContent"))
+        or cls.startswith((
+            "Ljava/net/Socket;", "Ljava/net/ServerSocket;", "Ljava/net/DatagramSocket;",
+            "Ljava/net/MulticastSocket;", "Ljava/net/HttpURLConnection;", "Ljava/net/URLConnection;",
+            "Ljava/nio/channels/SocketChannel;", "Ljava/nio/channels/DatagramChannel;",
+            "Ljavax/net/", "Landroid/net/http/", "Landroid/webkit/WebView;",
+            "Landroid/app/DownloadManager", "Landroid/net/LocalSocket;"))
+    )
 
 
 def uleb(data, pos):
@@ -144,7 +163,7 @@ def invoked_methods(data, insns, size):
 
 def text_read_callers(data):
     """Classes whose code invokes Bundle.getCharSequence*(), and classes whose
-    code loads SONG_KEY, as two sets. Every method body
+    code loads SONG_KEY, and classes that use the network, as three sets. Every method body
     is decoded instruction by instruction, so only real invoke instructions
     count; a body that cannot be decoded counts as a caller (strict)."""
     strings = list(dex_strings(data))
@@ -152,15 +171,19 @@ def text_read_callers(data):
     types = [strings[struct.unpack_from("<I", data, types_off + 4 * i)[0]] for i in range(n_types)]
     n_methods, methods_off = struct.unpack_from("<II", data, 0x58)
     wanted = set()
+    net = set()
     keys = {("s", i) for i, s in enumerate(strings) if s == SONG_KEY}
     for i in range(n_methods):
         cls, _proto, name = struct.unpack_from("<HHI", data, methods_off + 8 * i)
         if types[cls] == "Landroid/os/Bundle;" and strings[name] in BUNDLE_TEXT_READS:
             wanted.add(("m", i))
+        if opens_connection(types[cls], strings[name]):
+            net.add(("m", i))
     callers = set()
     namers = set()
-    if not wanted and not keys:
-        return callers, namers
+    connectors = set()
+    if not wanted and not keys and not net:
+        return callers, namers, connectors
     n_classes, classes_off = struct.unpack_from("<II", data, 0x60)
     for c in range(n_classes):
         base = classes_off + 32 * c
@@ -188,7 +211,9 @@ def text_read_callers(data):
                 callers.add(types[cls_idx])
             if called is None or called & keys:
                 namers.add(types[cls_idx])
-    return callers, namers
+            if called is None or called & net:
+                connectors.add(types[cls_idx])
+    return callers, namers, connectors
 
 
 def main(path):
@@ -201,15 +226,19 @@ def main(path):
         strings = set()
         callers = set()
         namers = set()
+        connectors = set()
         for name in dexes:
             data = apk.read(name)
             for s in dex_strings(data):
                 strings.add(s)
-            c, n = text_read_callers(data)
+            c, n, w = text_read_callers(data)
+            connectors |= w
             callers |= c
             namers |= n
         allowed_callers = sorted(c for c in callers if c.startswith(ALLOWED_TEXT_READ_CALLERS))
         other_callers = sorted(c for c in callers if not c.startswith(ALLOWED_TEXT_READ_CALLERS) and c != SONG_CLASS)
+        if connectors - {NET_CLASS}:
+            found["network access"] = sorted(connectors - {NET_CLASS})[:10]
         if other_callers:
             found["Bundle text read"] = other_callers[:10]
         for key in FORBIDDEN:
@@ -230,8 +259,10 @@ def main(path):
             print("  " + c)
     if namers == {SONG_CLASS}:
         print("Now Playing song title: read in " + SONG_CLASS + " only")
+    if connectors == {NET_CLASS}:
+        print("Network: used in " + NET_CLASS + " only")
     if found:
-        print("\nFAIL - notification content could be read:")
+        print("\nFAIL - notification content could be read, or the network used:")
         for key, hits in sorted(found.items()):
             print("  %-28s e.g. %s" % (key, ", ".join(hits)))
         return 1

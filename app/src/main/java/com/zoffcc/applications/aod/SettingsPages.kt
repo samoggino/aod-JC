@@ -121,6 +121,8 @@ interface UiActions {
     fun openAccessibility()
     fun requestBattery()
     fun autoEnable()
+    fun checkUpdate()
+    fun installUpdate()
     fun testLight()
     fun hideLight()
     fun addIconsTile()
@@ -290,6 +292,7 @@ private fun HomeScreen(
             if (query.isNotBlank()) {
                 SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), openHit)
             } else {
+            UpdateCard(actions)
             SetupCard(perms, actions)
             MasterCard(store)
             ModeCard(store, actions)
@@ -324,13 +327,62 @@ private fun HomeScreen(
                     )
                 }
             }
+            if (Updater.info == null) {
+                SettingsGroup(null) {
+                    ActionRow(
+                        title = stringResource(R.string.ui_upd_check),
+                        summary = if (Updater.step == Updater.Step.CHECKING) stringResource(R.string.ui_upd_checking)
+                        else Updater.message ?: stringResource(R.string.ui_upd_check_sum),
+                        enabled = Updater.step == Updater.Step.IDLE,
+                        onClick = actions::checkUpdate,
+                    )
+                }
+            }
             SmallCaption(
-                stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME, BuildConfig.GitHash),
+                stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME + "." + BuildConfig.VERSION_CODE, BuildConfig.GitHash),
                 Modifier
                     .fillMaxWidth()
                     .padding(24.dp),
             )
             }
+        }
+    }
+}
+
+/** On top of the home page, only while there is a new version. */
+@Composable
+private fun UpdateCard(actions: UiActions) {
+    val new = Updater.info ?: return
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Text(
+                stringResource(R.string.ui_upd_new, new.versionName + "." + new.versionCode),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (new.notes.isNotEmpty()) {
+                Text(new.notes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            }
+            val busy = when (Updater.step) {
+                Updater.Step.DOWNLOADING -> stringResource(R.string.ui_upd_downloading, Updater.percent)
+                Updater.Step.INSTALLING -> stringResource(R.string.ui_upd_installing)
+                else -> null
+            }
+            Text(
+                busy ?: Updater.message ?: stringResource(R.string.ui_upd_reopen),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Button(
+                onClick = actions::installUpdate,
+                enabled = Updater.step == Updater.Step.IDLE,
+                modifier = Modifier.align(Alignment.End).padding(top = 8.dp),
+            ) { Text(stringResource(R.string.ui_upd_install)) }
         }
     }
 }

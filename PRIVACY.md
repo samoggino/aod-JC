@@ -107,10 +107,26 @@ that could hold text.
 Logs (`adb logcat -s AODDBG`) print package names, keys, counters and state
 transitions. No content: the only one in the process, the Now Playing song, is never logged.
 
-Also: no `INTERNET` permission, no analytics, no accounts, no crash
-reporting, no network code at all. The accessibility service subscribes to a
+Also: no analytics, no accounts, no crash reporting. The network is used for
+one thing only, [updates of the app](#updates). The accessibility service subscribes to a
 non-existent package, so it receives no events and reads no screen content;
 it is used purely as the privilege to draw an overlay window.
+
+## Updates
+
+When the app is opened, at most once an hour, it fetches `versione.json` from
+this repository's GitHub release `app-latest`. "Update" fetches the APK named
+there, checks its SHA-256 and hands it to Android, which asks for
+confirmation and accepts only the same signing key and a newer version.
+
+- Both are plain downloads: nothing about you, your phone or your
+  notifications is sent. As with any download, GitHub sees the IP address.
+- Only `UpdateNet.java` may use the network. The source guard and the APK scan
+  below fail the build if any other class does.
+- `res/xml/network_security.xml` lets Android trust GitHub's hosts only.
+
+Up to December 2026 the app had no `INTERNET` permission; the owner of this
+fork added it for these updates.
 
 ## Enforced by the build, not by good intentions
 

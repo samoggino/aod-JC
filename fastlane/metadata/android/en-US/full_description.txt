@@ -24,7 +24,7 @@ COLORS AND BEHAVIOR
 • Burn-in protection: the light and the icons are placed a few pixels differently for every light-up, and make a tiny sub-millimetre hop every 30 seconds, 1, 2, 10 or 20 minutes (10 by default)
 
 PRIVACY
-AoD requests no INTERNET permission at all. No ads, no analytics, no accounts, no tracking.
+AoD uses the network only to update itself from GitHub. No ads, no analytics, no accounts, no tracking.
 
 AoD never reads your notification titles or message text: no headline, no body, no expanded, summary or sub text, no chat messages. They are never fetched, never kept, never stored, never logged. It only sees which app posted, when, and the app's own unread counter. A build-time check blocks any code that tries to read message content.
 

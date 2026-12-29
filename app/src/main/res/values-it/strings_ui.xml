@@ -338,4 +338,18 @@
     <string name="ui_tile_on">Attivo</string>
     <string name="ui_tile_off">Spento</string>
     <string name="ui_tile_needs_access">Serve l\'accessibilit\u00e0</string>
+    <string name="ui_upd_new">Nuova versione %1$s</string>
+    <string name="ui_upd_install">Aggiorna</string>
+    <string name="ui_upd_reopen">Alla fine AoD si chiude: riaprila.</string>
+    <string name="ui_upd_downloading">Scarico: %1$d%%</string>
+    <string name="ui_upd_installing">Installo\u2026</string>
+    <string name="ui_upd_allow">Consenti ad AoD di installare app, poi torna qui. Serve una volta sola.</string>
+    <string name="ui_upd_cancelled">Aggiornamento annullato.</string>
+    <string name="ui_upd_failed">Aggiornamento non riuscito: %1$s</string>
+    <string name="ui_upd_check">Cerca aggiornamenti</string>
+    <string name="ui_upd_check_sum">AoD controlla anche da sola quando la apri, al massimo una volta all\'ora.</string>
+    <string name="ui_upd_checking">Controllo\u2026</string>
+    <string name="ui_upd_none">Hai gi\u00e0 la versione pi\u00f9 recente.</string>
+    <string name="ui_upd_check_failed">Controllo non riuscito: %1$s</string>
+    <string name="ui_upd_offline">nessuna connessione</string>
 </resources>

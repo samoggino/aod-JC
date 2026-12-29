@@ -317,4 +317,18 @@
     <string name="ui_tile_on">On</string>
     <string name="ui_tile_off">Off</string>
     <string name="ui_tile_needs_access">Needs accessibility</string>
+    <string name="ui_upd_new">New version %1$s</string>
+    <string name="ui_upd_install">Update</string>
+    <string name="ui_upd_reopen">AoD closes at the end: open it again.</string>
+    <string name="ui_upd_downloading">Downloading: %1$d%%</string>
+    <string name="ui_upd_installing">Installing\u2026</string>
+    <string name="ui_upd_allow">Allow AoD to install apps, then come back here. Needed only once.</string>
+    <string name="ui_upd_cancelled">Update cancelled.</string>
+    <string name="ui_upd_failed">Update failed: %1$s</string>
+    <string name="ui_upd_check">Check for updates</string>
+    <string name="ui_upd_check_sum">AoD also looks by itself when you open it, at most once an hour.</string>
+    <string name="ui_upd_checking">Checking\u2026</string>
+    <string name="ui_upd_none">You have the newest version.</string>
+    <string name="ui_upd_check_failed">Could not check: %1$s</string>
+    <string name="ui_upd_offline">no connection</string>
 </resources>

@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity(), UiActions {
         store.start()
         store.refresh()
         updatePerms()
+        Updater.onOpen(this)
     }
 
     override fun onPause() {
@@ -210,6 +211,10 @@ class MainActivity : ComponentActivity(), UiActions {
         AccessRestore.restore(this, "button")
         updatePerms()
     }
+
+    override fun checkUpdate() = Updater.check(this, true)
+
+    override fun installUpdate() = Updater.start(this)
 
     private fun startSafely(i: Intent) {
         try {

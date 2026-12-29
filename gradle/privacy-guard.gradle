@@ -17,6 +17,9 @@
  * Second exception (owner's decision, Dec 2026): NowPlaying.java may read
  * one title, that of the phone's own song recognition; see below.
  *
+ * Network access (owner's decision, Dec 2026): only UpdateNet.java, only to
+ * fetch updates of the app from its GitHub release; see below.
+ *
  * The checks are deliberately blunt. Adding a new notification field means
  * editing this file on purpose, which is exactly the review step that should
  * happen before such a change. See PRIVACY.md.
@@ -98,6 +101,11 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             [~/\bloadDrawable\s*\(/, 'Icon.loadDrawable()'],
     ]
 
+    // Network access (see PRIVACY.md): one file, for updates of the app.
+    // Updater.kt names two exception types of java.net, nothing that connects.
+    def netFile = 'UpdateNet.java'
+    def network = ~/\b(?:URL|URLConnection|HttpURLConnection|HttpsURLConnection|Socket|SSLSocket|ServerSocket|DatagramSocket|SocketChannel|DatagramChannel|LocalSocket|InetAddress|WebView|DownloadManager|ConnectivityManager)\b|\bopenConnection\b|\bjava\s*\.\s*net\s*\.\s*(?!UnknownHostException|SocketTimeoutException|ConnectException)\w/
+
     // The song title (see PRIVACY.md): this file may open one notification,
     // after checking who posted it, and read one key, each exactly once.
     def songFile = 'NowPlaying.java'
@@ -139,6 +147,15 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             banned.each { rule ->
                 if (song && rule[1].startsWith('CharSequence')) { return }   // counted above
                 if (rule[0].matcher(body).find()) { where(rule[1]) }
+            }
+
+            if (f.name != netFile && network.matcher(body).find()) { where('only ' + netFile + ' may use the network') }
+            if (f.name == netFile)
+            {
+                // GitHub's release of this repository, and no input but the parsed versione.json
+                def urls = literals.findAll { it.contains('://') }
+                if (urls != ['https://github.com/samoggino/aod-JC/releases/download/app-latest/']) { where('may name only the release address') }
+                if (body =~ /\b(?:setRequestMethod|setDoOutput|getOutputStream|setRequestProperty|addRequestProperty|SharedPreferences|Prefs|NotificationItem|Context)\b/) { where('may only fetch, and send nothing') }
             }
 
             avatarCalls.each { rule ->
