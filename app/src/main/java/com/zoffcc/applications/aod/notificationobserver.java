@@ -100,8 +100,6 @@ public class notificationobserver extends NotificationListenerService
      *  Filled only while an option needs it; tells a ranking update that
      *  changes something from the many that do not. Main thread only. */
     private final HashMap<String, Boolean> priorityChecked = new HashMap<>();
-    /** Where priorityAvatar() found the last picture, one of ChatSeen's values. */
-    private int photoFrom = ChatSeen.NONE;
     private final HashMap<String, Integer> iconColorCache = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock briefLock;
@@ -549,18 +547,7 @@ public class notificationobserver extends NotificationListenerService
             if (Build.VERSION.SDK_INT >= 30 && Prefs.iconPriorityConvo(this))
             {
                 item.convo = priorityConversation(sbn, n);
-                int photo = ChatSeen.NONE;
-                if (item.convo != 0)
-                {
-                    android.graphics.Bitmap avatar = priorityAvatar(n);
-                    ConversationAvatars.put(item.convo, avatar);
-                    photo = photoFrom;
-                }
-                String shortcut = n.getShortcutId();
-                if (item.convo != 0 || (shortcut != null && !shortcut.isEmpty()))
-                {
-                    ChatSeen.saw(pkg, new ChatSeen(System.currentTimeMillis(), item.convo != 0, photo));
-                }
+                if (item.convo != 0) { ConversationAvatars.put(item.convo, priorityAvatar(n)); }
             }
 
             synchronized (items)
@@ -630,21 +617,10 @@ public class notificationobserver extends NotificationListenerService
      */
     private android.graphics.Bitmap priorityAvatar(Notification n)
     {
-        android.graphics.drawable.Icon large = n.getLargeIcon();
-        android.graphics.Bitmap b = avatarOf(large);
-        photoFrom = b != null ? ChatSeen.LOADED : large != null ? ChatSeen.FAILED : ChatSeen.NONE;
+        android.graphics.Bitmap b = avatarOf(n.getLargeIcon());
         if (b != null) { return b; }
-        android.graphics.drawable.Icon sender = null;
-        try { sender = ChatPhoto.sender(n.extras); }
-        catch (Throwable ignored) {}
-        b = avatarOf(sender);
-        if (sender != null)
-        {
-            Notification.BubbleMetadata bubble = n.getBubbleMetadata();
-            photoFrom = b == null ? ChatSeen.FAILED
-                    : bubble != null && bubble.getIcon() != null ? ChatSeen.SENDER_OR_BUBBLE : ChatSeen.SENDER;
-        }
-        return b;
+        try { return avatarOf(ChatPhoto.sender(n.extras)); }
+        catch (Throwable t) { return null; }
     }
 
     private android.graphics.Bitmap avatarOf(android.graphics.drawable.Icon pic)

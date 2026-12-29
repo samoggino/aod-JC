@@ -8,8 +8,8 @@ import android.os.Parcelable;
 /**
  * The sender's photo of a priority chat whose app sets no large icon.
  *
- * TEMPORARY PRIVACY EXCEPTION (owner's decision, Dec 2026), to be removed once
- * the photo can be had without opening messages: such an app attaches the
+ * PRIVACY EXCEPTION (owner's decision, Dec 2026), needed only as long as the
+ * photo cannot be had without opening messages: such an app attaches the
  * photo to each message instead. This is the only place that opens those
  * messages, only for conversations the user marked as priority and only while
  * their separate icons are on. Of each message it takes the sender's icon, an
