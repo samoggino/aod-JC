@@ -13,7 +13,36 @@ on:
         description: dummy
         default: dummy
 
+# A newer push of a branch replaces the run of the older one, which nobody
+# needs any more. Never on master.
+concurrency:
+  group: android-test-${{ github.event_name }}-${{ github.ref }}-${{ github.ref == 'refs/heads/master' && github.run_id || '' }}
+  cancel-in-progress: true
+
 jobs:
+
+  # -------------------------------------------------------------------------
+  # The same commit is not tested twice (work branch, then PR branch, then the
+  # PR itself). In doubt, or if this job breaks, the tests run.
+  # -------------------------------------------------------------------------
+  scope:
+    name: Already tested?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.scope.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: echo "skip=$(bash tools/ci_already_tested.sh)" | tee -a "$GITHUB_OUTPUT"
 
   # -------------------------------------------------------------------------
   # Move the nightly tag to this commit. Only on a push to master; on pull
@@ -32,14 +61,15 @@ jobs:
         run: git tag -f nightly && git push origin nightly -f
 
   # -------------------------------------------------------------------------
-  # Everything that does not need an emulator: source encoding, privacy guard,
-  # host unit tests, the APK itself and the APK privacy scan. Fast, and a
-  # failure here stops before an emulator is booted.
+  # Source encoding, privacy guard, the APKs and the APK privacy scan. A
+  # failure here stops before an emulator is booted. The emulator job tests
+  # exactly the APK that was scanned here.
   # -------------------------------------------------------------------------
   checks:
-    needs: [update-nightly-tag]
+    needs: [scope, update-nightly-tag]
     if: |
-      always() &&
+      !cancelled() &&
+      needs.scope.outputs.skip != 'true' &&
       (needs.update-nightly-tag.result == 'success' ||
         needs.update-nightly-tag.result == 'skipped')
     runs-on: ubuntu-latest
@@ -52,17 +82,85 @@ jobs:
           distribution: 'temurin'
           java-version: |
             17
-          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
 
+      # Downloaded libraries only, never compiled code. When a build file has
+      # changed, the previous cache is still used and only the news are fetched.
+      - name: Cache the Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-build-${{ hashFiles('build.gradle', 'settings.gradle', 'app/build.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-build-
+
       - name: source encoding check (non-ASCII / hidden bidi characters)
         run: |
           chmod +x tools/check_nonascii.sh tools/find_non_ascii_chars_in_source.sh
           tools/find_non_ascii_chars_in_source.sh
+
+      - name: privacy guard, build
+        run: |
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            :app:verifyNoMessageTextAccess :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: APK privacy scan
+        run: |
+          python3 tools/check_apk_privacy.py app/build/outputs/apk/debug/app-debug.apk
+
+      - name: upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: aod-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: upload the device test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: aod-device-test-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+  # -------------------------------------------------------------------------
+  # Host unit tests, next to the build instead of before the emulator.
+  # -------------------------------------------------------------------------
+  unit-tests:
+    needs: [scope, update-nightly-tag]
+    if: |
+      !cancelled() &&
+      needs.scope.outputs.skip != 'true' &&
+      (needs.update-nightly-tag.result == 'success' ||
+        needs.update-nightly-tag.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: |
+            17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      # Downloaded libraries only, never compiled code. When a build file has
+      # changed, the previous cache is still used and only the news are fetched.
+      - name: Cache the Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-unit-${{ hashFiles('build.gradle', 'settings.gradle', 'app/build.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-unit-
 
       # The Android runtime of the Robolectric tests: cached, and fetched with
       # retries because Maven Central often answers 429 to CI machines.
@@ -75,19 +173,10 @@ jobs:
       - name: Fetch the Robolectric runtime
         run: bash tools/fetch_robolectric.sh
 
-      - name: privacy guard, unit tests, build
+      - name: unit tests
         run: |
-          ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug
-
-      - name: APK privacy scan
-        run: |
-          python3 tools/check_apk_privacy.py app/build/outputs/apk/debug/app-debug.apk
-
-      - name: upload APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: aod-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            :app:verifyNoMessageTextAccess :app:testDebugUnitTest
 
       - name: upload test reports
         if: always()
@@ -102,12 +191,8 @@ jobs:
   # Device tests and screenshots on an emulator.
   # -------------------------------------------------------------------------
   android-linux-test:
-    needs: [update-nightly-tag, checks]
-    if: |
-      always() &&
-      (needs.update-nightly-tag.result == 'success' ||
-        needs.update-nightly-tag.result == 'skipped') &&
-      needs.checks.result == 'success'
+    needs: [checks]
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -117,40 +202,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: install deps
-        run: |
-          sudo apt-get update && \
-          sudo DEBIAN_FRONTEND=noninteractive \
-          apt-get install -y --no-install-recommends \
-          adb \
-          ca-certificates
-
-      - name: Install Java
-        uses: actions/setup-java@v6
+      - uses: actions/download-artifact@v7
         with:
-          distribution: 'temurin'
-          java-version: |
-            17
-          cache: gradle
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+          pattern: aod-*-apk
+          path: apk
+          merge-multiple: true
 
       - name: Enable KVM group perms
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-
-      - name: test java1
-        run: |
-          pwd
-          type java
-          echo "===========1========="
-          java -version || exit 0
-          echo "===========2========="
 
       - name: android test and screenshots
         timeout-minutes: 30
@@ -160,6 +222,7 @@ jobs:
           target: default
           profile: pixel_6
           arch: x86_64
+          cores: 4
           force-avd-creation: false
           emulator-options: -no-snapshot-save -skin 1080x2400 -dpi-device 420 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
@@ -168,12 +231,12 @@ jobs:
             # NOTE 1: the runner executes each line below in its own `sh -c`,
             # so no shell variable survives from one line to the next.
             # Anything that needs state lives in tools/ci_emulator_shots.sh.
-            # NOTE 2: connectedDebugAndroidTest uninstalls the app when it
-            # finishes; the screenshot script installs it again first.
+            # NOTE 2: ci_device_tests.sh uninstalls the app when it finishes;
+            # the screenshot script installs it again first.
             adb root || true
             adb wait-for-device
-            ./gradlew --no-daemon :app:installDebug :app:connectedDebugAndroidTest
-            bash tools/ci_emulator_shots.sh /home/runner
+            bash tools/ci_device_tests.sh apk/app-debug.apk apk/app-debug-androidTest.apk /home/runner/device_tests.txt
+            APK=apk/app-debug.apk bash tools/ci_emulator_shots.sh /home/runner
 
       # Work branches: put the screenshots on the rolling pre-release
       # "test-screens", so the new screens can be looked at without
@@ -217,9 +280,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: device-test-reports_${{ matrix.api-level }}
-          path: |
-            app/build/reports/androidTests
-            app/build/outputs/androidTest-results
+          path: /home/runner/device_tests.txt
 
       # Screenshots only, and always under the same four names, so the nightly
       # release carries one current set instead of a growing pile of files.
