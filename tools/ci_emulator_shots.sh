@@ -26,6 +26,21 @@ shot() {
     ls -l "$OUT/$1" || true
 }
 
+# Waits until the screen stops changing (two equal captures in a row), at most
+# the given number of seconds: the time the fixed sleep used to take.
+settle() {
+    end=$((SECONDS + $1))
+    sleep 1
+    old=
+    while [ "$SECONDS" -lt "$end" ]
+    do
+        new=$(adb exec-out screencap | md5sum)
+        [ "$new" = "$old" ] && return 0
+        old=$new
+        sleep 1
+    done
+}
+
 start() {
     act=$1
     shift
@@ -41,13 +56,13 @@ adb wait-for-device || true
 sleep 3
 
 # ---------------------------------------------------------------------------
-# :app:connectedDebugAndroidTest UNINSTALLS both APKs when it finishes. The app
+# tools/ci_device_tests.sh UNINSTALLS both APKs when it finishes. The app
 # is therefore not on the device any more when this script starts, which is why
 # the first runs produced "run-as: unknown package" and "Activity class does
 # not exist" while the package name was perfectly correct. Put it back first.
 # ---------------------------------------------------------------------------
 APK="${APK:-app/build/outputs/apk/debug/app-debug.apk}"
-say "install $APK (the connected-test task removes the app when it finishes)"
+say "install $APK (the device tests remove the app when it finishes)"
 adb install -r -g "$APK" || adb install -r "$APK" || true
 if ! adb shell pm path "$PKG" | grep -q package
 then
@@ -125,7 +140,7 @@ sleep 6
 
 say "01 settings screen"
 start .MainActivity
-sleep 10
+settle 10
 shot aod_nightly_settings.png
 
 for page in style icons position clock when battery
@@ -133,14 +148,14 @@ do
     say "settings page $page"
     adb shell am force-stop "$PKG" || true
     start .MainActivity --es page "$page"
-    sleep 6
+    settle 6
     shot "aod_page_$page.png"
 done
 adb shell am force-stop "$PKG" || true
 
 say "02 app picker"
 start .AppPickerActivity
-sleep 8
+settle 8
 shot aod_nightly_picker.png
 
 say "03 dark always-on screen with an icon"

@@ -53,12 +53,22 @@ jobs:
           distribution: 'temurin'
           java-version: |
             17
-          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      # Downloaded libraries only, never compiled code. When a build file has
+      # changed, the previous cache is still used and only the news are fetched.
+      - name: Cache the Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-release-${{ hashFiles('build.gradle', 'settings.gradle', 'app/build.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-release-
 
       # Optional fixed signing key: with the repository secret
       # AOD (or DEBUG_KEYSTORE_B64: a base64 debug.keystore, password "android",
@@ -92,7 +102,8 @@ jobs:
 
       - name: privacy guard, unit tests, build
         run: |
-          ./gradlew --no-daemon :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug \
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug \
             -PciVersionCode=${{ github.run_number }}
 
       - name: APK privacy scan
