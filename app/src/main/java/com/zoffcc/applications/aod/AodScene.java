@@ -162,7 +162,7 @@ final class AodScene
 
         List<NotificationItem> items = new ArrayList<>(real);
         boolean sim = Prefs.simIcons(c);
-        if (sim) { items.addAll(simItems(c)); }
+        if (sim) { items.addAll(SimAccounts.items(c)); items.addAll(simItems(c)); }
         boolean lit = on && Prefs.aodLight(c) && !items.isEmpty() && !quietNow(c)
                 && (sim || overlayservice.burstPending || Prefs.relightRelock(c));
         boolean made = sample && !lit;
@@ -313,7 +313,7 @@ final class AodScene
             android.graphics.Bitmap b = null;
             if (convo && item != null)
             {
-                b = AppIconCache.tinted(ConversationAvatars.get(item.convo), tint);
+                b = AppIconCache.tinted(avatar(item), tint);
             }
             if (b == null && notifIcons && item != null && item.iconRes != 0)
             {
@@ -405,6 +405,11 @@ final class AodScene
         // priority conversations of c app have their own icon and count
         if (inConversations != null) { s = Math.max(0, s - inConversations); }
         return IconMath.shownCount(notifications, ownCounter == null ? 0 : ownCounter, s, fromApp);
+    }
+
+    private static android.graphics.Bitmap avatar(NotificationItem item)
+    {
+        return SimAccounts.isFake(item) ? SimAccounts.avatar(item) : ConversationAvatars.get(item.convo);
     }
 
     // ---- simulation (test only) ----------------------------------------------

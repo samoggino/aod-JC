@@ -156,7 +156,7 @@ public final class SettingsSchema
     public static final String[] NOT_EXPORTED = {
             Prefs.ACCESS_SEEN, Prefs.SEEN_PKGS, Prefs.IGNORE_PERSISTENT, Prefs.BRIGHTNESS,
             Prefs.ICONS_TILE,
-            Prefs.SIM_ICONS   // test simulation, never restored
+            Prefs.SIM_ACCOUNTS, Prefs.SIM_ICONS   // test simulation, never restored
     };
 
     /**

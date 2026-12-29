@@ -888,7 +888,11 @@ public class overlayservice extends AccessibilityService
     private List<NotificationItem> withSim(List<NotificationItem> real)
     {
         if (!Prefs.simIcons(this)) { simItems = null; return real; }
-        if (simItems == null) { simItems = AodScene.simItems(this); }
+        if (simItems == null)
+        {
+            simItems = SimAccounts.items(this);
+            simItems.addAll(AodScene.simItems(this));
+        }
         List<NotificationItem> all = new ArrayList<>(real);
         all.addAll(simItems);
         return all;
@@ -2150,6 +2154,14 @@ public class overlayservice extends AccessibilityService
             // switched on: the song may be waiting already; off: forget it
             if (Prefs.NOW_PLAYING.equals(key)) { sendLocal(notificationobserver.ACTION_REEVAL); }
             syncOverlay();
+        }
+        if (Prefs.simIcons(this) && (Prefs.SIM_ACCOUNTS.equals(key)
+                || Prefs.ICON_PRIORITY_CONVO.equals(key) || Prefs.PRIORITY_ONLY_APPS.equals(key)))
+        {
+            // the fake accounts follow the same options as real chats
+            simItems = null;
+            items = withSim(realItems);
+            onItemsChanged();
         }
         if (Prefs.SIM_ICONS.equals(key))
         {

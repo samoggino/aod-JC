@@ -48,6 +48,10 @@
     <string name="ui_hide">Hide</string>
     <string name="ui_sim">Simulate icons (test)</string>
     <string name="ui_sim_sum">Shows a few fake app icons, also with the screen off, until switched off. Ignores timeout and quiet hours.</string>
+    <string name="ui_sim_x">Fake Twitter accounts (test)</string>
+    <string name="ui_sim_x_none">Choose which accounts to simulate as priority chats</string>
+    <string name="ui_sim_x_merged">%1$s. One Twitter icon for all: turn on \"Separate priority conversations\" to tell them apart</string>
+    <string name="ui_sim_x_text">Up to 6 names, separated by commas. Each one is shown as a priority chat, with its initial instead of the photo. There is also one ordinary Twitter notification, which the star in \"Choose apps\" hides.</string>
     <string name="ui_settings">Settings</string>
     <string name="ui_cat_style">Style and color</string>
     <string name="ui_cat_style_sum">Icons, ring, edge or dot; color and animation</string>

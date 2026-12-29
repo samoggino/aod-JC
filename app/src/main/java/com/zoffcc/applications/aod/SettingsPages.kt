@@ -680,6 +680,7 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
             onChange = { store.set(Prefs.SIM_ICONS, it) },
             icon = Icons.Outlined.Science,
         )
+        if (store.let { it.tick; Prefs.simIcons(ctx) }) SimAccountsRow(store)
     }
     val pkg = colorFor
     if (pkg != null) {
@@ -692,6 +693,49 @@ private fun NowCard(store: PrefStore, items: List<String>, actions: UiActions) {
                 colorFor = null
             },
             onDismiss = { colorFor = null },
+        )
+    }
+}
+
+/** Test only: which X accounts the simulation shows as priority chats. */
+@Composable
+private fun SimAccountsRow(store: PrefStore) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val names = SimAccounts.parse(store.string(Prefs.SIM_ACCOUNTS))
+    ActionRow(
+        stringResource(R.string.ui_sim_x),
+        when {
+            names.isEmpty() -> stringResource(R.string.ui_sim_x_none)
+            store.bool(Prefs.ICON_PRIORITY_CONVO) -> names.joinToString { "@$it" }
+            else -> stringResource(R.string.ui_sim_x_merged, names.joinToString { "@$it" })
+        },
+    ) { editing = true }
+    if (editing) {
+        var text by rememberSaveable { mutableStateOf(names.joinToString { "@$it" }) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.ui_sim_x)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.ui_sim_x_text))
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        singleLine = true,
+                        placeholder = { Text("@nasa, @android") },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.set(Prefs.SIM_ACCOUNTS, SimAccounts.parse(text).joinToString(","))
+                    editing = false
+                }) { Text(stringResource(R.string.ui_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = false }) { Text(stringResource(R.string.ui_cancel)) }
+            },
         )
     }
 }

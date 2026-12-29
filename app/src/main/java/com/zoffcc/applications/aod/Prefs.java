@@ -31,6 +31,8 @@ public final class Prefs
     /** Test only: fake icons until switched off. Not in SettingsSchema, so
      *  it is never exported or imported. */
     public static final String SIM_ICONS = "sim_icons";
+    /** Test only: X (Twitter) accounts the simulation shows as priority chats. */
+    public static final String SIM_ACCOUNTS = "sim_accounts";
 
     // ---- appearance -----------------------------------------------------
     public static final String STYLE = "style";                     // ring | edge | dot | icons
@@ -218,6 +220,7 @@ public final class Prefs
     public static String style(Context c) { return get(c).getString(STYLE, SettingsSchema.defString(STYLE)); }
     public static String anim(Context c) { return get(c).getString(ANIM, SettingsSchema.defString(ANIM)); }
     public static boolean eco(Context c) { return get(c).getBoolean(ECO, SettingsSchema.defBool(ECO)); }
+    public static String simAccounts(Context c) { return get(c).getString(SIM_ACCOUNTS, ""); }
     public static boolean simIcons(Context c) { return get(c).getBoolean(SIM_ICONS, false); }
     public static int color(Context c) { return get(c).getInt(COLOR, SettingsSchema.defInt(COLOR)); }
     public static boolean autoColor(Context c) { return get(c).getBoolean(AUTO_COLOR, SettingsSchema.defBool(AUTO_COLOR)); }
