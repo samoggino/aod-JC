@@ -66,6 +66,11 @@ object Updater {
         }
     }
 
+    private fun found(c: Context, json: String) {
+        prefs(c).edit().putLong("checked", System.currentTimeMillis()).putString("info", json).apply()
+        use(json)
+    }
+
     /** A check the user asked for reports its result, an automatic one only a new version. */
     fun check(context: Context, asked: Boolean) {
         if (step != Step.IDLE) return
@@ -83,8 +88,7 @@ object Updater {
             ui.post {
                 step = Step.IDLE
                 result.onSuccess { json ->
-                    prefs(c).edit().putLong("checked", System.currentTimeMillis()).putString("info", json).apply()
-                    use(json)
+                    found(c, json)
                     if (asked && info == null) message = c.getString(R.string.ui_upd_none)
                 }.onFailure { e ->
                     if (asked) message = c.getString(R.string.ui_upd_check_failed, reason(c, e))
@@ -112,7 +116,7 @@ object Updater {
     }
 
     private fun download(context: Context) {
-        val new = info ?: return
+        if (info == null) return
         val c = context.applicationContext
         message = null
         percent = 0
@@ -120,6 +124,11 @@ object Updater {
         worker.execute {
             val apk = File(c.cacheDir, "update.apk")
             try {
+                // What is on screen may be an hour old and its APK replaced
+                // since: always take the newest one.
+                val json = UpdateNet.info()
+                val new = UpdateInfo.parse(json)
+                ui.post { found(c, json) }
                 UpdateNet.apk(new, apk) { p -> ui.post { percent = p } }
                 ui.post { step = Step.INSTALLING }
                 UpdateInstall.install(c, apk)
