@@ -1,5 +1,9 @@
 package com.zoffcc.applications.aod
 
+import java.util.Date
+import java.text.DateFormat
+import android.provider.Settings
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -936,6 +940,52 @@ private fun PositionPage(store: PrefStore, actions: UiActions) {
 
 // ---- clock ---------------------------------------------------------------------
 
+/** The song, and whether the phone's notification reaches the app at all. */
+@Composable
+private fun NowPlayingGroup(store: PrefStore, stock: Boolean) {
+    store.tick      // a notification may have arrived
+    val ctx = LocalContext.current
+    // elsewhere the phone's own line is visible already
+    val usable = !stock && store.bool(Prefs.BLACKOUT_FULL)
+    SettingsGroup(null) {
+        PrefSwitch(store, Prefs.NOW_PLAYING, stringResource(R.string.ui_now_playing),
+            stringResource(if (usable) R.string.ui_now_playing_sum else R.string.ui_now_playing_phone),
+            enabled = usable)
+        if (!usable || !store.bool(Prefs.NOW_PLAYING)) return@SettingsGroup
+        RowDivider()
+        IntPrefSlider(store, Prefs.NOW_PLAYING_Y, 700, 970, step = 5,
+            label = { stringResource(R.string.ui_now_playing_y, it / 10f) },
+            summary = stringResource(R.string.ui_now_playing_y_sum))
+        RowDivider()
+        if (store.bool(Prefs.ICONS_ONLY)) NoteRow(stringResource(R.string.ui_now_playing_hidden))
+        val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(NowPlaying.seenAt))
+        NoteRow(
+            when {
+                NowPlaying.seenAt == 0L -> stringResource(R.string.ui_now_playing_none)
+                NowPlaying.seenSong -> stringResource(R.string.ui_now_playing_got, at)
+                else -> stringResource(R.string.ui_now_playing_other, at, NowPlaying.seenChannel)
+            },
+        )
+        if (!NowPlaying.seenSong) {
+            ActionRow(stringResource(R.string.ui_now_playing_open), stringResource(R.string.ui_now_playing_open_sum)) {
+                openQuietly(ctx, ctx.packageManager.getLaunchIntentForPackage(NowPlaying.PKG_APP))
+            }
+            ActionRow(stringResource(R.string.ui_now_playing_system), stringResource(R.string.ui_now_playing_system_sum)) {
+                openQuietly(ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, NowPlaying.PKG_SYSTEM))
+            }
+        }
+    }
+}
+
+private fun openQuietly(ctx: android.content.Context, intent: Intent?) {
+    try {
+        ctx.startActivity(intent!!)
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(ctx, R.string.ui_now_playing_missing, android.widget.Toast.LENGTH_LONG).show()
+    }
+}
+
 @Composable
 private fun ClockPage(store: PrefStore) {
     val mode = store.string(Prefs.CLOCK_MODE)
@@ -968,19 +1018,7 @@ private fun ClockPage(store: PrefStore) {
                 stringResource(R.string.ui_charge_sum))
         }
     }
-    // elsewhere the phone's own line is visible already
-    if (!stock && store.bool(Prefs.BLACKOUT_FULL)) {
-        SettingsGroup(null) {
-            PrefSwitch(store, Prefs.NOW_PLAYING, stringResource(R.string.ui_now_playing),
-                stringResource(R.string.ui_now_playing_sum))
-            if (store.bool(Prefs.NOW_PLAYING)) {
-                RowDivider()
-                IntPrefSlider(store, Prefs.NOW_PLAYING_Y, 700, 970, step = 5,
-                    label = { stringResource(R.string.ui_now_playing_y, it / 10f) },
-                    summary = stringResource(R.string.ui_now_playing_y_sum))
-            }
-        }
-    }
+    NowPlayingGroup(store, stock)
     // right above the styles, so a choice and its effect are seen together
     PreviewHeader(store, chargeSample = true)
     if (stock) return

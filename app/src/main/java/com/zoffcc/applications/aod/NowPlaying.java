@@ -20,9 +20,9 @@ final class NowPlaying
     private NowPlaying() {}
 
     /** The Now Playing app of 2026. */
-    private static final String PKG_APP = "com.google.android.apps.pixel.nowplaying";
+    static final String PKG_APP = "com.google.android.apps.pixel.nowplaying";
     /** Android System Intelligence and its predecessor post other things too. */
-    private static final String PKG_SYSTEM = "com.google.android.as";
+    static final String PKG_SYSTEM = "com.google.android.as";
     private static final String PKG_OLD = "com.google.intelligence.sense";
 
     /** The phone does not say when a song ends: show it this long at most. */
@@ -32,6 +32,21 @@ final class NowPlaying
     private static String key = null;
     private static long postTime = 0L;
 
+    /** Did anything arrive from these packages, for the line in the settings:
+     *  when, on which channel (an id, not content), and was it a song. */
+    static volatile long seenAt = 0L;
+    static volatile String seenChannel = "";
+    static volatile boolean seenSong = false;
+
+    static void saw(String channel, boolean song, long now)
+    {
+        // one of the system app's other notifications does not hide a song
+        if (seenSong && !song) { return; }
+        seenAt = now;
+        seenChannel = channel == null ? "" : channel;
+        seenSong = song;
+    }
+
     static boolean isSourcePackage(String pkg)
     {
         return PKG_APP.equals(pkg) || PKG_SYSTEM.equals(pkg) || PKG_OLD.equals(pkg);
@@ -40,8 +55,7 @@ final class NowPlaying
     /** Package, channel id and flags only; the content is not opened here. */
     static boolean isSource(String pkg, String channel, int flags)
     {
-        int not = Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_FOREGROUND_SERVICE
-                | Notification.FLAG_ONGOING_EVENT;
+        int not = Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_FOREGROUND_SERVICE;
         if (!isSourcePackage(pkg) || (flags & not) != 0) { return false; }
         if (PKG_APP.equals(pkg)) { return true; }
         String c = channel == null ? "" : channel.toLowerCase(Locale.ROOT);

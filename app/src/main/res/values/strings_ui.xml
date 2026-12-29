@@ -275,6 +275,16 @@
     <string name="ui_now_playing_sum">Shows the song the Pixel recognised around you, for 6 minutes at most. Reads the title of the Now Playing notification and of no other; it is not stored. Switch on Notifications in the Now Playing app, and those of Android System Intelligence. Quiet hours and the low battery pause turn it off.</string>
     <string name="ui_now_playing_y">Song height: %1$.1f%%</string>
     <string name="ui_now_playing_y_sum">0% is the top edge. The song moves off the icons and the fingerprint symbol</string>
+    <string name="ui_now_playing_phone">Only with the black screen over the whole display: otherwise the Pixel shows its own line</string>
+    <string name="ui_now_playing_hidden">Icons only is on: the song is hidden.</string>
+    <string name="ui_now_playing_none">No Now Playing notification has reached the app since it started. Both switches below must be on. If the Now Playing app has no Notifications switch, Google has not enabled it for your account yet.</string>
+    <string name="ui_now_playing_got">Last song received from the Pixel at %1$s.</string>
+    <string name="ui_now_playing_other">The Pixel sent a notification at %1$s, but not a song (channel: %2$s).</string>
+    <string name="ui_now_playing_open">Open Now Playing</string>
+    <string name="ui_now_playing_open_sum">In its settings, switch on Notifications</string>
+    <string name="ui_now_playing_system">Android System Intelligence notifications</string>
+    <string name="ui_now_playing_system_sum">They must be allowed</string>
+    <string name="ui_now_playing_missing">Not found on this phone</string>
     <string name="ui_now_playing_sample">Song by Artist</string>
     <string name="ui_fp_spot">Fingerprint symbol</string>
     <string name="ui_fp_spot_sum">Marks the sensor on the black screen. Icons that would cover it move below or above. Quiet hours and the low battery pause turn it off. Needs the battery exemption.</string>

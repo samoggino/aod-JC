@@ -49,7 +49,38 @@ public class NowPlayingTest
 
     @Before
     @After
-    public void forget() { NowPlaying.clear(); }
+    public void forget()
+    {
+        NowPlaying.clear();
+        NowPlaying.seenAt = 0L;
+        NowPlaying.seenChannel = "";
+        NowPlaying.seenSong = false;
+    }
+
+    @Test
+    public void remembersWhatArrivedForTheSettings()
+    {
+        NowPlaying.saw("other", false, 5L);
+        assertEquals("other", NowPlaying.seenChannel);
+        NowPlaying.saw("ambientmusic", true, 6L);
+        NowPlaying.saw("other", false, 7L);     // does not hide the song
+        assertTrue(NowPlaying.seenSong);
+        assertEquals(6L, NowPlaying.seenAt);
+    }
+
+    /** A song that was posted while the listener was away, or right now. */
+    @Test
+    public void theListenerPicksTheSongUp() throws Exception
+    {
+        Prefs.get(c).edit().clear().putBoolean(Prefs.NOW_PLAYING, true).commit();
+        notificationobserver o = Robolectric.buildService(notificationobserver.class).create().get();
+        long now = System.currentTimeMillis();
+        o.onNotificationPosted(post(APP, "x", 1, "A by B", Notification.FLAG_ONGOING_EVENT, now));
+        idle(500);
+        assertEquals("A by B", NowPlaying.current(now));
+        assertTrue(NowPlaying.seenSong);
+        assertTrue(notificationobserver.latest.isEmpty());      // a line, not an icon
+    }
 
     private StatusBarNotification post(String pkg, String channel, int id, String title, int flags, long at)
     {

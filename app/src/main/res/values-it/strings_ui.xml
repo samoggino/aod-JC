@@ -275,6 +275,16 @@
     <string name="ui_now_playing_sum">Mostra il brano che il Pixel riconosce intorno a te, per 6 minuti al massimo. Legge il titolo della notifica di Now Playing e di nessun\'altra, senza salvarlo. Attiva le notifiche nell\'app Now Playing e quelle di Android System Intelligence. Le ore di silenzio e la pausa con batteria scarica lo spengono.</string>
     <string name="ui_now_playing_y">Altezza del brano: %1$.1f%%</string>
     <string name="ui_now_playing_y_sum">0% \u00e8 il bordo in alto. Il brano si sposta se copre le icone o l\'impronta</string>
+    <string name="ui_now_playing_phone">Solo con lo schermo nero su tutto il display: altrimenti il Pixel mostra gi\u00e0 la sua riga</string>
+    <string name="ui_now_playing_hidden">Solo icone \u00e8 attivo: il brano \u00e8 nascosto.</string>
+    <string name="ui_now_playing_none">Da quando l\'app \u00e8 partita non \u00e8 arrivata nessuna notifica di Now Playing. Servono entrambe le voci qui sotto. Se nell\'app Now Playing manca la voce Notifiche, Google non l\'ha ancora attivata per il tuo account.</string>
+    <string name="ui_now_playing_got">Ultimo brano ricevuto dal Pixel alle %1$s.</string>
+    <string name="ui_now_playing_other">Il Pixel ha mandato una notifica alle %1$s, ma non era un brano (canale: %2$s).</string>
+    <string name="ui_now_playing_open">Apri Now Playing</string>
+    <string name="ui_now_playing_open_sum">Nelle sue impostazioni attiva Notifiche</string>
+    <string name="ui_now_playing_system">Notifiche di Android System Intelligence</string>
+    <string name="ui_now_playing_system_sum">Devono essere consentite</string>
+    <string name="ui_now_playing_missing">Non trovata su questo telefono</string>
     <string name="ui_now_playing_sample">Brano di Artista</string>
     <string name="ui_fp_spot">Simbolo dell\'impronta</string>
     <string name="ui_fp_spot_sum">Segna il sensore sullo schermo nero. Le icone che lo coprirebbero si spostano sotto o sopra. Le ore di silenzio e la pausa con batteria scarica lo spengono. Serve l\'esclusione dal risparmio batteria.</string>

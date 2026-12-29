@@ -464,7 +464,10 @@ public class notificationobserver extends NotificationListenerService
                 Dbg.log("observer", "now playing pkg=" + pkg + " channel="
                         + (sbn.getNotification() == null ? "-" : sbn.getNotification().getChannelId())
                         + " song=" + song);
-                if (song) { songChanged(); return false; }
+                NowPlaying.saw(sbn.getNotification() == null ? "" : sbn.getNotification().getChannelId(),
+                        song, sbn.getPostTime());
+                songChanged();
+                if (song) { return false; }
             }
             if (!Prefs.appAllowed(this, pkg)) { return false; }
 
