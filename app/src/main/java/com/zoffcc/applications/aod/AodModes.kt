@@ -69,6 +69,7 @@ object AodModes {
             ed.putBoolean(Prefs.CANVAS_FALLBACK, false).putBoolean(Prefs.AWAKE_PANEL, false)
         }
         ed.apply()
+        store.trials.remove(Prefs.ICON_OFFSET_Y_DP)     // it was meant for the other mode
     }
 
     /** How far AoD's clock reaches above the icons, in dp. */

@@ -32,6 +32,8 @@ public final class ClockLayout
     public String dateAlign = "center";
     /** Top of the clock on the panel; 0 = right above the icons. */
     public float yPx = 0f;
+    /** Moves both lines sideways from where their alignment puts them. */
+    public float xPx = 0f;
     public float timeOffsetPx = 44f;
     public float dateOffsetPx = 16f;
 
@@ -55,6 +57,7 @@ public final class ClockLayout
         l.timeAlign = Prefs.clockTimeAlign(c);
         l.dateAlign = Prefs.clockDateAlign(c);
         l.yPx = Prefs.clockYDp(c) * d;
+        l.xPx = Prefs.num(c, Prefs.CLOCK_X_DP) * d;
         l.timeOffsetPx = Prefs.clockTimeOffsetDp(c) * d;
         l.dateOffsetPx = Prefs.clockDateOffsetDp(c) * d;
         return l;

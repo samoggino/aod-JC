@@ -162,13 +162,15 @@ final class AodScene
 
         List<NotificationItem> items = new ArrayList<>(real);
         boolean sim = Prefs.simIcons(c);
-        if (sim) { items.addAll(SimAccounts.items(c)); items.addAll(simItems(c)); }
+        // asked once per view: finding the apps is too slow for every step of a drag
+        if (v.simPkgs == null && (sim || sample)) { v.simPkgs = simPkgs(c); }
+        if (sim) { items.addAll(SimAccounts.items(c)); items.addAll(simItems(c, v.simPkgs)); }
         boolean lit = on && Prefs.aodLight(c) && !items.isEmpty() && !quietNow(c)
                 && (sim || overlayservice.burstPending || Prefs.relightRelock(c));
         boolean made = sample && !lit;
         if (made)
         {
-            if (items.isEmpty()) { items.addAll(simItems(c)); }
+            if (items.isEmpty()) { items.addAll(simItems(c, v.simPkgs)); }
             if (items.isEmpty())
             {
                 NotificationItem own = new NotificationItem();
@@ -189,6 +191,7 @@ final class AodScene
         clockCfg.showTime = ClockMath.showTime(place.getClockMode());
         clockCfg.showDate = ClockMath.showDate(place.getClockMode());
         v.setClock(clockCfg);
+        v.setPlaces(ItemPlaces.from(c));
 
         boolean clock = clockAlwaysWanted(c, stockAod, place.getClockMode());
         boolean fp = fpSpotWanted(c, stockAod);
@@ -214,6 +217,8 @@ final class AodScene
         {
             Icons s = icons(c, items, appNumbers, false);
             at(s.cfg, c, place);
+            // the same made-up charger shows in the battery light
+            if (s.batteryDot == 0 && chargeSample && Prefs.batteryLight(c)) { s.batteryDot = 0xFF00E676; }
             v.setBatteryDot(s.batteryDot);
             v.setIcons(s.list, s.counts, s.cfg);
             v.setClockAlone(clock);
@@ -415,9 +420,11 @@ final class AodScene
     // ---- simulation (test only) ----------------------------------------------
 
     /** A few fake notifications. They carry only a package, a key and demo numbers. */
-    static List<NotificationItem> simItems(Context c)
+    static List<NotificationItem> simItems(Context c) { return simItems(c, simPkgs(c)); }
+
+    /** Apps of this phone to pretend a notification from. */
+    private static List<String> simPkgs(Context c)
     {
-        List<NotificationItem> out = new ArrayList<>();
         List<String> pkgs = new ArrayList<>();
         String[] preferred = {
                 "com.whatsapp", "org.telegram.messenger", "com.google.android.gm",
@@ -442,6 +449,12 @@ final class AodScene
             }
             catch (Exception ignored) {}
         }
+        return pkgs;
+    }
+
+    private static List<NotificationItem> simItems(Context c, List<String> pkgs)
+    {
+        List<NotificationItem> out = new ArrayList<>();
         int[] nums = {3, 1, 12, 2};
         long now = System.currentTimeMillis();
         for (int i = 0; i < pkgs.size() && i < 4; i++)

@@ -233,6 +233,28 @@ public class ChargeTest
         }
     }
 
+    @Test
+    public void sitsHalfwayBetweenTheCameraAndTheClock()
+    {
+        float d = c.getResources().getDisplayMetrics().density;
+        for (int y : new int[]{150, 262, 400})
+        {
+            GlowRendererView v = view();
+            ClockLayout clock = new ClockLayout();
+            clock.showTime = true;
+            clock.face = Prefs.FACE_CHUNKY;
+            clock.faceSizePx = 275 * d;
+            clock.yPx = y * d;
+            v.setClock(clock);
+            v.showClockOnly(new IconLayout());
+            int top = lit(draw(v), false).top;
+            v.setCharge(new AodScene.Charge(60, false));
+            Rect r = lit(draw(v), false);
+            assertEquals((CAMERA.bottom + top) / 2f, lit(draw(v), true).exactCenterY(), 6f);
+            assertTrue(r.top - CAMERA.bottom > 8 * d);
+        }
+    }
+
     private static int[] pixels(Bitmap b)
     {
         int[] px = new int[W * H];

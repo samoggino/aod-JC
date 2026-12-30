@@ -52,14 +52,4 @@ public class UpdateInfoTest
         assertFalse(UpdateNet.github(new URL("https://github.com.evil.org/a")));
         assertFalse(UpdateNet.github(new URL("https://github.com@evil.org/a")));
     }
-
-    @Test
-    public void looksOnceAnHour()
-    {
-        long now = 1_800_000_000_000L;
-        assertTrue(Updater.INSTANCE.due(0, now));
-        assertFalse(Updater.INSTANCE.due(now - 60_000, now));
-        assertTrue(Updater.INSTANCE.due(now - Updater.HOUR_MS, now));
-        assertTrue(Updater.INSTANCE.due(now + 60_000, now));
-    }
 }

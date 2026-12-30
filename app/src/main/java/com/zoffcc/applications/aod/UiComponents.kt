@@ -38,8 +38,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -304,53 +307,96 @@ fun ChoiceRow(
 }
 
 /**
- * A slider over [count] positions (0 until count). The caller maps a
- * position to the stored value and to the label, so stepped settings
- * (durations, sizes) and plain ranges share one control. Few positions
- * snap visibly; long ranges slide freely and round.
+ * A slider bound to one stored setting, over [count] positions (0 until
+ * count); [valueAt] and [positionOf] map a position to the stored value and
+ * back. Few positions snap visibly; long ranges slide freely and round.
+ *
+ * Moving it only tries the value out in the previews. Its confirm button
+ * saves; its reset goes back to the default, to be confirmed like any other
+ * value.
+ *
+ * @param sketch for a slider that moves something: arrows show what and how
  */
 @Composable
-fun SliderRow(
-    label: String,
-    position: Int,
+fun PrefSlider(
+    store: PrefStore,
+    key: String,
     count: Int,
-    onPosition: (Int) -> Unit,
+    valueAt: (Int) -> Int,
+    positionOf: (Int) -> Int,
+    label: @Composable (Int) -> String,
     summary: String? = null,
     enabled: Boolean = true,
     startLabel: String? = null,
     endLabel: String? = null,
+    sketch: Sketch? = null,
+    onChanged: (() -> Unit)? = null,
 ) {
     val last = (count - 1).coerceAtLeast(1)
-    Column(Modifier.searchHighlight(label, summary).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        )
-        if (summary != null) {
-            Text(
-                summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val pending = store.trials.containsKey(key)
+    val value = store.shown.int(key).also { store.tick }
+    val position = positionOf(value).coerceIn(0, last)
+    val def = SettingsSchema.defInt(key)
+    val text = label(value)
+    Column(Modifier.searchHighlight(text, summary).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = when {
+                        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        pending -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                )
+                if (summary != null) {
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Slider(
+                    value = position.toFloat(),
+                    onValueChange = { v ->
+                        val p = v.roundToInt().coerceIn(0, last)
+                        if (p != position) store.tryOut(key, valueAt(p))
+                    },
+                    valueRange = 0f..last.toFloat(),
+                    steps = if (count in 3..13) count - 2 else 0,
+                    enabled = enabled,
+                )
+                if (startLabel != null && endLabel != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(startLabel, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(endLabel, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (sketch != null) {
+                Spacer(Modifier.width(12.dp))
+                SketchView(sketch, enabled)
+            }
         }
-        Slider(
-            value = position.coerceIn(0, last).toFloat(),
-            onValueChange = { v ->
-                val p = v.roundToInt().coerceIn(0, last)
-                if (p != position) onPosition(p)
-            },
-            valueRange = 0f..last.toFloat(),
-            steps = if (count in 3..13) count - 2 else 0,
-            enabled = enabled,
-        )
-        if (startLabel != null && endLabel != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(startLabel, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(endLabel, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { store.tryOut(key, def) }, enabled = enabled && value != def) {
+                Icon(Icons.Outlined.RestartAlt, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.ui_slider_reset))
+            }
+            Button(
+                onClick = {
+                    store.confirm(key)
+                    onChanged?.invoke()
+                },
+                enabled = enabled && pending,
+            ) {
+                Icon(Icons.Outlined.Check, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.ui_slider_confirm))
             }
         }
     }
@@ -367,21 +413,19 @@ fun IntPrefSlider(
     step: Int = 1,
     summary: String? = null,
     enabled: Boolean = true,
+    sketch: Sketch? = null,
     onChanged: (() -> Unit)? = null,
-) {
-    val value = store.int(key).coerceIn(min, max)
-    SliderRow(
-        label = label(value),
-        position = (value - min) / step,
-        count = (max - min) / step + 1,
-        onPosition = { p ->
-            store.set(key, min + p * step)
-            onChanged?.invoke()
-        },
-        summary = summary,
-        enabled = enabled,
-    )
-}
+) = PrefSlider(
+    store, key,
+    count = (max - min) / step + 1,
+    valueAt = { min + it * step },
+    positionOf = { (it.coerceIn(min, max) - min) / step },
+    label = label,
+    summary = summary,
+    enabled = enabled,
+    sketch = sketch,
+    onChanged = onChanged,
+)
 
 @Composable
 fun PrefSwitch(
@@ -393,12 +437,13 @@ fun PrefSwitch(
     icon: ImageVector? = null,
     onChanged: (() -> Unit)? = null,
 ) {
+    val live = LocalNotifs.current
     SwitchRow(
         title = title,
         summary = summary,
         checked = store.bool(key),
         onChange = {
-            store.set(key, it)
+            keepPlaces(store, live, key) { store.set(key, it) }
             onChanged?.invoke()
         },
         enabled = enabled,
@@ -416,12 +461,13 @@ fun PrefChoice(
     icon: ImageVector? = null,
     onChanged: (() -> Unit)? = null,
 ) {
+    val live = LocalNotifs.current
     ChoiceRow(
         title = title,
         choices = choices,
         selected = store.string(key),
         onSelect = {
-            store.set(key, it)
+            keepPlaces(store, live, key) { store.set(key, it) }
             onChanged?.invoke()
         },
         enabled = enabled,

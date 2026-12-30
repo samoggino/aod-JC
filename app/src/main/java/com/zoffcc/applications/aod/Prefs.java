@@ -117,6 +117,17 @@ public final class Prefs
     public static final String NOW_PLAYING = "now_playing";         // the song the Pixel recognised, on the black field
     public static final String NOW_PLAYING_Y = "now_playing_y";     // its center, per mille of the panel height
     public static final String CLOCK_Y_DP = "clock_y_dp";           // top of the clock; 0 = it follows the icons
+    // Places and sizes chosen on the layout page. x: from where the item sits
+    // by itself. y = 0: it finds its own height.
+    public static final String CLOCK_X_DP = "clock_x_dp";
+    public static final String CHARGE_X_DP = "charge_x_dp";         // counts only with a height
+    public static final String CHARGE_Y_DP = "charge_y_dp";         // top of the battery
+    public static final String CHARGE_SIZE = "charge_size";         // percent
+    public static final String NOW_PLAYING_X_DP = "now_playing_x_dp";
+    public static final String NOW_PLAYING_SIZE = "now_playing_size";   // percent
+    public static final String BATTERY_DOT_X_DP = "battery_dot_x_dp";   // from the middle, only with a height
+    public static final String BATTERY_DOT_Y_DP = "battery_dot_y_dp";   // its center
+    public static final String BATTERY_DOT_SIZE = "battery_dot_size";   // dp across; 0 = goes with the icons
     public static final String CHARGE_ANIM = "charge_anim";         // battery and balls over the clock while charging
     public static final String CLOCK_ALWAYS = "clock_always";       // clock stays without notifications
     public static final String CLOCK_FACE = "clock_face";           // text | chunky | round | bubble | outline | analog
@@ -176,6 +187,9 @@ public final class Prefs
     {
         return c.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
+
+    /** A number with the default of the table. */
+    static int num(Context c, String key) { return get(c).getInt(key, SettingsSchema.defInt(key)); }
 
     public static boolean enabled(Context c) { return get(c).getBoolean(ENABLED, SettingsSchema.defBool(ENABLED)); }
 

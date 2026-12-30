@@ -41,6 +41,10 @@
     <string name="ui_warn_style_fix">Use app icons</string>
     <string name="ui_preview_hint">What you would see with the screen off now</string>
     <string name="ui_preview_sample">Nothing to show right now: these icons are examples</string>
+    <string name="ui_preview_trial">Trying it out: not saved yet, press Confirm</string>
+    <string name="ui_slider_reset">Default</string>
+    <string name="ui_slider_confirm">Confirm</string>
+    <string name="ui_trial_dropped">Change not confirmed: dropped</string>
     <string name="ui_now_title">Notifications now</string>
     <string name="ui_now_empty">No notifications to show right now.</string>
     <string name="ui_now_hint">Long press an icon to choose its color.</string>
@@ -326,9 +330,23 @@
     <string name="ui_upd_cancelled">Update cancelled.</string>
     <string name="ui_upd_failed">Update failed: %1$s</string>
     <string name="ui_upd_check">Check for updates</string>
-    <string name="ui_upd_check_sum">AoD also looks by itself when you open it, at most once an hour.</string>
+    <string name="ui_upd_check_sum">AoD looks by itself every time you open it.</string>
     <string name="ui_upd_checking">Checking\u2026</string>
     <string name="ui_upd_none">You have the newest version.</string>
     <string name="ui_upd_check_failed">Could not check: %1$s</string>
     <string name="ui_upd_offline">no connection</string>
+    <string name="ui_cat_layout">Layout</string>
+    <string name="ui_cat_layout_sum">Drag and resize clock, icons, battery and song</string>
+    <string name="ui_lay_hint">Touch an item and drag it. The dots on its frame change its size</string>
+    <string name="ui_lay_style">Only the icon style can be arranged here</string>
+    <string name="ui_lay_clock">Clock</string>
+    <string name="ui_lay_clock_sum">Time and date. Stays where you put it, whatever the icons do</string>
+    <string name="ui_lay_icons">Icons</string>
+    <string name="ui_lay_icons_sum">The app icons. More of them fill more rows downwards</string>
+    <string name="ui_lay_battery">Battery</string>
+    <string name="ui_lay_battery_sum">Shown only while the phone charges</string>
+    <string name="ui_lay_song">Now Playing</string>
+    <string name="ui_lay_song_sum">The song the Pixel recognised</string>
+    <string name="ui_lay_dot">Battery light</string>
+    <string name="ui_lay_dot_sum" formatted="false">The colored dot: green while charging, light green when full, red below 15%. Shown together with the icons</string>
 </resources>

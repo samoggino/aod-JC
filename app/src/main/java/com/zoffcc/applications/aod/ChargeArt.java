@@ -15,6 +15,8 @@ final class ChargeArt
 {
     static final float HEIGHT_DP = 28f;
     private static final float BODY_W_DP = 56f;
+    /** Half the width without the balls, terminal included. */
+    static final float BODY_HALF_DP = BODY_W_DP / 2f + 4f;
     private static final float REACH_DP = 84f;      // where the balls appear, from the battery's side
     private static final int BALLS = 6;             // on each side
     private static final long TRIP_MS = 2600L;
@@ -38,6 +40,24 @@ final class ChargeArt
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         text.setTextSize(15f * d);
+    }
+
+    // how far out the balls start on each side, in dp
+    private float reachLeft = REACH_DP;
+    private float reachRight = REACH_DP;
+
+    /** Free room beside the body, in unscaled pixels: the balls start nearer
+     *  when something is in their way, and stay away without any room. */
+    void setRoom(float left, float right)
+    {
+        reachLeft = reach(left);
+        reachRight = reach(right);
+    }
+
+    private float reach(float room)
+    {
+        float dp = Math.min(REACH_DP, room / d - 5f);
+        return dp < 14f ? 0f : dp;
     }
 
     void setLevel(int percent)
@@ -116,6 +136,8 @@ final class ChargeArt
 
     private void drawBalls(Canvas canvas, float cx, float cy, int side, long timeMs)
     {
+        float reach = side < 0 ? reachLeft : reachRight;
+        if (reach <= 0f) { return; }
         for (int i = 0; i < BALLS; i++)
         {
             float p = phase(i, timeMs);
@@ -124,7 +146,7 @@ final class ChargeArt
             // they start at different heights and meet at the middle
             float spread = ((i * 5) % 7 - 3) * 3.2f * d;
             // the last bit of the way is behind the body
-            float x = cx + side * ((BODY_W_DP / 2f - 6f + REACH_DP * away) * d);
+            float x = cx + side * ((BODY_W_DP / 2f - 6f + reach * away) * d);
             float y = cy + spread * away;
             fill.setAlpha(Math.round(255 * Math.min(1f, p * 3f)));
             canvas.drawCircle(x, y, radius, fill);

@@ -1513,6 +1513,7 @@ public class overlayservice extends AccessibilityService
                 view.setElementVisibility(Prefs.visibility(this) / 100f);
                 view.setIconVisibility(Prefs.iconVisibility(this) / 100f);
                 view.setClock(ClockLayout.from(this));
+                view.setPlaces(ItemPlaces.from(this));
                 armShift();
             }
             syncFpSpot(true);
@@ -1995,6 +1996,7 @@ public class overlayservice extends AccessibilityService
     {
         if (view == null) { return; }
         view.setClock(ClockLayout.from(this));
+        view.setPlaces(ItemPlaces.from(this));
         if (!Prefs.STYLE_ICONS.equals(Prefs.style(this)) || (!testMode && items.isEmpty()))
         {
             view.clearIcons();
@@ -2155,6 +2157,10 @@ public class overlayservice extends AccessibilityService
             if (Prefs.NOW_PLAYING.equals(key)) { sendLocal(notificationobserver.ACTION_REEVAL); }
             syncOverlay();
         }
+        if (key != null && (key.startsWith("charge_") || key.startsWith("now_playing_") || key.startsWith("battery_dot_")))
+        {
+            if (view != null) { view.setPlaces(ItemPlaces.from(this)); }
+        }
         if (Prefs.simIcons(this) && (Prefs.SIM_ACCOUNTS.equals(key)
                 || Prefs.ICON_PRIORITY_CONVO.equals(key) || Prefs.PRIORITY_ONLY_APPS.equals(key)))
         {
@@ -2197,6 +2203,7 @@ public class overlayservice extends AccessibilityService
         if (Prefs.ICONS_ONLY.equals(key))
         {
             Dbg.log("overlay", "icons only: " + Prefs.iconsOnly(this));
+            if (view != null) { view.setPlaces(ItemPlaces.from(this)); }
             refreshGeometry();
             applyAppearance();
             syncOverlay();

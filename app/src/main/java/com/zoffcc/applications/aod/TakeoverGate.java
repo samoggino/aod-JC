@@ -4,7 +4,7 @@ import java.util.HashSet;
 
 /**
  * Tracks the notifications that take over the screen -- an incoming call
- * or an alarm, recognised by the presence of a fullScreenIntent. While
+ * or an alarm, see ownsScreen(). While
  * any of them is active the AOD overlay must step aside: our window is
  * an accessibility overlay, which sits above every app window, so the
  * calling screen can only become visible when we hide ourselves.
@@ -19,6 +19,23 @@ public final class TakeoverGate
     static final long CLEARABLE_LIMIT_MS = 60000L;
 
     private final HashSet<String> keys = new HashSet<>();
+
+    /**
+     * A fullScreenIntent always owns the screen. But a phone app may take it
+     * away while the phone is still ringing, as soon as its calling screen is
+     * open. So a call that cannot be swiped away owns the screen as well,
+     * until its notification is gone.
+     *
+     * @param call it is a call, and the black field would cover it
+     */
+    public static boolean ownsScreen(boolean fullScreen, boolean call, boolean clearable)
+    {
+        if (fullScreen)
+        {
+            return true;
+        }
+        return call && !clearable;
+    }
 
     /**
      * A real call or alarm cannot be swiped away and ends by itself. Some

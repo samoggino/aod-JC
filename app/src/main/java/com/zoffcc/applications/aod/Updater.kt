@@ -16,7 +16,7 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Looks for a new version when the app is opened, at most once an hour, and
+ * Looks for a new version every time the app is opened, and
  * downloads and installs it when the user asks. The network part is in
  * UpdateNet, the hand-over to Android in UpdateInstall.
  */
@@ -38,11 +38,6 @@ object Updater {
     private val worker = Executors.newSingleThreadExecutor()
     private var waitingForPermission = false
 
-    const val HOUR_MS = 3600_000L
-
-    /** A clock set back must not stop the checks. */
-    fun due(last: Long, now: Long): Boolean = now - last >= HOUR_MS || last > now
-
     // A file of its own: not part of the settings, so never exported.
     private fun prefs(c: Context) = c.getSharedPreferences("update", Context.MODE_PRIVATE)
 
@@ -55,7 +50,7 @@ object Updater {
             }
         }
         if (info == null) use(prefs(a).getString("info", null))
-        if (due(prefs(a).getLong("checked", 0L), System.currentTimeMillis())) check(a, false)
+        check(a, false)
     }
 
     private fun use(json: String?) {
@@ -67,7 +62,7 @@ object Updater {
     }
 
     private fun found(c: Context, json: String) {
-        prefs(c).edit().putLong("checked", System.currentTimeMillis()).putString("info", json).apply()
+        prefs(c).edit().putString("info", json).apply()
         use(json)
     }
 
@@ -75,8 +70,11 @@ object Updater {
     fun check(context: Context, asked: Boolean) {
         if (step != Step.IDLE) return
         val c = context.applicationContext
-        step = Step.CHECKING
-        if (asked) message = null
+        // An automatic check runs unseen and never holds up the Update button.
+        if (asked) {
+            step = Step.CHECKING
+            message = null
+        }
         worker.execute {
             val result = try {
                 val json = UpdateNet.info()
@@ -86,7 +84,7 @@ object Updater {
                 Result.failure(e)
             }
             ui.post {
-                step = Step.IDLE
+                if (asked) step = Step.IDLE
                 result.onSuccess { json ->
                     found(c, json)
                     if (asked && info == null) message = c.getString(R.string.ui_upd_none)
