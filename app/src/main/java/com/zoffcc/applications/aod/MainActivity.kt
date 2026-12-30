@@ -168,7 +168,8 @@ class MainActivity : ComponentActivity(), UiActions {
 
     private fun isNotificationServiceEnabled(): Boolean {
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        return flat != null && flat.contains(packageName)
+        // with the "/" after it, a longer app id that starts the same is no match
+        return flat != null && flat.contains("$packageName/")
     }
 
     private fun isAccessibilityEnabled(): Boolean {
