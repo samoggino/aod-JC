@@ -8,7 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Host tests for the screen-takeover gate: the overlay steps aside while
- * any fullScreenIntent notification (incoming call, alarm) is active and
+ * any call or fullScreenIntent notification (such as an alarm) is active and
  * comes back only when the last one is gone.
  * ./gradlew :app:testDebugUnitTest
  */
@@ -68,6 +68,19 @@ public class TakeoverGateTest
         g.clear();
         assertFalse(g.active());
         assertTrue(g.add("call-3"));        // fresh start after reload
+    }
+
+    @Test
+    public void aCallOwnsTheScreenUntilItIsGone()
+    {
+        assertTrue("ringing", TakeoverGate.ownsScreen(true, true, false));
+        assertTrue("still ringing, no full screen request any more",
+                TakeoverGate.ownsScreen(false, true, false));
+        assertTrue("alarm", TakeoverGate.ownsScreen(true, false, false));
+        assertFalse("a swipeable note about a call",
+                TakeoverGate.ownsScreen(false, true, true));
+        assertFalse("music player", TakeoverGate.ownsScreen(false, false, false));
+        assertFalse("message", TakeoverGate.ownsScreen(false, false, true));
     }
 
     @Test

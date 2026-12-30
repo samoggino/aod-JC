@@ -373,16 +373,36 @@ public class notificationobserver extends NotificationListenerService
         return template != null && template.contains("CallStyle");
     }
 
+    /** The style class name, e.g. "android.app.Notification$CallStyle", or
+     *  null: a class name, not content, used at once and never kept. */
+    private static String templateOf(Notification n)
+    {
+        Bundle extras = n.extras;
+        if (extras == null)
+        {
+            return null;
+        }
+        return extras.getString("android.template");
+    }
+
     /** Does this notification own the screen right now? See TakeoverGate. */
     private boolean ownsScreen(StatusBarNotification sbn)
     {
         Notification n = sbn.getNotification();
-        if (n == null || n.fullScreenIntent == null)
+        if (n == null)
         {
             return false;
         }
         boolean service = (n.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
         boolean clearable = sbn.isClearable() && !service;
+        boolean fullScreen = n.fullScreenIntent != null;
+        // Only with this setting does the black field stay while the display
+        // is on. Without it a call that turns the display on is never covered.
+        boolean call = Prefs.awakePanel(this) && isCall(n, templateOf(n));
+        if (!TakeoverGate.ownsScreen(fullScreen, call, clearable))
+        {
+            return false;
+        }
         // off by default: then every such notification counts as a call
         boolean limited = clearable && Prefs.takeoverLimit(this);
         long ageMs = System.currentTimeMillis() - sbn.getPostTime();
@@ -494,9 +514,7 @@ public class notificationobserver extends NotificationListenerService
             // Metadata only. The bundle is opened for non-text values; no
             // title, body or message key is ever requested from it.
             Bundle extras = n.extras;
-            // the style class name, e.g. "android.app.Notification$CallStyle":
-            // a class name, not content, used inline and never kept
-            String template = extras != null ? extras.getString("android.template") : null;
+            String template = templateOf(n);
 
             // Persistent notifications: players, downloads, navigation -- and
             // calls, which are persistent too. The policy decides which ones
