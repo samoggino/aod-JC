@@ -1,11 +1,10 @@
 {
- "versionCode": 100113,
- "versionName": "3.0.0",
+ "versionCode": 100114,
+ "versionName": "3.0.1",
  "file": "aod.apk",
- "size": 8993810,
- "sha256": "6b90c2472fa4f91f82db37274e1be573336b2ce5e28bb5591add895fe61ee284",
+ "size": 8995218,
+ "sha256": "4ace105e5fad8c0fbf35ad8e00727c01ffc04e512483ded86194f6861679ef85",
  "notes": [
-  "Nuovo nome e nuova icona: Owlways On",
-  "Tira giù la pagina principale per cercare aggiornamenti"
+  "L'app si trova anche cercando \"AOD\" o \"Always\""
  ]
 }
