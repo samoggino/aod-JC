@@ -38,6 +38,24 @@ class HomePageTest {
         else -> null
     }
 
+    /** The name changed; the id must not, or updates and settings are lost. */
+    @Test
+    fun theNewNameKeepsTheAppId() {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("com.zoffcc.applications.aod", c.packageName)
+        assertEquals("Owlways On", c.applicationInfo.loadLabel(c.packageManager).toString())
+        assertEquals("Sempreacceso", c.getString(R.string.ui_subtitle))
+        System.getenv("AOD_SHOTS")?.let { dir ->
+            for ((name, id) in listOf("icon" to R.mipmap.ic_launcher, "tile" to R.drawable.ic_tile)) {
+                val bmp = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+                val d = c.getDrawable(id)!!
+                d.setBounds(0, 0, 432, 432)
+                Canvas(bmp).apply { drawColor(0xFF607080.toInt()) }.let(d::draw)
+                File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+    }
+
     @Test
     fun theGithubRowOpensTheProjectInTheBrowser() {
         val c = ApplicationProvider.getApplicationContext<Context>()

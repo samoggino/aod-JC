@@ -1,4 +1,4 @@
-AoD gives your phone a notification light — even if it has no LED.
+Owlways On gives your phone a notification light — even if it has no LED.
 
 When a notification arrives, a light glows around the front camera, along the screen edges, as a small dot in the status bar, or as the icons of the apps that are waiting for you. It shows on the lock screen and in the always-on / doze state. No root, no Xposed, no hardware LED required.
 
@@ -24,14 +24,14 @@ COLORS AND BEHAVIOR
 • Burn-in protection: the light and the icons are placed a few pixels differently for every light-up, and make a tiny sub-millimetre hop every 30 seconds, 1, 2, 10 or 20 minutes (10 by default)
 
 PRIVACY
-AoD uses the network only to update itself from GitHub. No ads, no analytics, no accounts, no tracking.
+Owlways On uses the network only to update itself from GitHub. No ads, no analytics, no accounts, no tracking.
 
-AoD never reads your notification titles or message text: no headline, no body, no expanded, summary or sub text, no chat messages. They are never fetched, never kept, never stored, never logged. It only sees which app posted, when, and the app's own unread counter. A build-time check blocks any code that tries to read message content.
+Owlways On never reads your notification titles or message text: no headline, no body, no expanded, summary or sub text, no chat messages. They are never fetched, never kept, never stored, never logged. It only sees which app posted, when, and the app's own unread counter. A build-time check blocks any code that tries to read message content.
 
-The accessibility service is only a privilege to draw the overlay window: it subscribes to no events, reads no screen content, and needs no "display over other apps" permission. Notification access is what tells AoD that a notification exists.
+The accessibility service is only a privilege to draw the overlay window: it subscribes to no events, reads no screen content, and needs no "display over other apps" permission. Notification access is what tells Owlways On that a notification exists.
 
 SETUP
-1. Install and open AoD
+1. Install and open Owlways On
 2. Grant notification access (button in the app)
 3. Enable the accessibility service (button in the app)
 4. Allow ignoring battery optimizations, so the timers survive doze
