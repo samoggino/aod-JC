@@ -12,9 +12,11 @@ Le 1.x sono le versioni originali di zoff99, le 2.x questo fork, dalla 3.0 si
 chiama Owlways On. Gli APK dalla 2.0.0 alla 2.6.1 si chiamavano tutti "1.1.5":
 i nomi sono stati dati dopo, i versionCode sono quelli veri.
 
+La 3.0.1 (100114) è stata sostituita subito dalla 3.0.2.
+
 | Versione | versionCode | Data | Novità | Commit |
 |---|---|---|---|---|
-| 3.0.1 | 100114 | 2027-01-02 | L'app si trova anche cercando "AOD" o "Always" | |
+| 3.0.2 | 100115 | 2027-01-02 | Gli aggiornamenti arrivano dal nuovo indirizzo del progetto; L'app si trova anche cercando "AOD" o "Always" | |
 | 3.0.0 | 100113 | 2027-01-02 | Nuovo nome e nuova icona: Owlways On; Tira giù la pagina principale per cercare aggiornamenti | |
 | 2.6.1 | 100111 | 2027-01-02 | Pannello degli aggiornamenti dal colore più tenue; Informazioni sull'app, con il link a GitHub | bada883 |
 | 2.6.0 | 100109 | 2027-01-02 | Prossima sveglia sotto l'orologio | 38a7485 |

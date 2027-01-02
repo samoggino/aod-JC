@@ -50,7 +50,7 @@ numbers are written. To release: add a row on top in a PR and merge it. Once
 the tests of `master` pass, `publish.yml` builds the signed release APK and
 commits `apk/aod.apk` and `apk/versione.json` (version, SHA-256, notes) to the
 branch [`aggiornamenti`](../../tree/aggiornamenti/apk), where the app looks;
-`tags.yml` adds the `vX.Y.Z` tag. A merge without a new row publishes nothing.
+`tags.yml` adds the `vX.Y.Z` tag, and a GitHub release with the APK follows. A merge without a new row publishes nothing.
 Details in [PRIVACY.md](PRIVACY.md#updates).
 
 ## Test APKs
