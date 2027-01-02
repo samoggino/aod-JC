@@ -267,7 +267,8 @@ class LayoutPageTest {
     @Test
     fun switchingAnItemMovesNoOther() {
         val switches = mapOf(Prefs.CLOCK_MODE to AodItem.CLOCK, Prefs.CHARGE_ANIM to AodItem.BATTERY,
-            Prefs.NOW_PLAYING to AodItem.SONG, Prefs.BATTERY_LIGHT to AodItem.DOT, Prefs.FP_SPOT to null)
+            Prefs.NOW_PLAYING to AodItem.SONG, Prefs.BATTERY_LIGHT to AodItem.DOT, Prefs.FP_SPOT to null,
+            Prefs.NEXT_ALARM to AodItem.ALARM)
         for (anchor in listOf(Prefs.ICON_Y_CAMERA, Prefs.ICON_Y_TOP, Prefs.ICON_Y_BOTTOM))
         for (face in listOf(Prefs.FACE_CHUNKY, Prefs.FACE_TEXT))
         for (clockY in listOf(0, 262)) for (offset in listOf(20, 300)) for ((key, item) in switches) {
@@ -416,6 +417,7 @@ class LayoutPageTest {
         store.set(Prefs.NOW_PLAYING, false)
         store.set(Prefs.CHARGE_ANIM, false)
         store.set(Prefs.BATTERY_LIGHT, false)
+        store.set(Prefs.NEXT_ALARM, false)
         ed.place()
         assertEquals(listOf(AodItem.CLOCK, AodItem.ICONS), AodItem.entries.filter { ed.bounds(it) != null })
         assertNotNull(ed.grabAt(Offset(b(AodItem.CLOCK).centerX(), b(AodItem.CLOCK).centerY()), null, 0.6f, d))

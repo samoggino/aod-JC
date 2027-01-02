@@ -104,6 +104,22 @@ final class AodScene
                 && !stockAod;
     }
 
+    /** The next alarm under the clock. Not over the phone's own always-on
+     *  screen, which shows it already. */
+    static boolean nextAlarmWanted(Context c, boolean stockAod)
+    {
+        return Prefs.nextAlarm(c) && !Prefs.iconsOnly(c) && Prefs.enabled(c) && Prefs.aodLight(c)
+                && !stockAod;
+    }
+
+    /** When the alarm to show now rings; 0 = none, or not yet. */
+    static long nextAlarm(Context c, boolean stockAod)
+    {
+        if (!nextAlarmWanted(c, stockAod)) { return 0L; }
+        long at = NextAlarm.at(c);
+        return NextAlarm.near(at, System.currentTimeMillis(), Prefs.num(c, Prefs.NEXT_ALARM_HOURS)) ? at : 0L;
+    }
+
     /** The battery on its charger. */
     static final class Charge
     {
@@ -197,19 +213,29 @@ final class AodScene
         boolean fp = fpSpotWanted(c, stockAod);
         String song = nowPlayingWanted(c, stockAod) ? NowPlaying.current(System.currentTimeMillis()) : null;
         Charge charge = chargeWanted(c, stockAod) ? charge(c) : null;
+        long alarm = nextAlarm(c, stockAod);
         if (!lit && (!canExactAlarms(c) || quietNow(c) || batteryPaused(c)))
         {
             clock = false;
             fp = false;
             song = null;
             charge = null;
+            alarm = 0L;
         }
         if (charge == null && chargeSample && chargeWanted(c, stockAod)) { charge = new Charge(65, true); }
         if (song == null && sample && nowPlayingWanted(c, stockAod))
         {
             song = c.getString(R.string.ui_now_playing_sample);
         }
+        if (alarm == 0L && sample && nextAlarmWanted(c, stockAod))
+        {
+            Calendar seven = Calendar.getInstance();
+            seven.set(Calendar.HOUR_OF_DAY, 7);
+            seven.set(Calendar.MINUTE, 0);
+            alarm = seven.getTimeInMillis();
+        }
         v.setCharge(charge);
+        v.setNextAlarm(alarm);
         v.setNowPlaying(song, Prefs.nowPlayingY(c) / 1000f);
         v.setFingerprintSpot(fp, Prefs.fpSpotY(c) / 1000f);
 

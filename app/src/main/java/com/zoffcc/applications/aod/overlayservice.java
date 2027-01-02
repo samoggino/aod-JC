@@ -89,6 +89,8 @@ public class overlayservice extends AccessibilityService
     private static final String ACTION_ALARM_CLOCK = "com.zoffcc.applications.aod.ALARM_CLOCK";
     private static final String ACTION_ALARM_SONG = "com.zoffcc.applications.aod.ALARM_SONG";
     private static final int REQ_ALARM_SONG = 4104;
+    private static final String ACTION_ALARM_NEXT = "com.zoffcc.applications.aod.ALARM_NEXT";
+    private static final int REQ_ALARM_NEXT = 4105;
     private static final int REQ_ALARM_END = 4101;
     private static final int REQ_ALARM_DRIFT = 4102;
     private static final int REQ_ALARM_CLOCK = 4103;
@@ -344,10 +346,14 @@ public class overlayservice extends AccessibilityService
         cmd.addAction(notificationobserver.ACTION_RAISE);
         cmd.addAction(notificationobserver.ACTION_SONG);
         cmd.addAction(ACTION_ALARM_SONG);
+        cmd.addAction(ACTION_ALARM_NEXT);
         cmd.addAction(ACTION_ALARM_END);
         cmd.addAction(ACTION_ALARM_DRIFT);
         cmd.addAction(ACTION_ALARM_CLOCK);
         ContextCompat.registerReceiver(this, commandReceiver, cmd, ContextCompat.RECEIVER_NOT_EXPORTED);
+        // sent by Android only, each time an alarm is set, changed or has rung
+        ContextCompat.registerReceiver(this, nextAlarmReceiver,
+                new IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     @Override
@@ -364,6 +370,7 @@ public class overlayservice extends AccessibilityService
         h.removeCallbacksAndMessages(null);
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         try { unregisterReceiver(commandReceiver); } catch (Exception ignored) {}
+        try { unregisterReceiver(nextAlarmReceiver); } catch (Exception ignored) {}
         if (batteryWatched) { try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {} }
         DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE);
         if (dm != null)
@@ -376,6 +383,7 @@ public class overlayservice extends AccessibilityService
         // last: with the screen off, stopBurst puts the idle items back, and the
         // charging battery with them. Its locks would renew themselves forever.
         moveCharge(false);
+        cancelAlarm(ACTION_ALARM_NEXT, REQ_ALARM_NEXT);
         releaseAwakePanel(false);
         cancelAlarms();
         release(briefLock);
@@ -647,6 +655,9 @@ public class overlayservice extends AccessibilityService
                         briefDraw(1500L);
                         syncOverlay();
                     }
+                    break;
+                case ACTION_ALARM_NEXT:     // the phone's next alarm comes or goes
+                    redrawNextAlarm();
                     break;
                 case notificationobserver.ACTION_WAKE:
                     Dbg.log("overlay", "WAKE: acquire wakeBridge 2s");
@@ -1388,6 +1399,36 @@ public class overlayservice extends AccessibilityService
                 NowPlaying.remainingMs(System.currentTimeMillis()) + 500L);
     }
 
+    // ---- the phone's next alarm ------------------------------------------------
+
+    private final BroadcastReceiver nextAlarmReceiver = new BroadcastReceiver()
+    {
+        @Override
+        public void onReceive(Context context, Intent intent) { redrawNextAlarm(); }
+    };
+
+    private void redrawNextAlarm()
+    {
+        if (!effectiveScreenOff() || !Prefs.nextAlarm(this)) { return; }
+        briefCpu(2000L);
+        briefDraw(1500L);
+        syncOverlay();
+    }
+
+    private long nextAlarmNow() { return AodScene.nextAlarm(this, Prefs.showStockAod(this)); }
+
+    /** Wake up once when it gets near enough to be shown, and once when it
+     *  has rung: there may be no clock that ticks. */
+    private void armNextAlarm(boolean off)
+    {
+        long in = off && AodScene.nextAlarmWanted(this, Prefs.showStockAod(this))
+                ? NextAlarm.changeInMs(NextAlarm.at(this), System.currentTimeMillis(),
+                        Prefs.num(this, Prefs.NEXT_ALARM_HOURS)) : 0L;
+        if (in <= 0L) { cancelAlarm(ACTION_ALARM_NEXT, REQ_ALARM_NEXT); return; }
+        // a little later, so the time is really over by then
+        setAlarm(ACTION_ALARM_NEXT, REQ_ALARM_NEXT, in + 500L);
+    }
+
     // ---- charging ------------------------------------------------------------
 
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver()
@@ -1493,10 +1534,18 @@ public class overlayservice extends AccessibilityService
     private void syncIdle(boolean off)
     {
         if (view == null) { return; }
-        if (lightActive) { syncFpSpot(off); syncSong(off); syncCharge(off); return; }
+        armNextAlarm(off);
+        if (lightActive)
+        {
+            syncFpSpot(off);
+            syncSong(off);
+            syncCharge(off);
+            view.setNextAlarm(off ? nextAlarmNow() : 0L);
+            return;
+        }
         boolean clock = clockAlwaysWanted();
         boolean wanted = off && !takeoverActive && (clock || fpSpotWanted() || songNow() != null
-                || chargeNow() != null)
+                || chargeNow() != null || nextAlarmNow() != 0L)
                 && canExactAlarms();
         if (wanted && !idlePaused())
         {
@@ -1519,6 +1568,7 @@ public class overlayservice extends AccessibilityService
             syncFpSpot(true);
             syncSong(true);
             syncCharge(true);
+            view.setNextAlarm(nextAlarmNow());
             if (iconsAboutToShow())
             {
                 syncIcons();
@@ -1550,6 +1600,7 @@ public class overlayservice extends AccessibilityService
         syncFpSpot(false);
         syncSong(false);
         syncCharge(false);
+        view.setNextAlarm(0L);
         view.stop();
         view.clearIcons();
         h.removeCallbacks(clockRunnable);
@@ -2157,7 +2208,8 @@ public class overlayservice extends AccessibilityService
             if (Prefs.NOW_PLAYING.equals(key)) { sendLocal(notificationobserver.ACTION_REEVAL); }
             syncOverlay();
         }
-        if (key != null && (key.startsWith("charge_") || key.startsWith("now_playing_") || key.startsWith("battery_dot_")))
+        if (Prefs.NEXT_ALARM.equals(key) || Prefs.NEXT_ALARM_HOURS.equals(key)) { syncOverlay(); }
+        if (key != null && (key.startsWith("next_alarm_") || key.startsWith("charge_") || key.startsWith("now_playing_") || key.startsWith("battery_dot_")))
         {
             if (view != null) { view.setPlaces(ItemPlaces.from(this)); }
         }

@@ -125,6 +125,11 @@ public final class Prefs
     public static final String CHARGE_SIZE = "charge_size";         // percent
     public static final String NOW_PLAYING_X_DP = "now_playing_x_dp";
     public static final String NOW_PLAYING_SIZE = "now_playing_size";   // percent
+    public static final String NEXT_ALARM = "next_alarm";           // the next alarm under the clock
+    public static final String NEXT_ALARM_HOURS = "next_alarm_hours";   // only this long before it rings
+    public static final String NEXT_ALARM_X_DP = "next_alarm_x_dp"; // from the middle, only with a height
+    public static final String NEXT_ALARM_Y_DP = "next_alarm_y_dp"; // its top
+    public static final String NEXT_ALARM_SIZE = "next_alarm_size"; // percent
     public static final String BATTERY_DOT_X_DP = "battery_dot_x_dp";   // from the middle, only with a height
     public static final String BATTERY_DOT_Y_DP = "battery_dot_y_dp";   // its center
     public static final String BATTERY_DOT_SIZE = "battery_dot_size";   // dp across; 0 = goes with the icons
@@ -332,6 +337,7 @@ public final class Prefs
     public static String clockMode(Context c) { return get(c).getString(CLOCK_MODE, SettingsSchema.defString(CLOCK_MODE)); }
     public static boolean fpSpot(Context c) { return get(c).getBoolean(FP_SPOT, SettingsSchema.defBool(FP_SPOT)); }
     public static boolean nowPlaying(Context c) { return get(c).getBoolean(NOW_PLAYING, SettingsSchema.defBool(NOW_PLAYING)); }
+    public static boolean nextAlarm(Context c) { return get(c).getBoolean(NEXT_ALARM, SettingsSchema.defBool(NEXT_ALARM)); }
     public static boolean chargeAnim(Context c) { return get(c).getBoolean(CHARGE_ANIM, SettingsSchema.defBool(CHARGE_ANIM)); }
     public static int nowPlayingY(Context c) { return get(c).getInt(NOW_PLAYING_Y, SettingsSchema.defInt(NOW_PLAYING_Y)); }
     public static int fpSpotY(Context c) { return get(c).getInt(FP_SPOT_Y, SettingsSchema.defInt(FP_SPOT_Y)); }

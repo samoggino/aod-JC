@@ -102,6 +102,12 @@ title of a notification, so `NowPlaying.java` reads that title:
 
 Every other title, and every text, stays unread.
 
+## The next alarm
+
+Android tells every app, without a permission, when the next alarm rings
+(`AlarmManager.getNextAlarmClock()`). `NextAlarm.java` takes that time only, to
+draw it under the clock, and stores nothing.
+
 ## Everything else
 
 Otherwise the bundle is opened for the four keys of the table only. No other `CharSequence` is ever
