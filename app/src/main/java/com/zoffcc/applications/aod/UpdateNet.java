@@ -28,7 +28,7 @@ final class UpdateNet
     }
 
     private static final String UPDATES =
-            "https://raw.githubusercontent.com/samoggino/aod-JC/aggiornamenti/apk/";
+            "https://raw.githubusercontent.com/samoggino/owlways-on/aggiornamenti/apk/";
     private static final int MAX_INFO = 64 * 1024;
 
     /** Runs on a worker thread. */

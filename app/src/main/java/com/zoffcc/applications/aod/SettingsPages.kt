@@ -392,7 +392,7 @@ private fun HomeScreen(
 }
 
 /** Opened in the browser: the app itself does not connect to it. */
-internal const val PROJECT_URL = "https://github.com/samoggino/aod-JC"
+internal const val PROJECT_URL = "https://github.com/samoggino/owlways-on"
 
 /**
  * On top of the home page, only while there is a new version. Not in the
