@@ -15,10 +15,20 @@ public final class UpdateInfo
     private static final Pattern FILE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*\\.apk");
     private static final Pattern SHA = Pattern.compile("[0-9a-f]{64}");
 
+    /** Where the updates are published. */
+    static final String BRANCH = "aggiornamenti";
+    private static final Pattern COMMIT = Pattern.compile("[0-9a-f]{40}|" + BRANCH);
+
     final long versionCode;
     final String versionName;
     /** Plain file name: the address is always built by UpdateNet. */
     final String file;
+    /**
+     * The commit that holds the APK. GitHub may serve a file of a branch up to
+     * five minutes old, so right after a release the old APK could come with
+     * the new versione.json; a file of a commit never changes.
+     */
+    final String commit;
     final long size;
     final String sha256;
     final String notes;
@@ -28,9 +38,11 @@ public final class UpdateInfo
         versionCode = o.getLong("versionCode");
         versionName = o.getString("versionName");
         file = o.getString("file");
+        commit = o.optString("commit", BRANCH);
         size = o.getLong("size");
         sha256 = o.getString("sha256");
-        if (!FILE.matcher(file).matches() || !SHA.matcher(sha256).matches() || size <= 0)
+        if (!FILE.matcher(file).matches() || !COMMIT.matcher(commit).matches() ||
+                !SHA.matcher(sha256).matches() || size <= 0)
         {
             throw new JSONException("bad versione.json");
         }

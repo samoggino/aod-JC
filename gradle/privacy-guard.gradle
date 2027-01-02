@@ -180,7 +180,7 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             {
                 // the update branch of this repository, and no input but the parsed versione.json
                 def urls = literals.findAll { it.contains('://') }
-                if (urls != ['https://raw.githubusercontent.com/samoggino/owlways-on/aggiornamenti/apk/']) { where('may name only the update address') }
+                if (urls != ['https://raw.githubusercontent.com/samoggino/owlways-on/']) { where('may name only the update address') }
                 if (body =~ /\b(?:setRequestMethod|setDoOutput|getOutputStream|setRequestProperty|addRequestProperty|SharedPreferences|Prefs|NotificationItem|Context)\b/) { where('may only fetch, and send nothing') }
             }
 

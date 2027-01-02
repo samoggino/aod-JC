@@ -87,3 +87,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/publish_update.py old-release aod
+
+      # Also without a new version: makes the releases that are missing.
+      - name: GitHub releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish_update.py releases owlways-on

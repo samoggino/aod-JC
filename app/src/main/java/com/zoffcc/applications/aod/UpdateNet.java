@@ -28,14 +28,14 @@ final class UpdateNet
     }
 
     private static final String UPDATES =
-            "https://raw.githubusercontent.com/samoggino/owlways-on/aggiornamenti/apk/";
+            "https://raw.githubusercontent.com/samoggino/owlways-on/";
     private static final int MAX_INFO = 64 * 1024;
 
     /** Runs on a worker thread. */
     static String info() throws IOException
     {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        get("versione.json", out, MAX_INFO, null);
+        get(UpdateInfo.BRANCH + "/apk/versione.json", out, MAX_INFO, null);
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
@@ -54,7 +54,7 @@ final class UpdateNet
         long n;
         try (OutputStream out = new DigestOutputStream(new FileOutputStream(to), digest))
         {
-            n = get(info.file, out, info.size, progress);
+            n = get(info.commit + "/apk/" + info.file, out, info.size, progress);
         }
         if (n != info.size)
         {
@@ -83,9 +83,9 @@ final class UpdateNet
                 (host.equals("github.com") || host.endsWith(".githubusercontent.com"));
     }
 
-    private static long get(String file, OutputStream out, long max, Progress progress) throws IOException
+    private static long get(String path, OutputStream out, long max, Progress progress) throws IOException
     {
-        URL url = new URL(UPDATES + file);
+        URL url = new URL(UPDATES + path);
         // GitHub may answer with a redirect to another of its hosts
         for (int hop = 0; hop < 5; hop++)
         {

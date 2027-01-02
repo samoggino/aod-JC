@@ -6,7 +6,8 @@
     GH_TOKEN=... python3 tools/publish_update.py publish name dir-with-the-apk
 
 Commits apk/<name>.apk and apk/versione.json (version, size, SHA-256, notes)
-to the branch "aggiornamenti", where the app looks. Never forces a push and
+to the branch "aggiornamenti", where the app looks: the APK first, then the
+versione.json, which names the commit of the APK. Never forces a push and
 refuses a versionCode that is not higher than the published one.
 
 Nothing here is specific to this app: another app needs this script,
@@ -69,10 +70,15 @@ def publish(name, folder):
     target.mkdir(exist_ok=True)
     apk = target / f"{name}.apk"
     shutil.copy(meta_file.parent / element["outputFile"], apk)
+    run("git", "add", "-f", "apk", cwd=tree)
+    run("git", "commit", "-qm", f"{version.name} ({version.code}), APK", cwd=tree)
     info = {
         "versionCode": version.code,
         "versionName": version.name,
         "file": apk.name,
+        # the app takes the APK from this commit: files of a branch may be
+        # served up to five minutes old, the new INFO with the old APK
+        "commit": run("git", "rev-parse", "HEAD", cwd=tree),
         "size": apk.stat().st_size,
         "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
         "notes": version.notes,
@@ -97,6 +103,35 @@ def old_release(name):
     print("copied to " + OLD_RELEASE)
 
 
+def gh(*args):
+    return run("gh", "api", *args)
+
+
+def releases(name):
+    """A GitHub release for every version that has a tag but no release yet.
+
+    The APK is attached to the version that is published now."""
+    repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
+    done = set(gh(repo + "/releases?per_page=100", "--jq", ".[].tag_name").split())
+    tags = set(gh(repo + "/git/matching-refs/tags/v", "--jq", ".[].ref").split())
+    current = published()
+    listed = versions.load()
+    for v in reversed(listed):
+        tag = "v" + v.name
+        # without its tag GitHub would make one, on the wrong commit
+        if tag in done or "refs/tags/" + tag not in tags:
+            continue
+        body = "\n".join("- " + n for n in v.notes) + f"\n\nversionCode {v.code}, {v.date}"
+        gh(repo + "/releases", "-f", "tag_name=" + tag, "-f", "name=" + v.name, "-f", "body=" + body,
+           "-f", "make_latest=" + str(v is listed[0]).lower())
+        if v.code == current:
+            apk = pathlib.Path(tempfile.mkdtemp()) / f"{name}-{v.name}.apk"
+            with open(apk, "wb") as out:
+                subprocess.run(["git", "show", f"origin/{BRANCH}:apk/aod.apk"], check=True, stdout=out)
+            run("gh", "release", "upload", tag, str(apk), "-R", os.environ["GITHUB_REPOSITORY"])
+        print(tag + " released")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["needed"]:
         print(str(versions.load()[0].code > published()).lower())
@@ -104,5 +139,7 @@ if __name__ == "__main__":
         publish(*sys.argv[2:])
     elif len(sys.argv) == 3 and sys.argv[1] == "old-release":
         old_release(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "releases":
+        releases(sys.argv[2])
     else:
         sys.exit(__doc__)

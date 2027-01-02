@@ -43,6 +43,16 @@ public class UpdateInfoTest
     }
 
     @Test
+    public void takesTheApkFromItsCommit() throws Exception
+    {
+        String json = json("aod.apk", SHA);
+        String commit = "0123456789".repeat(4);
+        assertEquals("aggiornamenti", UpdateInfo.parse(json).commit);
+        assertEquals(commit, UpdateInfo.parse(json.replace("{", "{\"commit\":\"" + commit + "\",")).commit);
+        assertThrows(JSONException.class, () -> UpdateInfo.parse(json.replace("{", "{\"commit\":\"../../x\",")));
+    }
+
+    @Test
     public void onlyGithubOverHttps() throws Exception
     {
         assertTrue(UpdateNet.github(new URL("https://github.com/a")));
