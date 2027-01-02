@@ -124,6 +124,7 @@ interface UiActions {
     fun autoEnable()
     fun checkUpdate()
     fun installUpdate()
+    fun openGithub()
     fun testLight()
     fun hideLight()
     fun addIconsTile()
@@ -339,8 +340,8 @@ private fun HomeScreen(
                     )
                 }
             }
-            if (Updater.info == null) {
-                SettingsGroup(null) {
+            SettingsGroup(stringResource(R.string.ui_about)) {
+                if (Updater.info == null) {
                     ActionRow(
                         title = stringResource(R.string.ui_upd_check),
                         summary = if (Updater.step == Updater.Step.CHECKING) stringResource(R.string.ui_upd_checking)
@@ -348,7 +349,14 @@ private fun HomeScreen(
                         enabled = Updater.step == Updater.Step.IDLE,
                         onClick = actions::checkUpdate,
                     )
+                    RowDivider()
                 }
+                ActionRow(
+                    title = stringResource(R.string.ui_github),
+                    summary = PROJECT_URL.removePrefix("https://"),
+                    trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    onClick = actions::openGithub,
+                )
             }
             SmallCaption(
                 stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME + "." + BuildConfig.VERSION_CODE, BuildConfig.GitHash),
@@ -361,13 +369,19 @@ private fun HomeScreen(
     }
 }
 
-/** On top of the home page, only while there is a new version. */
+/** Opened in the browser: the app itself does not connect to it. */
+internal const val PROJECT_URL = "https://github.com/samoggino/aod-JC"
+
+/**
+ * On top of the home page, only while there is a new version. Not in the
+ * tertiary color: with some wallpapers that is a strong red, like an error.
+ */
 @Composable
 private fun UpdateCard(actions: UiActions) {
     val new = Updater.info ?: return
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),

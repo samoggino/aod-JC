@@ -224,6 +224,8 @@ class MainActivity : ComponentActivity(), UiActions {
 
     override fun installUpdate() = Updater.start(this)
 
+    override fun openGithub() = startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(PROJECT_URL)))
+
     private fun startSafely(i: Intent) {
         try {
             startActivity(i)

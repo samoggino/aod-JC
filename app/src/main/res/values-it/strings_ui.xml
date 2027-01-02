@@ -77,6 +77,8 @@
     <string name="ui_cat_backup_sum">Esporta e importa le impostazioni</string>
     <string name="ui_cat_advanced">Avanzate</string>
     <string name="ui_cat_advanced_sum">Telefoni senza AOD, area nera, log di debug</string>
+    <string name="ui_about">Informazioni sull\u2019app</string>
+    <string name="ui_github">Progetto su GitHub</string>
     <string name="ui_footer">Versione %1$s (%2$s). GPLv3, basata su AoD di zoff99.</string>
     <string name="ui_back">Indietro</string>
     <string name="ui_cancel">Annulla</string>
