@@ -67,6 +67,10 @@ def tags():
         # one by one: a refused tag must not hold up the others
         if subprocess.run(["git", "push", "origin", f"{commit}:refs/tags/{tag}"]).returncode == 0:
             print(f"{tag} -> {commit}")
+        elif v.commit:
+            # GitHub refuses the workflow's token some old commits (v1.1.0),
+            # because of the workflow files in them: no reason to fail forever
+            print(f"{tag} refused, to be added by hand")
         else:
             failed.append(tag)
     if failed:
