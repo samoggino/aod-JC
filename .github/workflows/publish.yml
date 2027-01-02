@@ -83,7 +83,7 @@ jobs:
           python3 tools/publish_update.py publish aod app/build/outputs/apk/release
 
       # A step of its own, also without a new version: it repairs itself at the next run.
-      - name: Copy for the versions up to 1.8.1
+      - name: Copy for the versions up to 2.6.1
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/publish_update.py old-release aod

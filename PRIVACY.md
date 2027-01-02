@@ -137,7 +137,7 @@ confirmation and accepts only the same signing key and a newer version.
   notifications is sent. As with any download, GitHub sees the IP address.
 - Only `UpdateNet.java` may use the network. The source guard and the APK scan
   below fail the build if any other class does.
-- "Project on GitHub" opens the page in your browser; AoD itself does not
+- "Project on GitHub" opens the page in your browser; Owlways On itself does not
   connect to it.
 - `res/xml/network_security.xml` lets Android trust GitHub's hosts only.
 

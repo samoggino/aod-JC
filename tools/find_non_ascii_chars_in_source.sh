@@ -68,6 +68,8 @@ done
 #   2500/2502/251C/2514 box drawing (the tree in docs/brand.md)
 #   22EE vertical ellipsis (the Android overflow menu, in README.md)
 TEXT_ALLOW='2014,2013,2026,2022,201C,201D,2018,2019,00B7,2192,00D7,00B1,00B0,2264,2265,2500,2502,251C,2514,22EE'
+# VERSIONI.md is written in Italian: its accented letters too, there only.
+ITALIAN='00E0,00E8,00E9,00EC,00F2,00F9,00C0,00C8,00C9,00CC,00D2,00D9'
 
 is_binary_name() {
     case ${1,,} in
@@ -156,7 +158,9 @@ while IFS= read -r f; do
 
     if is_text_name "$f" && ! is_ascii_doc "$f"; then
         n_txt=$((n_txt + 1))
-        out=$("$CHECK" ${opts[@]+"${opts[@]}"} -a "$TEXT_ALLOW" -- "$target" 2>&1)
+        allow=$TEXT_ALLOW
+        [ "$f" = VERSIONI.md ] && allow="$allow,$ITALIAN"
+        out=$("$CHECK" ${opts[@]+"${opts[@]}"} -a "$allow" -- "$target" 2>&1)
     else
         n_src=$((n_src + 1))
         out=$("$CHECK" ${opts[@]+"${opts[@]}"} -- "$target" 2>&1)

@@ -25,7 +25,7 @@ import versions
 
 BRANCH = "aggiornamenti"
 INFO = "versione.json"
-# Versions up to 1.8.1 look for their update on this release instead.
+# Versions up to 2.6.1 look for their update on this release instead.
 OLD_RELEASE = "app-latest"
 
 
@@ -85,7 +85,7 @@ def publish(name, folder):
 
 
 def old_release(name):
-    """Copies what is on the branch to the release, for the versions up to 1.8.1."""
+    """Copies what is on the branch to the release, for the versions up to 2.6.1."""
     if not published():
         sys.exit("nothing published yet")
     tmp = pathlib.Path(tempfile.mkdtemp())

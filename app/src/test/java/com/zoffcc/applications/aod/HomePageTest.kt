@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.compose.setContent
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -81,5 +83,47 @@ class HomePageTest {
         val i = shadowOf(a).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, i.action)
         assertEquals("https://github.com/samoggino/aod-JC", i.dataString)
+    }
+
+    /** A finger from y1 to y2, then 20 frames of rest. */
+    private fun drag(a: MainActivity, y1: Float, y2: Float) {
+        val t = android.os.SystemClock.uptimeMillis()
+        for (i in 0..41) {
+            val action = when (i) {
+                0 -> MotionEvent.ACTION_DOWN
+                21 -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            if (i <= 21) {
+                val e = MotionEvent.obtain(t, t + i * 16, action, 400f, y1 + (y2 - y1) * minOf(i, 20) / 20, 0)
+                a.window.decorView.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            shadowOf(a.mainLooper).idleFor(Duration.ofMillis(16))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "it-w411dp-h800dp-night-420dpi")
+    fun pullingDownLooksForAnUpdateAndScrollingDoesNot() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        var checks = 0
+        val actions = object : UiActions by a {
+            override fun refreshUpdate() {
+                checks++
+            }
+        }
+        a.setContent {
+            AodTheme {
+                AodApp(PrefStore(a), Perms(true, true, true, true), emptyList(), LiveNotifs(emptyList(), emptyMap()), "", actions)
+            }
+        }
+        shadowOf(a.mainLooper).idleFor(Duration.ofMillis(700))
+        drag(a, 1500f, 700f)
+        // only back to the top: the title opens, no check
+        drag(a, 600f, 1500f)
+        assertEquals(0, checks)
+        drag(a, 600f, 2000f)
+        assertEquals(1, checks)
     }
 }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,8 +17,8 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Looks for a new version every time the app is opened, and
- * downloads and installs it when the user asks. The network part is in
+ * Looks for a new version every time the app is opened or its home page is
+ * pulled down, and downloads and installs it when the user asks. The network part is in
  * UpdateNet, the hand-over to Android in UpdateInstall.
  */
 object Updater {
@@ -114,7 +115,9 @@ object Updater {
             ui.postDelayed({
                 refreshing = false
                 result.onSuccess { found(c, it) }
-                    .onFailure { e -> message = c.getString(R.string.ui_upd_check_failed, reason(c, e)) }
+                    .onFailure { e ->
+                        Toast.makeText(c, c.getString(R.string.ui_upd_check_failed, reason(c, e)), Toast.LENGTH_LONG).show()
+                    }
             }, 300)
         }
     }
