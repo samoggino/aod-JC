@@ -1,6 +1,6 @@
 # Privacy: what this app reads, and what it can never read
 
-AoD shows a light, or the icons of the apps that are waiting for you. To do
+Owlways On shows a light, or the icons of the apps that are waiting for you. To do
 that it needs to know **that** a notification exists — never **what it says**.
 
 ## The rule

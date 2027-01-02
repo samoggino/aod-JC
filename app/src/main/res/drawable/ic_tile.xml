@@ -4,10 +4,12 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
 
-    <!-- Quick Settings tile: a plain clock, monochrome. -->
-    <path android:pathData="M3.5,12 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0" android:fillColor="#00000000"
-        android:strokeWidth="2" android:strokeColor="#FFFFFFFF" />
-    <path android:pathData="M12,7 V12 L15.5,14" android:fillColor="#00000000"
-        android:strokeWidth="2" android:strokeColor="#FFFFFFFF"
-        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <!-- Quick Settings tile: the owl of the app icon, monochrome. -->
+    <group android:scaleX="0.2973" android:scaleY="0.2973"
+        android:translateX="-16.2432" android:translateY="-50.7297">
+        <path android:pathData="M65,174 L79,182 H111 L125,174 V218 A30,30 0 0 1 65,218 Z M67,202 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z M95,202 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z M90,214 H100 L95,224 Z"
+            android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+        <path android:pathData="M74,202 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z M102,202 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
 </vector>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the AoD store / promo bitmaps.
+"""Render the Owlways On store / promo bitmaps.
 
 The numbers below are the same design numbers as docs/icon.svg, docs/icon-square.svg
 and docs/icon-monochrome.svg (and as the adaptive launcher layers in
@@ -16,7 +16,7 @@ Usage
   # icon only, no font needed
   python3 docs/render_assets.py --no-feature
 
-  # one-off promo export, any size, rounded card or full square
+  # one-off promo export, any size, round or full square
   python3 docs/render_assets.py --icon-size 1024 --icon-out /tmp/icon-1024.png
   python3 docs/render_assets.py --icon-size 512 --square --icon-out /tmp/play.png
 
@@ -36,18 +36,19 @@ except ImportError:  # pragma: no cover
     sys.exit("Pillow is required:  python3 -m pip install Pillow")
 
 # ---------------------------------------------------------------- design ----
-CARD = 58.0            # card side, design units
-CORNER = 15.0          # card corner radius
-RING_R = 16.0          # ring radius (centre line)
-RING_W = 3.4           # ring stroke
-DOT_R = 4.6            # dot radius
-DOT_ANGLE = -45.0      # dot position on the ring, degrees
-HAIR_W = 0.6           # hairline stroke on the card edge
-HAIR_A = 0.102         # hairline opacity
+# Units of docs/icon.svg: the visible icon is a 108-unit square/circle.
+CX, CY, HALF = 95.0, 209.5, 54.0
+EARS = [(65, 174), (79, 182), (111, 182), (125, 174), (125, 218), (65, 218)]
+BELLY = (95, 218, 30)
+EYES = [(81, 202), (109, 202)]
+EYE_R, PUPIL_R = 14, 7
+BEAK = [(90, 214), (100, 214), (95, 224)]
 
-CARD_A = (0x17, 0x1C, 0x28)   # card gradient, top left
-CARD_B = (0x0B, 0x0E, 0x15)   # card gradient, bottom right
-CYAN = (0x35, 0xD6, 0xF0)
+NIGHT = (0x0B, 0x0D, 0x12)
+NIGHT_UP = (0x17, 0x1C, 0x28)     # lighter end of the feature graphic
+BROWN = (0xA9, 0x78, 0x4F)
+GLOW = (0xFF, 0xE9, 0xA8)
+ORANGE = (0xF2, 0xA6, 0x5A)
 WHITE = (0xFF, 0xFF, 0xFF)
 TEXT_MUTED = (0xC2, 0xCC, 0xDA)
 
@@ -70,71 +71,42 @@ def diagonal_gradient(w, h, a, b):
                            Image.new("RGBA", (w, h), a + (255,)), m)
 
 
-def render_icon(size, square=False, card_frac=0.96, ss=4):
-    """The app icon as RGBA.
+def draw_owl(d, pt, k, body, eye, pupil, beak):
+    """pt maps design units to pixels, k is pixels per unit."""
+    def disc(x, y, r, fill):
+        px, py = pt(x, y)
+        d.ellipse([px - r * k, py - r * k, px + r * k, py + r * k], fill=fill)
+    disc(BELLY[0], BELLY[1], BELLY[2], body)
+    d.polygon([pt(x, y) for x, y in EARS], fill=body)
+    for x, y in EYES:
+        disc(x, y, EYE_R, eye)
+        disc(x, y, PUPIL_R, pupil)
+    d.polygon([pt(x, y) for x, y in BEAK], fill=beak)
 
-    square=False -> rounded card at card_frac of the canvas, transparent
-                    outside (this is docs/icon.svg).
-    square=True  -> edge to edge, no corners, no alpha, no hairline
-                    (this is docs/icon-square.svg, the store listing icon).
-    """
+
+def render_icon(size, square=False, ss=4):
+    """The app icon as RGBA: round and transparent outside (docs/icon.svg),
+    or square=True edge to edge (docs/icon-square.svg)."""
     S = size * ss
-    side = int(round(S if square else S * card_frac))
-    off = int(round((S - side) / 2.0))
-    radius = 0 if square else side * CORNER / CARD
-
-    card = diagonal_gradient(side, side, CARD_A, CARD_B)
-    mask = Image.new("L", (side, side), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, side - 1, side - 1],
-                                           radius=radius, fill=255)
-    card.putalpha(mask)
-
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    img.alpha_composite(card, (off, off))
-
-    if not square:
-        hw = max(1, int(round(side * HAIR_W / CARD)))
-        hair = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-        # same trick as the ring: grow the box by half the stroke so the
-        # hairline straddles the card edge instead of sitting inside it
-        ImageDraw.Draw(hair).rounded_rectangle(
-            [off - hw / 2.0, off - hw / 2.0,
-             off + side - 1 + hw / 2.0, off + side - 1 + hw / 2.0],
-            radius=radius + hw / 2.0,
-            outline=WHITE + (int(round(255 * HAIR_A)),), width=hw)
-        img.alpha_composite(hair)
-
+    k = S / (2 * HALF)
+    img = Image.new("RGBA", (S, S), NIGHT + ((255,) if square else (0,)))
     d = ImageDraw.Draw(img)
-    cx = cy = S / 2.0
-    rr = side * RING_R / CARD          # centre line of the stroke
-    w = max(1, int(round(side * RING_W / CARD)))
-    # Pillow strokes an ellipse *inside* the box, so grow the box by half the
-    # stroke to keep the centre line exactly on rr (as in the SVG).
-    box = [cx - rr - w / 2.0, cy - rr - w / 2.0, cx + rr + w / 2.0, cy + rr + w / 2.0]
-    d.ellipse(box, outline=CYAN + (255,), width=w)
-
-    a = math.radians(DOT_ANGLE)
-    dx, dy, dr = cx + rr * math.cos(a), cy + rr * math.sin(a), side * DOT_R / CARD
-    d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=WHITE + (255,))
-
+    if not square:
+        d.ellipse([0, 0, S - 1, S - 1], fill=NIGHT + (255,))
+    draw_owl(d, lambda x, y: ((x - CX + HALF) * k, (y - CY + HALF) * k), k,
+             BROWN + (255,), GLOW + (255,), NIGHT + (255,), ORANGE + (255,))
     return img.resize((size, size), Image.LANCZOS)
 
 
 def render_mark(size, color=WHITE, ss=4):
-    """Ring + dot alone, optically centred, 1/32 of the canvas as clear space."""
+    """The owl alone in one colour (docs/icon-monochrome.svg)."""
     S = size * ss
-    outer = RING_R + RING_W / 2.0
-    scale = (S / 2.0 * (1 - 1 / 16.0)) / outer
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    cx = cy = S / 2.0
-    rr = RING_R * scale
-    w = max(1, int(round(RING_W * scale)))
-    box = [cx - rr - w / 2.0, cy - rr - w / 2.0, cx + rr + w / 2.0, cy + rr + w / 2.0]
-    d.ellipse(box, outline=color + (255,), width=w)
-    a = math.radians(DOT_ANGLE)
-    dx, dy, dr = cx + rr * math.cos(a), cy + rr * math.sin(a), DOT_R * scale
-    d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=color + (255,))
+    k = S / 80.0
+    m = Image.new("L", (S, S), 0)
+    draw_owl(ImageDraw.Draw(m), lambda x, y: ((x - 55) * k, (y - 171) * k), k,
+             255, 0, 255, 0)
+    img = Image.new("RGBA", (S, S), color + (255,))
+    img.putalpha(m)
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -198,9 +170,9 @@ def tracked_width(draw, text, font, tracking):
 # -------------------------------------------------------- feature graphic ---
 def render_feature(font_path, w=1024, h=500, ss=2):
     W, H = w * ss, h * ss
-    img = diagonal_gradient(W, H, CARD_B, CARD_A)
+    img = diagonal_gradient(W, H, NIGHT, NIGHT_UP)
 
-    # soft cyan wash behind the icon, so the card does not sit on flat black
+    # soft warm wash behind the icon, so it does not sit on flat black
     icon_px = 300
     ix, iy = 88, (h - icon_px) // 2
     gsize = int(icon_px * 2.6 * ss)
@@ -213,27 +185,25 @@ def render_feature(font_path, w=1024, h=500, ss=2):
     gmask = Image.new("L", (W, H), 0)
     gmask.paste(glow, (int((ix + icon_px / 2) * ss - gsize / 2),
                        int((iy + icon_px / 2) * ss - gsize / 2)))
-    wash = Image.new("RGBA", (W, H), CYAN + (255,))
+    wash = Image.new("RGBA", (W, H), GLOW + (255,))
     wash.putalpha(gmask)
     img.alpha_composite(wash)
 
-    card = render_icon(icon_px * ss, card_frac=0.96, ss=2)
+    card = render_icon(icon_px * ss, ss=2)
     img.alpha_composite(card, (ix * ss, iy * ss))
 
     d = ImageDraw.Draw(img)
     tx = (ix + icon_px + 56) * ss
     max_w = W - tx - 64 * ss
 
-    f_title = load_font(font_path, 100 * ss, 650, 32)
+    f_title = load_font(font_path, 84 * ss, 650, 32)
     f_tag = load_font(font_path, 32 * ss, 400, 24)
     f_kick = load_font(font_path, 21 * ss, 600, 14)
 
-    title = "AoD"
+    title = "Owlways On"
     tagline = "A notification light for phones that do not have one"
     tracking = 2.2 * ss
-    for kicker in ("NO ROOT  \u00b7  NO ADS  \u00b7  NO INTERNET PERMISSION",
-                   "NO ROOT  \u00b7  NO INTERNET PERMISSION",
-                   "NO ROOT  \u00b7  NO ADS  \u00b7  OPEN SOURCE"):
+    for kicker in ("NO ROOT  \u00b7  NO ADS  \u00b7  OPEN SOURCE",):
         if tracked_width(d, kicker, f_kick, tracking) <= max_w:
             break
 
@@ -254,7 +224,7 @@ def render_feature(font_path, w=1024, h=500, ss=2):
         d.text((tx, y), line, font=f_tag, fill=TEXT_MUTED + (255,), anchor="lt")
         y += lh
     y += gap2
-    tracked(d, (tx, y), kicker, f_kick, CYAN + (255,), tracking)
+    tracked(d, (tx, y), kicker, f_kick, ORANGE + (255,), tracking)
 
     return img.resize((w, h), Image.LANCZOS).convert("RGB")  # 24-bit, no alpha
 
@@ -279,10 +249,12 @@ def main():
     p.add_argument("--square", action="store_true",
                    help="--icon-size exports the full-square variant")
     p.add_argument("--mark", action="store_true",
-                   help="--icon-size exports the bare ring+dot mark instead")
+                   help="--icon-size exports the bare owl mark instead")
+    p.add_argument("--mipmaps", action="store_true",
+                   help="also refresh the bitmap launcher icons in app/src/main/res")
     a = p.parse_args()
 
-    print("AoD assets:")
+    print("Owlways On assets:")
     save(render_icon(512, square=True), os.path.join(a.images_dir, "icon.png"))
 
     if not a.no_feature:
@@ -292,6 +264,12 @@ def main():
                      "Inter (OFL) can be downloaded from:\n  " + INTER_URL)
         print("  font: " + font)
         save(render_feature(font), os.path.join(a.images_dir, "featureGraphic.png"))
+
+    if a.mipmaps:
+        for d, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+            for name in ("ic_launcher", "ic_launcher_round"):
+                render_icon(px).save(os.path.join(
+                    REPO, "app", "src", "main", "res", "mipmap-" + d, name + ".webp"), "WEBP", lossless=True)
 
     if a.icon_size:
         out = a.icon_out or os.path.join(REPO, "docs", "icon-%d.png" % a.icon_size)

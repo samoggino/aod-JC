@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Italian: settings UI, plus the older strings the UI still shows. -->
 <resources>
-    <string name="ui_subtitle">Le tue notifiche sullo schermo sempre acceso</string>
+    <string name="ui_subtitle">Sempreacceso</string>
     <string name="ui_setup_title">Completa la configurazione</string>
-    <string name="ui_setup_sum">AoD ha bisogno di questi permessi per mostrare le notifiche.</string>
+    <string name="ui_setup_sum">Owlways On ha bisogno di questi permessi per mostrare le notifiche.</string>
     <string name="ui_setup_ready">Tutto pronto</string>
-    <string name="ui_setup_ready_sum">Permessi concessi: AoD lavora in background.</string>
+    <string name="ui_setup_ready_sum">Permessi concessi: Owlways On lavora in background.</string>
     <string name="ui_perm_notif">Accesso alle notifiche</string>
     <string name="ui_perm_notif_sum">Per sapere quale app ha una notifica. Titoli e testi non vengono mai letti.</string>
     <string name="ui_perm_access">Servizio di accessibilit\u00e0</string>
-    <string name="ui_perm_access_sum">Permette ad AoD di disegnare sullo schermo sempre acceso. Non legge cosa c\'\u00e8 sullo schermo.</string>
+    <string name="ui_perm_access_sum">Permette a Owlways On di disegnare sullo schermo sempre acceso. Non legge cosa c\'\u00e8 sullo schermo.</string>
     <string name="ui_perm_battery">Nessuna restrizione batteria</string>
-    <string name="ui_perm_battery_sum">Evita che Android chiuda AoD mentre il telefono dorme.</string>
+    <string name="ui_perm_battery_sum">Evita che Android chiuda Owlways On mentre il telefono dorme.</string>
     <string name="ui_perm_required">Necessario</string>
     <string name="ui_perm_recommended">Consigliato</string>
     <string name="ui_perm_enable">Attiva</string>
     <string name="ui_perm_auto">Attiva l\'accessibilit\u00e0 in automatico</string>
-    <string name="ui_master_on">AoD \u00e8 attivo</string>
-    <string name="ui_master_off">AoD \u00e8 spento</string>
+    <string name="ui_master_on">Owlways On \u00e8 attiva</string>
+    <string name="ui_master_off">Owlways On \u00e8 spenta</string>
     <string name="ui_master_sum">Mostra le notifiche quando lo schermo \u00e8 spento.</string>
     <string name="ui_mode_title">Cosa vedi a schermo spento</string>
     <string name="ui_mode_stock">Sopra l\'AOD del telefono</string>
     <string name="ui_mode_stock_sum">Resta l\'orologio del telefono, sotto compaiono le icone delle app.</string>
-    <string name="ui_mode_black">Schermo nero di AoD</string>
-    <string name="ui_mode_black_sum">AoD copre lo schermo di nero e disegna i suoi elementi.</string>
+    <string name="ui_mode_black">Schermo nero</string>
+    <string name="ui_mode_black_sum">Owlways On copre lo schermo di nero e disegna i suoi elementi.</string>
     <string name="ui_icons_only">Solo icone</string>
     <string name="ui_icons_only_sum">Nasconde orologio e impronta, anche quelli del telefono. Senza notifiche lo schermo \u00e8 nero. Se lo spegni torna tutto com\'era.</string>
     <string name="ui_icons_only_tile">Aggiungi alle impostazioni rapide</string>
@@ -34,9 +34,9 @@
     <string name="ui_pixel_look">Rendi le icone simili a quelle del telefono: piccole, vicine, centrate.</string>
     <string name="ui_pixel_look_fix">Usa stile Pixel</string>
     <string name="ui_stay_on_top">Sopra altri AOD (es. Essentials)</string>
-    <string name="ui_stay_on_top_sum">Se un\'altra app disegna il suo AOD (es. Essentials con la musica), le icone di AoD restano sopra.</string>
-    <string name="ui_warn_two_clocks">Anche l\'orologio di AoD \u00e8 attivo: vedresti due orologi.</string>
-    <string name="ui_warn_two_clocks_fix">Spegni l\'orologio di AoD</string>
+    <string name="ui_stay_on_top_sum">Se un\'altra app disegna il suo AOD (es. Essentials con la musica), le icone di Owlways On restano sopra.</string>
+    <string name="ui_warn_two_clocks">Anche l\'orologio dell\'app \u00e8 attivo: vedresti due orologi.</string>
+    <string name="ui_warn_two_clocks_fix">Spegni l\'orologio dell\'app</string>
     <string name="ui_warn_style">Lo stile non \u00e8 \"Icone delle app\", quindi le icone non vengono disegnate.</string>
     <string name="ui_warn_style_fix">Usa le icone delle app</string>
     <string name="ui_preview_hint">Quello che vedresti a schermo spento adesso</string>
@@ -63,8 +63,8 @@
     <string name="ui_cat_icons_sum">Dimensione, altezza sullo schermo, colore, contatori</string>
     <string name="ui_cat_position">Righe e allineamento</string>
     <string name="ui_cat_position_sum">Centratura, spazi, icone per riga</string>
-    <string name="ui_cat_clock">Orologio di AoD</string>
-    <string name="ui_cat_clock_sum">Ora e data disegnate da AoD sopra le icone</string>
+    <string name="ui_cat_clock">Orologio</string>
+    <string name="ui_cat_clock_sum">Ora e data disegnate sopra le icone</string>
     <string name="ui_cat_when">Quando mostrare</string>
     <string name="ui_cat_when_sum">Schermo spento, blocco, notte, Non disturbare</string>
     <string name="ui_cat_apps">App</string>
@@ -153,7 +153,7 @@
     <string name="ui_anchor_top">Bordo alto dello schermo</string>
     <string name="ui_anchor_bottom">Bordo basso dello schermo</string>
     <string name="ui_offset_y">Altezza sullo schermo: %1$d dp</string>
-    <string name="ui_offset_y_sum">Sposta insieme le icone e l\'orologio di AoD</string>
+    <string name="ui_offset_y_sum">Sposta insieme le icone e l\'orologio dell\'app</string>
     <string name="ui_icon_below_clock">Spazio tra orologio e icone: %1$d dp</string>
     <string name="ui_icon_below_clock_sum">Sposta le icone e la data, non l\'orologio</string>
     <string name="ui_g_horizontal">Orizzontale</string>
@@ -174,7 +174,7 @@
     <string name="ui_clock_time">Ora</string>
     <string name="ui_clock_time_date">Ora e data</string>
     <string name="ui_clock_date">Solo la data</string>
-    <string name="ui_clock_stock_note">Tieni l\'AOD del telefono, che ha gi\u00e0 il suo orologio, quindi quello di AoD \u00e8 spento.</string>
+    <string name="ui_clock_stock_note">Tieni l\'AOD del telefono, che ha gi\u00e0 il suo orologio, quindi quello dell\'app \u00e8 spento.</string>
     <string name="ui_clock_always">Tienilo anche senza notifiche</string>
     <string name="ui_clock_always_sum">L\'orologio resta sempre sullo schermo spento e sveglia il telefono una volta al minuto, quindi consuma pi\u00f9 batteria. Le ore di silenzio e la pausa con batteria scarica lo spengono. Serve l\'esclusione dal risparmio batteria.</string>
     <string name="ui_face">Stile dell\'orologio</string>
@@ -209,7 +209,7 @@
     <string name="ui_relight">Mostra di nuovo dopo il blocco</string>
     <string name="ui_relight_sum">Le notifiche non cancellate tornano quando blocchi di nuovo</string>
     <string name="ui_clear_unlock">Azzera allo sblocco</string>
-    <string name="ui_clear_unlock_sum">Sbloccando, AoD dimentica le notifiche attuali</string>
+    <string name="ui_clear_unlock_sum">Sbloccando, Owlways On dimentica le notifiche attuali</string>
     <string name="ui_g_quiet">Momenti di silenzio</string>
     <string name="ui_night">Pausa notturna</string>
     <string name="ui_night_sum">Dalle %1$s alle %2$s</string>
@@ -240,13 +240,13 @@
     <string name="ui_pers_all">Sempre</string>
     <string name="ui_pers_apps">App sempre ammesse</string>
     <string name="ui_takeover_limit">Limita i messaggi a schermo intero</string>
-    <string name="ui_takeover_limit_sum">Alcune app inviano un messaggio come se fosse una chiamata, e AoD resta nascosta finch\u00e9 non lo cancelli. Cos\u00ec si nasconde al massimo per un minuto. Chiamate e sveglie vere non cambiano.</string>
+    <string name="ui_takeover_limit_sum">Alcune app inviano un messaggio come se fosse una chiamata, e Owlways On resta nascosta finch\u00e9 non lo cancelli. Cos\u00ec si nasconde al massimo per un minuto. Chiamate e sveglie vere non cambiano.</string>
     <string name="ui_g_duration">Durata</string>
     <string name="ui_timeout">Resta accesa per %1$s</string>
     <string name="ui_timeout_sum">Dopo l\'ultima notifica. Pi\u00f9 a lungo consuma pi\u00f9 batteria.</string>
     <string name="ui_g_visibility">Visibilit\u00e0</string>
     <string name="ui_visibility">Visibilit\u00e0: %1$d%%</string>
-    <string name="ui_visibility_sum" formatted="false">Attenua gli elementi di AoD. 0% li nasconde.</string>
+    <string name="ui_visibility_sum" formatted="false">Attenua gli elementi dell\'app. 0% li nasconde.</string>
     <string name="ui_icon_vis_own">Luminosit\u00e0 separata per le icone</string>
     <string name="ui_icon_vis_own_sum">Le icone ignorano la visibilit\u00e0 qui sopra, l\'orologio continua a seguirla</string>
     <string name="ui_icon_vis">Icone: %1$d%%</string>
@@ -260,7 +260,7 @@
     <string name="ui_shift">Sposta di poco tutto</string>
     <string name="ui_shift_sum">Orologio, icone, batteria, impronta e brano fanno un piccolo salto ogni tanto, cos\u00ec nessun pixel resta acceso a lungo</string>
     <string name="ui_shift_30s">Ogni 30 s</string>
-    <string name="ui_shift_30s_sum">Consuma di pi\u00f9. Disattiva l\'ottimizzazione batteria per AoD, altrimenti Android pu\u00f2 ritardare spostamenti e orologio.</string>
+    <string name="ui_shift_30s_sum">Consuma di pi\u00f9. Disattiva l\'ottimizzazione batteria per Owlways On, altrimenti Android pu\u00f2 ritardare spostamenti e orologio.</string>
     <string name="ui_shift_min">Ogni %1$d min</string>
     <string name="ui_ring_note">Usato solo dallo stile Anello fotocamera.</string>
     <string name="ui_detect">Rileva la fotocamera</string>
@@ -350,14 +350,14 @@
     <string name="ui_tile_needs_access">Serve l\'accessibilit\u00e0</string>
     <string name="ui_upd_new">Nuova versione %1$s</string>
     <string name="ui_upd_install">Aggiorna</string>
-    <string name="ui_upd_reopen">Alla fine AoD si chiude: riaprila.</string>
+    <string name="ui_upd_reopen">Alla fine Owlways On si chiude: riaprila.</string>
     <string name="ui_upd_downloading">Scarico: %1$d%%</string>
     <string name="ui_upd_installing">Installo\u2026</string>
-    <string name="ui_upd_allow">Consenti ad AoD di installare app, poi torna qui. Serve una volta sola.</string>
+    <string name="ui_upd_allow">Consenti a Owlways On di installare app, poi torna qui. Serve una volta sola.</string>
     <string name="ui_upd_cancelled">Aggiornamento annullato.</string>
     <string name="ui_upd_failed">Aggiornamento non riuscito: %1$s</string>
     <string name="ui_upd_check">Cerca aggiornamenti</string>
-    <string name="ui_upd_check_sum">AoD controlla da sola ogni volta che la apri.</string>
+    <string name="ui_upd_check_sum">Owlways On controlla da sola ogni volta che la apri.</string>
     <string name="ui_upd_checking">Controllo\u2026</string>
     <string name="ui_upd_none">Hai gi\u00e0 la versione pi\u00f9 recente.</string>
     <string name="ui_upd_check_failed">Controllo non riuscito: %1$s</string>

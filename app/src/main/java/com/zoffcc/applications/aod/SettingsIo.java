@@ -139,7 +139,7 @@ public final class SettingsIo
         }
         if (!FORMAT.equals(root.optString("format")))
         {
-            r.error = "not an AoD settings file";
+            r.error = "not an Owlways On settings file";
             return r;
         }
         int version = root.optInt("version", 0);
