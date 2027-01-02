@@ -14,6 +14,7 @@ i nomi sono stati dati dopo, i versionCode sono quelli veri.
 
 | Versione | versionCode | Data | Novità | Commit |
 |---|---|---|---|---|
+| 3.0.1 | 100114 | 2027-01-02 | L'app si trova anche cercando "AOD" o "Always" | |
 | 3.0.0 | 100113 | 2027-01-02 | Nuovo nome e nuova icona: Owlways On; Tira giù la pagina principale per cercare aggiornamenti | |
 | 2.6.1 | 100111 | 2027-01-02 | Pannello degli aggiornamenti dal colore più tenue; Informazioni sull'app, con il link a GitHub | bada883 |
 | 2.6.0 | 100109 | 2027-01-02 | Prossima sveglia sotto l'orologio | 38a7485 |

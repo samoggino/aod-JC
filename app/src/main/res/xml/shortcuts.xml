@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words the launcher's search finds the app by, next to its name. Each has an
+     entry of its own, in case a launcher only compares the start of a label.
+     Both open the app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="find_aod"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_aod">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.zoffcc.applications.aod"
+            android:targetClass="com.zoffcc.applications.aod.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="find_always_on"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_always_on">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.zoffcc.applications.aod"
+            android:targetClass="com.zoffcc.applications.aod.MainActivity" />
+    </shortcut>
+</shortcuts>
