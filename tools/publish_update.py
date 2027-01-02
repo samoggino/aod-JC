@@ -110,11 +110,16 @@ def gh(*args):
 def releases(name):
     """A GitHub release for every version that has a tag but no release yet.
 
-    The APK is attached to the version that is published now."""
+    With the APK, for those that were published on the branch."""
     repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
     done = set(gh(repo + "/releases?per_page=100", "--jq", ".[].tag_name").split())
     tags = set(gh(repo + "/git/matching-refs/tags/v", "--jq", ".[].ref").split())
-    current = published()
+    run("git", "fetch", "origin", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}",
+        *(["--unshallow"] if run("git", "rev-parse", "--is-shallow-repository") == "true" else []))
+    apks = {}  # versionCode -> path of the APK in git
+    for commit in run("git", "log", "--format=%H", "origin/" + BRANCH, "--", "apk/" + INFO).split():
+        info = json.loads(run("git", "show", f"{commit}:apk/{INFO}"))
+        apks[info["versionCode"]] = f"{commit}:apk/{info['file']}"
     listed = versions.load()
     for v in reversed(listed):
         tag = "v" + v.name
@@ -124,10 +129,10 @@ def releases(name):
         body = "\n".join("- " + n for n in v.notes) + f"\n\nversionCode {v.code}, {v.date}"
         gh(repo + "/releases", "-f", "tag_name=" + tag, "-f", "name=" + v.name, "-f", "body=" + body,
            "-f", "make_latest=" + str(v is listed[0]).lower())
-        if v.code == current:
+        if v.code in apks:
             apk = pathlib.Path(tempfile.mkdtemp()) / f"{name}-{v.name}.apk"
             with open(apk, "wb") as out:
-                subprocess.run(["git", "show", f"origin/{BRANCH}:apk/aod.apk"], check=True, stdout=out)
+                subprocess.run(["git", "show", apks[v.code]], check=True, stdout=out)
             run("gh", "release", "upload", tag, str(apk), "-R", os.environ["GITHUB_REPOSITORY"])
         print(tag + " released")
 
