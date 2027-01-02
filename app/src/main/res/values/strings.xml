@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Owlways On</string>
+    <string name="shortcut_aod" translatable="false">AOD</string>
+    <string name="shortcut_always_on" translatable="false">Always On</string>
     <string name="yes">yes</string>
     <string name="no">no</string>
     <string name="overlay_service_description">Draws the notification light above the lock screen. No screen content is read, and notification titles and message text are never read.</string>
