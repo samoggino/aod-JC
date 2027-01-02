@@ -82,7 +82,7 @@ class HomePageTest {
         row.config[SemanticsActions.OnClick].action!!.invoke()
         val i = shadowOf(a).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, i.action)
-        assertEquals("https://github.com/samoggino/aod-JC", i.dataString)
+        assertEquals("https://github.com/samoggino/owlways-on", i.dataString)
     }
 
     /** A finger from y1 to y2, then 20 frames of rest. */
