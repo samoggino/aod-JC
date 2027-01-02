@@ -104,6 +104,9 @@ jobs:
           chmod +x tools/check_nonascii.sh tools/find_non_ascii_chars_in_source.sh
           tools/find_non_ascii_chars_in_source.sh
 
+      - name: version numbers
+        run: python3 tools/versions.py check
+
       - name: privacy guard, build
         run: |
           ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \

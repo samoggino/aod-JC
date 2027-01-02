@@ -1,6 +1,6 @@
 # Privacy: what this app reads, and what it can never read
 
-AoD shows a light, or the icons of the apps that are waiting for you. To do
+Owlways On shows a light, or the icons of the apps that are waiting for you. To do
 that it needs to know **that** a notification exists — never **what it says**.
 
 ## The rule
@@ -128,8 +128,8 @@ it is used purely as the privilege to draw an overlay window.
 
 ## Updates
 
-Every time the app is opened, it fetches `versione.json` from
-this repository's GitHub release `app-latest`. "Update" fetches the APK named
+Every time the app is opened, and when you pull the main screen down, it
+fetches `versione.json` from this repository's branch `aggiornamenti`. "Update" fetches the APK named
 there, checks its SHA-256 and hands it to Android, which asks for
 confirmation and accepts only the same signing key and a newer version.
 
@@ -137,6 +137,8 @@ confirmation and accepts only the same signing key and a newer version.
   notifications is sent. As with any download, GitHub sees the IP address.
 - Only `UpdateNet.java` may use the network. The source guard and the APK scan
   below fail the build if any other class does.
+- "Project on GitHub" opens the page in your browser; Owlways On itself does not
+  connect to it.
 - `res/xml/network_security.xml` lets Android trust GitHub's hosts only.
 
 Up to December 2026 the app had no `INTERNET` permission; the owner of this

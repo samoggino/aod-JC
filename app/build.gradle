@@ -24,6 +24,10 @@ def getGitHash = { ->
     }
 }
 
+// The newest row of VERSIONI.md: | name | versionCode | ...
+def version = (rootProject.file('VERSIONI.md').getText('UTF-8') =~ /(?m)^\| (\d+\.\d+\.\d+) \| (\d+) \|/)
+if (!version.find()) { throw new GradleException('VERSIONI.md: no version') }
+
 android {
     namespace 'com.zoffcc.applications.aod'
     compileSdk 34
@@ -43,10 +47,10 @@ android {
         applicationId "com.zoffcc.applications.aod"
         minSdk 28          // Android 9: DisplayCutout, GLOBAL_ACTION_LOCK_SCREEN, setShowWhenLocked
         targetSdk 34
-        // Test builds from CI pass -PciVersionCode (the workflow run number),
-        // so every new test APK is a higher version and installs over the last.
-        versionCode project.hasProperty('ciVersionCode') ? (100000 + project.property('ciVersionCode').toString().toInteger()) : 10105
-        versionName "1.1.5"
+        // Test builds from CI pass -PtestVersionCode, see release_apk.yml.
+        def testCode = project.findProperty('testVersionCode')
+        versionCode testCode ? testCode.toString().toInteger() : version.group(2).toInteger()
+        versionName version.group(1) + (testCode ? '-test' : '')
 
         vectorDrawables.useSupportLibrary = true
         buildConfigField "String", "GitHash", "\"${getGitHash()}\""
@@ -60,14 +64,14 @@ android {
         testProguardFiles 'test-proguard-rules.pro'
     }
 
-    // CI test builds: sign with the owner's debug key given in AOD_KEYSTORE
-    // (Android Studio defaults: password "android", alias androiddebugkey),
-    // so every test APK installs over the previous one. Local builds keep
-    // the normal debug key.
+    // CI builds, test and release: sign with the owner's key given in
+    // AOD_KEYSTORE (Android Studio defaults: password "android", alias
+    // androiddebugkey), so each installs over the previous one. Local debug
+    // builds keep the normal debug key.
     def ciKeystore = System.getenv('AOD_KEYSTORE')
     signingConfigs {
         if (ciKeystore) {
-            ciDebug {
+            ciKey {
                 storeFile file(ciKeystore)
                 storePassword 'android'
                 keyAlias 'androiddebugkey'
@@ -82,13 +86,14 @@ android {
         // notification title or message body is not in the APK at all.
         // No obfuscation, no optimisation - see app/proguard-rules.pro.
         release {
+            if (ciKeystore) { signingConfig signingConfigs.ciKey }
             crunchPngs false
             minifyEnabled true
             shrinkResources false
             proguardFiles 'proguard-rules.pro'
         }
         debug {
-            if (ciKeystore) { signingConfig signingConfigs.ciDebug }
+            if (ciKeystore) { signingConfig signingConfigs.ciKey }
             crunchPngs false
             minifyEnabled true
             shrinkResources false

@@ -1,7 +1,12 @@
-# AoD - Notification Light for Android
+<img src="docs/icon.svg" width="96" alt="Owl icon">
+
+# Owlways On
+
+*Sempreacceso.* A notification light for Android.
 
 **Original author: [zoff99](https://github.com/zoff99).** This is a fork of
-[zoff99/aod](https://github.com/zoff99/aod); the app, its design and almost all
+[zoff99/aod](https://github.com/zoff99/aod) ("AoD - Notification Light") under a
+new name and icon; the app, its design and almost all
 of its code are zoff99's work. All credit goes to the upstream project.
 
 A notification light for phones without an LED: when a notification arrives,
@@ -28,28 +33,32 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - **Now Playing song** (off by default): the song the Pixel recognised, on the black screen.
 - **Next alarm** under the clock, only in the hours before it rings (12 by default).
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
-- Optional: messages that pose as an incoming call hide AoD for one minute at
+- Optional: messages that pose as an incoming call hide the app for one minute at
   most, not until they are swiped away.
 - **Layout page**: drag clock, icons, battery, song, next alarm and battery light on a preview of the screen,
   resize them by the dots on their frame, then confirm.
 - **Sliders**: a moved slider only changes the preview until its Confirm button saves it; each has a reset to the default.
   Those that move something have a small drawing with an arrow.
-- Quick Settings tile to switch AoD on/off; off keeps the accessibility permission.
+- Quick Settings tile to switch the app on/off; off keeps the accessibility permission.
 - **Updates from the app**: a new build shows an "Update" button on the main screen.
 - **Simulate icons (test)**: fake icons on the AOD until switched off.
 
 ## Updates
 
-CI builds `master` and every branch with an open PR, and publishes the newest
-build with `versione.json` (version, notes, SHA-256) on the release
-[`app-latest`](../../releases/tag/app-latest) (`tools/publish_update.py`).
-The app looks there. Details in [PRIVACY.md](PRIVACY.md#updates).
+[VERSIONI.md](VERSIONI.md) lists every version and is the only place where
+numbers are written. To release: add a row on top in a PR and merge it. Once
+the tests of `master` pass, `publish.yml` builds the signed release APK and
+commits `apk/aod.apk` and `apk/versione.json` (version, SHA-256, notes) to the
+branch [`aggiornamenti`](../../tree/aggiornamenti/apk), where the app looks;
+`tags.yml` adds the `vX.Y.Z` tag. A merge without a new row publishes nothing.
+Details in [PRIVACY.md](PRIVACY.md#updates).
 
 ## Test APKs
 
 Every `claude/*` branch publishes a debug APK as pre-release
 `test-<id>` on the [releases page](../../releases)
-(`releases/download/test-<id>/aod-test-<id>.apk`).
+(`releases/download/test-<id>/aod-test-<id>.apk`). The app never offers these
+as updates.
 
 ## How it works
 
