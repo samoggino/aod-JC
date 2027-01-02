@@ -279,6 +279,10 @@
     <string name="ui_blackout_sum">Off: only the top two thirds are covered</string>
     <string name="ui_charge">Charging animation</string>
     <string name="ui_charge_sum">While the phone charges, a battery with its level sits above the clock and small balls run into it. They stop when it is full. The clock stays where it is: with little room the battery gets smaller. Quiet hours turn it off when no icons show.</string>
+    <string name="ui_next_alarm">Next alarm</string>
+    <string name="ui_next_alarm_sum">The time of the next alarm under the clock, or under the icons when there is no room. Disappears once it has rung</string>
+    <string name="ui_next_alarm_hours">Show it from %1$d h before</string>
+    <string name="ui_next_alarm_hours_sum">Further away than this, the alarm stays hidden</string>
     <string name="ui_now_playing">Now Playing song</string>
     <string name="ui_now_playing_sum">Shows the song the Pixel recognised around you, for 6 minutes at most. Reads the title of the Now Playing notification and of no other; it is not stored. Switch on Notifications in the Now Playing app, and those of Android System Intelligence. Quiet hours and the low battery pause turn it off.</string>
     <string name="ui_now_playing_y">Song height: %1$.1f%%</string>
@@ -347,6 +351,7 @@
     <string name="ui_lay_battery_sum">Shown only while the phone charges</string>
     <string name="ui_lay_song">Now Playing</string>
     <string name="ui_lay_song_sum">The song the Pixel recognised</string>
+    <string name="ui_lay_alarm">Alarm</string>
     <string name="ui_lay_dot">Battery light</string>
     <string name="ui_lay_dot_sum" formatted="false">The colored dot: green while charging, light green when full, red below 15%. Shown together with the icons</string>
 </resources>

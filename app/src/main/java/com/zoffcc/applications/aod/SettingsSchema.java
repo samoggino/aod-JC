@@ -66,6 +66,9 @@ public final class SettingsSchema
             b(Prefs.FP_SPOT, true), i(Prefs.FP_SPOT_Y, 500, 950, 730),
             b(Prefs.NOW_PLAYING, false), i(Prefs.NOW_PLAYING_Y, 30, 970, 900),
             i(Prefs.NOW_PLAYING_X_DP, -200, 200, 0), i(Prefs.NOW_PLAYING_SIZE, 60, 200, 100),
+            b(Prefs.NEXT_ALARM, true), i(Prefs.NEXT_ALARM_HOURS, 1, 24, 12),
+            i(Prefs.NEXT_ALARM_X_DP, -200, 200, 0), i(Prefs.NEXT_ALARM_Y_DP, 0, 1000, 0),
+            i(Prefs.NEXT_ALARM_SIZE, 60, 250, 100),
             b(Prefs.CHARGE_ANIM, true), i(Prefs.CHARGE_X_DP, -200, 200, 0),
             i(Prefs.CHARGE_Y_DP, 0, 1000, 0), i(Prefs.CHARGE_SIZE, 10, 250, 100),
             // appearance

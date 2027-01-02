@@ -73,7 +73,8 @@ public class GlowRendererView extends View
 
     // No message text is drawn here, or anywhere else in the app: the
     // renderer only ever sees app icons, numbers and -- when the user asks
-    // for it -- the current time and date and the song of Now Playing. See
+    // for it -- the current time and date, the time of the next alarm and the
+    // song of Now Playing. See
     // PRIVACY.md.
 
     // App icons: ready-made bitmaps, laid out once, blitted without any
@@ -133,6 +134,17 @@ public class GlowRendererView extends View
     private final Paint songPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint artistPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    // The next alarm: a small bell clock and the time, in the font of the
+    // date. It gives way to everything else, so it is placed when drawn.
+    private static final float ALARM_SP = 16f;
+    private static final float ALARM_CAP = 0.72f;   // height of a digit, times the text size
+    private static final float ALARM_ICON_DP = 18f;
+    private static final float ALARM_ICON_GAP_DP = 6f;
+    private String alarmText = null;
+    private android.graphics.drawable.Drawable alarmIcon = null;
+    private final Paint alarmPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF alarmBox = new RectF();
+
     // The battery above the clock while charging, or null. The only thing
     // that moves next to the icons and the clock.
     private static final float CHARGE_GAP_DP = 14f;
@@ -150,7 +162,8 @@ public class GlowRendererView extends View
     List<String> simPkgs = null;
     // What an item with a height of its own has to stay clear of. Reused, so
     // that drawing allocates nothing.
-    private final RectF[] spots = {new RectF(), new RectF(), new RectF(), new RectF(), new RectF(), new RectF()};
+    private final RectF[] spots = {new RectF(), new RectF(), new RectF(),
+            new RectF(), new RectF(), new RectF(), new RectF()};
     private int spotCount = 0;
     private final RectF songBox = new RectF();
 
@@ -189,6 +202,7 @@ public class GlowRendererView extends View
         countDescent = fm.descent;
         timePaint.setColor(0xFFF2F2F2);
         datePaint.setColor(0xFFF2F2F2);
+        alarmPaint.setColor(0xFFF2F2F2);
         songPaint.setColor(0xFFF2F2F2);
         songPaint.setTextSize(SONG_SP * getResources().getDisplayMetrics().scaledDensity);
         artistPaint.setColor(0xFFF2F2F2);
@@ -659,6 +673,7 @@ public class GlowRendererView extends View
     static final int ITEM_CHARGE = 2;
     static final int ITEM_SONG = 3;
     static final int ITEM_DOT = 4;
+    static final int ITEM_ALARM = 5;
 
     private void clockBox(RectF out)
     {
@@ -701,6 +716,10 @@ public class GlowRendererView extends View
             case ITEM_SONG:
                 if (songLine == null || transparentOff || (running && !still) || !placeSong()) { return false; }
                 out.set(songBox);
+                return true;
+            case ITEM_ALARM:
+                if (alarmText == null || transparentOff || (running && !still) || !placeAlarm()) { return false; }
+                out.set(alarmBox);
                 return true;
             case ITEM_DOT:
                 if (!running || !still || batteryDot == 0) { return false; }
@@ -825,6 +844,20 @@ public class GlowRendererView extends View
         return (SONG_CAP + (artistLine != null ? SONG_LINE : 0f)) * songPaint.getTextSize();
     }
 
+    /** The battery light and the battery, for what is placed after them. */
+    private void addOwnSpots(float gap)
+    {
+        if (running && batteryDot != 0)
+        {
+            addSpot(dotCx - dotR, dotCy - dotR, dotCx + dotR, dotCy + dotR, gap);
+        }
+        if (charge != null)
+        {
+            float half = chargeArt.halfWidth() * chargeScale;
+            addSpot(chargeCx - half, chargeTop, chargeCx + half, chargeTop + chargeH(), gap);
+        }
+    }
+
     /** Puts songBox where the song goes, clear of everything else; false when
      *  there is no room. */
     private boolean placeSong()
@@ -839,15 +872,7 @@ public class GlowRendererView extends View
         float gap = 8f * density;
         float x = Math.max(edge, Math.min((screenW - w) / 2f + places.songX, screenW - edge - w));
         collectSpots(gap);
-        if (running && batteryDot != 0)
-        {
-            addSpot(dotCx - dotR, dotCy - dotR, dotCx + dotR, dotCy + dotR, gap);
-        }
-        if (charge != null)
-        {
-            float half = chargeArt.halfWidth() * chargeScale;
-            addSpot(chargeCx - half, chargeTop, chargeCx + half, chargeTop + chargeH(), gap);
-        }
+        addOwnSpots(gap);
         float top = settle(screenH * songCenterY - h / 2f, h, x, x + w, 16f * density);
         if (Float.isNaN(top)) { return false; }
         songBox.set(x, top, x + w, top + h);
@@ -881,6 +906,90 @@ public class GlowRendererView extends View
             artistPaint.setAlpha(alpha);
             canvas.drawText(artistLine, x + textX, base + SONG_LINE * size, artistPaint);
         }
+    }
+
+    /** Show when the next alarm rings, or nothing for 0. */
+    public void setNextAlarm(long at)
+    {
+        String text = at <= 0L ? null
+                : android.text.format.DateFormat.getTimeFormat(getContext()).format(new java.util.Date(at));
+        if (java.util.Objects.equals(alarmText, text)) { return; }
+        alarmText = text;
+        if (text != null && alarmIcon == null)
+        {
+            alarmIcon = getContext().getDrawable(R.drawable.ic_next_alarm);
+        }
+        invalidate();
+    }
+
+    /**
+     * Puts alarmBox where the next alarm goes: right under the clock, or under
+     * the icons when those leave no room there. False when it fits nowhere.
+     */
+    private boolean placeAlarm()
+    {
+        float density = getResources().getDisplayMetrics().density;
+        float d = density * places.alarmSize;
+        alarmPaint.setTypeface(datePaint.getTypeface());
+        alarmPaint.setTextSize(ALARM_SP * places.alarmSize * getResources().getDisplayMetrics().scaledDensity);
+        float h = Math.max(ALARM_CAP * alarmPaint.getTextSize(), ALARM_ICON_DP * d);
+        float w = (ALARM_ICON_DP + ALARM_ICON_GAP_DP) * d + alarmPaint.measureText(alarmText);
+        float gap = 4f * density;
+        float edge = 8f * density;
+        boolean own = places.alarmY > 0f;
+        float cx = screenW / 2f + places.alarmX;
+        float asked = places.alarmY;
+        if (!own)
+        {
+            boolean clock = clockCfg.showTime || clockCfg.showDate;
+            clockBox(alarmBox);
+            cx = clock ? alarmBox.centerX() : screenW / 2f;
+            asked = clock ? alarmBox.bottom + gap : clockBase;
+        }
+        asked = Math.min(asked, screenH - edge - h);
+        float x = Math.max(edge, Math.min(cx - w / 2f, screenW - edge - w));
+        // first: it collects what is in its own way
+        boolean song = songLine != null && placeSong();
+        float songL = songBox.left;
+        float songT = songBox.top;
+        float songR = songBox.right;
+        float songB = songBox.bottom;
+        collectSpots(gap);      // uses songBox
+        addOwnSpots(gap);
+        if (song)
+        {
+            addSpot(songL, songT, songR, songB, gap);
+        }
+        float top = settle(asked, h, x, x + w, edge);
+        if (!own && iconCount > 0 && !(top >= asked))
+        {
+            // above the clock would be nearer, but it belongs below
+            float below = settle(Math.max(asked, iconsBottom + gap), h, x, x + w, edge);
+            if (below >= asked) { top = below; }
+        }
+        if (Float.isNaN(top)) { return false; }
+        alarmBox.set(x, top, x + w, top + h);
+        return true;
+    }
+
+    /** Only on the black field, never next to an animated light. */
+    private void drawNextAlarm(Canvas canvas)
+    {
+        if (alarmText == null || alarmIcon == null || transparentOff || elementVisibility <= 0f) { return; }
+        if (running && !Prefs.STYLE_ICONS.equals(style)) { return; }
+        if (!placeAlarm()) { return; }
+        float density = getResources().getDisplayMetrics().density * places.alarmSize;
+        int alpha = Math.round(255 * elementVisibility);
+        int size = Math.round(ALARM_ICON_DP * density);
+        int left = Math.round(alarmBox.left + shiftX);
+        float cy = alarmBox.centerY() + shiftY;
+        int top = Math.round(cy - size / 2f);
+        alarmIcon.setBounds(left, top, left + size, top + size);
+        alarmIcon.setAlpha(alpha);
+        alarmIcon.draw(canvas);
+        alarmPaint.setAlpha(alpha);
+        canvas.drawText(alarmText, left + (ALARM_ICON_DP + ALARM_ICON_GAP_DP) * density,
+                cy + ALARM_CAP * alarmPaint.getTextSize() / 2f, alarmPaint);
     }
 
     /** Draw the clock even while there is no icon. Reset by clearIcons. */
@@ -1324,6 +1433,7 @@ public class GlowRendererView extends View
             }
             drawFingerprintSpot(canvas);
             drawSong(canvas);
+            drawNextAlarm(canvas);
             drawCharge(canvas);
             if (running && (icons != null || batteryDot != 0 || clockAlone)) { drawItems(canvas); }
         }

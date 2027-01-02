@@ -1,5 +1,6 @@
 package com.zoffcc.applications.aod
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -144,7 +145,9 @@ fun PhonePreview(
             }
         }
         ContextCompat.registerReceiver(
-            ctx, battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+            ctx, battery,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         onDispose { ctx.unregisterReceiver(battery) }
     }

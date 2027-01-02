@@ -26,10 +26,11 @@ on the lock screen and on the always-on display. No root, no Xposed.
 - **Icons only** switch (also a Quick Settings tile): hides clock and fingerprint symbol at once, and brings them back.
 - **Charging animation**: a battery with its level above the clock, with small balls running into it.
 - **Now Playing song** (off by default): the song the Pixel recognised, on the black screen.
+- **Next alarm** under the clock, only in the hours before it rings (12 by default).
 - Fingerprint symbol over the sensor on the black screen; the icons make room for it.
 - Optional: messages that pose as an incoming call hide AoD for one minute at
   most, not until they are swiped away.
-- **Layout page**: drag clock, icons, battery, song and battery light on a preview of the screen,
+- **Layout page**: drag clock, icons, battery, song, next alarm and battery light on a preview of the screen,
   resize them by the dots on their frame, then confirm.
 - **Sliders**: a moved slider only changes the preview until its Confirm button saves it; each has a reset to the default.
   Those that move something have a small drawing with an arrow.

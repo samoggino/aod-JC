@@ -58,6 +58,8 @@ enum class AodItem(val id: Int, val title: Int, val summary: Int, val x: String,
         Prefs.CHARGE_X_DP, Prefs.CHARGE_Y_DP),
     SONG(GlowRendererView.ITEM_SONG, R.string.ui_lay_song, R.string.ui_lay_song_sum,
         Prefs.NOW_PLAYING_X_DP, Prefs.NOW_PLAYING_Y),
+    ALARM(GlowRendererView.ITEM_ALARM, R.string.ui_lay_alarm, R.string.ui_next_alarm_sum,
+        Prefs.NEXT_ALARM_X_DP, Prefs.NEXT_ALARM_Y_DP),
     DOT(GlowRendererView.ITEM_DOT, R.string.ui_lay_dot, R.string.ui_lay_dot_sum,
         Prefs.BATTERY_DOT_X_DP, Prefs.BATTERY_DOT_Y_DP),
 }
@@ -106,6 +108,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
         AodItem.ICONS -> Prefs.ICON_SIZE_DP
         AodItem.BATTERY -> Prefs.CHARGE_SIZE
         AodItem.SONG -> Prefs.NOW_PLAYING_SIZE
+        AodItem.ALARM -> Prefs.NEXT_ALARM_SIZE
         AodItem.DOT -> Prefs.BATTERY_DOT_SIZE
     }
 
@@ -162,7 +165,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
             }
         }
         // in the order in which they make room for each other
-        for (item in listOf(AodItem.ICONS, AodItem.DOT, AodItem.BATTERY, AodItem.SONG)) {
+        for (item in listOf(AodItem.ICONS, AodItem.DOT, AodItem.BATTERY, AodItem.SONG, AodItem.ALARM)) {
             val b = was.items[item] ?: continue
             place()
             val now = bounds(item) ?: continue
@@ -170,7 +173,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
             val size = store.shown.int(Prefs.CHARGE_SIZE)
             val x = store.shown.int(item.x)
             val y = store.shown.int(item.y)
-            if (item == AodItem.DOT || item == AodItem.BATTERY) tryOut(item.x, (b.centerX() - panel.x / 2f) / density)
+            if (item == AodItem.DOT || item == AodItem.BATTERY || item == AodItem.ALARM) tryOut(item.x, (b.centerX() - panel.x / 2f) / density)
             if (item == AodItem.BATTERY) {
                 // squeezed beside the camera it is smaller than its setting
                 tryOut(Prefs.CHARGE_SIZE, b.height() * 100f / (ChargeArt.HEIGHT_DP * density))
@@ -223,7 +226,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
         // the light goes with the icons until it is given a size
         startSize = if (g.item == AodItem.DOT) start.width() / density
         else store.shown.int(sizeKey(g.item)).toFloat()
-        ownHeight = (g.item != AodItem.BATTERY && g.item != AodItem.DOT) || store.shown.int(g.item.y) > 0
+        ownHeight = g.item !in setOf(AodItem.BATTERY, AodItem.DOT, AodItem.ALARM) || store.shown.int(g.item.y) > 0
     }
 
     /** The finger is this far from where it started. [from] is that place. */
@@ -293,7 +296,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
     private fun setTop(item: AodItem, top: Float, height: Float) {
         when (item) {
             // 0 would mean "finds its own height"
-            AodItem.CLOCK, AodItem.BATTERY -> tryOut(item.y, top / density, min = 1)
+            AodItem.CLOCK, AodItem.BATTERY, AodItem.ALARM -> tryOut(item.y, top / density, min = 1)
             AodItem.DOT -> tryOut(item.y, (top + height / 2f) / density, min = 1)
             AodItem.ICONS -> tryOut(item.y, probe.iconOffsetFor(top) / density)
             AodItem.SONG -> tryOut(item.y, (top + height / 2f) * 1000f / panel.y)
@@ -346,6 +349,7 @@ class LayoutEditor(private val context: Context, private val store: PrefStore) {
 /** Settings that put an item on the screen or take it away. */
 private val ITEM_SWITCHES = setOf(
     Prefs.CLOCK_MODE, Prefs.CHARGE_ANIM, Prefs.NOW_PLAYING, Prefs.BATTERY_LIGHT, Prefs.FP_SPOT,
+    Prefs.NEXT_ALARM,
 )
 
 /**
@@ -515,6 +519,7 @@ private fun ItemCard(store: PrefStore, editor: LayoutEditor, item: AodItem, stoc
                 }, enabled = !phone)
             AodItem.BATTERY -> PrefSwitch(store, Prefs.CHARGE_ANIM, title, summary, enabled = !phone)
             AodItem.SONG -> PrefSwitch(store, Prefs.NOW_PLAYING, title, summary, enabled = !phone && !songPhone)
+            AodItem.ALARM -> PrefSwitch(store, Prefs.NEXT_ALARM, title, summary, enabled = !phone)
             AodItem.DOT -> PrefSwitch(store, Prefs.BATTERY_LIGHT, title, summary)
         }
         Column(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalAlignment = Alignment.End) {

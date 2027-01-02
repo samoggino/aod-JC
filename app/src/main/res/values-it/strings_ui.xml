@@ -279,6 +279,10 @@
     <string name="ui_blackout_sum">Spento: viene coperta solo la parte alta (2/3)</string>
     <string name="ui_charge">Animazione di ricarica</string>
     <string name="ui_charge_sum">Mentre il telefono \u00e8 in carica, sopra l\'orologio c\'\u00e8 una batteria con il suo livello e delle palline che ci entrano. Quando \u00e8 piena si fermano. L\'orologio non si sposta: se c\'\u00e8 poco spazio la batteria si rimpicciolisce. Senza icone, le ore di silenzio la spengono.</string>
+    <string name="ui_next_alarm">Prossima sveglia</string>
+    <string name="ui_next_alarm_sum">L\'ora della prossima sveglia sotto l\'orologio, o sotto le icone se non c\'\u00e8 posto. Sparisce quando ha suonato</string>
+    <string name="ui_next_alarm_hours">Mostrala da %1$d h prima</string>
+    <string name="ui_next_alarm_hours_sum">Se manca pi\u00f9 tempo, la sveglia non si vede</string>
     <string name="ui_now_playing">Brano di Now Playing</string>
     <string name="ui_now_playing_sum">Mostra il brano che il Pixel riconosce intorno a te, per 6 minuti al massimo. Legge il titolo della notifica di Now Playing e di nessun\'altra, senza salvarlo. Attiva le notifiche nell\'app Now Playing e quelle di Android System Intelligence. Le ore di silenzio e la pausa con batteria scarica lo spengono.</string>
     <string name="ui_now_playing_y">Altezza del brano: %1$.1f%%</string>
@@ -368,6 +372,7 @@
     <string name="ui_lay_battery_sum">Si vede solo mentre il telefono \u00e8 in carica</string>
     <string name="ui_lay_song">Now Playing</string>
     <string name="ui_lay_song_sum">Il brano riconosciuto dal Pixel</string>
+    <string name="ui_lay_alarm">Sveglia</string>
     <string name="ui_lay_dot">Luce della batteria</string>
     <string name="ui_lay_dot_sum" formatted="false">Il pallino colorato: verde in carica, verde chiaro a carica completa, rosso sotto il 15%. Si vede insieme alle icone</string>
 </resources>
