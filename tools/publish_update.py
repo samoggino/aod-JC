@@ -1,100 +1,108 @@
 #!/usr/bin/env python3
-"""Publish an APK as the update that the installed app offers.
+"""Publish a signed release APK as the update that the installed app offers.
 
-    GH_TOKEN=... GITHUB_REPOSITORY=me/repo \\
-        python3 tools/publish_update.py name dir-with-the-apk
+    python3 tools/publish_update.py needed
+        prints "true" when the newest version of VERSIONI.md is not published yet
+    GH_TOKEN=... python3 tools/publish_update.py publish name dir-with-the-apk
 
-Reads the version from output-metadata.json, which Gradle writes next to
-every APK. On the release "app-latest" it uploads <name>-<versionCode>.apk
-first, then versione.json (version, file, size, SHA-256, notes), then removes
-the older APKs, so the app never sees a half-published version. Refuses to
-replace a version with an older one. The notes are the commit subjects since
-the previous publication.
+Commits apk/<name>.apk and apk/versione.json (version, size, SHA-256, notes)
+to the branch "aggiornamenti", where the app looks. Never forces a push and
+refuses a versionCode that is not higher than the published one.
 
-Nothing here is specific to this app: another app needs this script, the job
-"latest" of release_apk.yml and the classes Update*.java and Updater.kt.
-Needs only the gh command, no other library.
+Nothing here is specific to this app: another app needs this script,
+versions.py, publish.yml, tags.yml and the classes Update*.java and Updater.kt.
 """
 import hashlib
 import json
 import os
 import pathlib
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
-TAG = "app-latest"
+import versions
+
+BRANCH = "aggiornamenti"
 INFO = "versione.json"
-REPO = os.environ.get("GITHUB_REPOSITORY", "")
+# Versions up to 1.8.1 look for their update on this release instead.
+OLD_RELEASE = "app-latest"
 
 
-def run(*cmd):
-    return subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True).stdout
+def run(*cmd, cwd=None):
+    return subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True, cwd=cwd).stdout.strip()
 
 
-def release_assets():
-    """File names on the release, which is created when missing."""
-    r = subprocess.run(["gh", "api", f"repos/{REPO}/releases/tags/{TAG}"], capture_output=True, text=True)
-    if r.returncode == 0:
-        return [a["name"] for a in json.loads(r.stdout)["assets"]]
-    if "404" not in r.stderr:
-        sys.exit("cannot read the release: " + r.stderr)
-    # No --target: a tag on a commit that changes workflow files is refused.
-    run("gh", "release", "create", TAG, "-R", REPO, "--prerelease", "--title", "Latest build",
-        "--notes", "The newest build, where the installed app finds its updates.")
-    return []
+def fetch():
+    """Fetches the branch; False when it does not exist yet."""
+    if not run("git", "ls-remote", "--heads", "origin", "refs/heads/" + BRANCH):
+        return False
+    run("git", "fetch", "--depth=1", "origin", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}")
+    return True
 
 
-def upload(path):
-    run("gh", "release", "upload", TAG, str(path), "-R", REPO, "--clobber")
+def published():
+    """versionCode on the branch, 0 when there is none."""
+    if not fetch():
+        return 0
+    return json.loads(run("git", "show", f"origin/{BRANCH}:apk/{INFO}"))["versionCode"]
 
 
-def notes(old_sha):
-    """Subjects of the commits since the last publication, newest first."""
-    span = ["-5"]
-    if old_sha and subprocess.run(["git", "merge-base", "--is-ancestor", old_sha, "HEAD"],
-                                  capture_output=True).returncode == 0:
-        span = ["-10", old_sha + "..HEAD"]
-    return run("git", "log", "--no-merges", "--format=%s", *span).splitlines()
-
-
-def main(name, folder):
-    tmp = pathlib.Path(tempfile.mkdtemp())
-    assets = release_assets()
-    old = {}
-    if INFO in assets:
-        run("gh", "release", "download", TAG, "-R", REPO, "-p", INFO, "-D", str(tmp))
-        old = json.loads((tmp / INFO).read_text())
-
+def publish(name, folder):
+    version = versions.load()[0]
     meta_file = next(pathlib.Path(folder).rglob("output-metadata.json"))
     element = json.loads(meta_file.read_text())["elements"][0]
-    code = element["versionCode"]
-    if old.get("versionCode", 0) >= code:
-        print(f"{code} is not newer than {old['versionCode']}: nothing published")
-        return
-    apk = tmp / f"{name}-{code}.apk"
+    if (element["versionName"], element["versionCode"]) != (version.name, version.code):
+        sys.exit(f"the APK is {element['versionName']} ({element['versionCode']}), not {version.name} ({version.code})")
+    before = published()
+    if before >= version.code:
+        sys.exit(f"{version.code} is not higher than the published {before}")
+
+    tree = pathlib.Path(tempfile.mkdtemp()) / "tree"
+    if before:
+        run("git", "worktree", "add", "--detach", str(tree), "origin/" + BRANCH)
+    else:
+        run("git", "worktree", "add", "--detach", "--no-checkout", str(tree), "HEAD")
+        run("git", "checkout", "--orphan", "first-update", cwd=tree)
+        run("git", "rm", "-rfq", "--cached", ".", cwd=tree)
+    target = tree / "apk"
+    target.mkdir(exist_ok=True)
+    apk = target / f"{name}.apk"
     shutil.copy(meta_file.parent / element["outputFile"], apk)
     info = {
-        "versionCode": code,
-        "versionName": element["versionName"],
+        "versionCode": version.code,
+        "versionName": version.name,
         "file": apk.name,
         "size": apk.stat().st_size,
         "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
-        "commit": run("git", "rev-parse", "HEAD").strip(),
-        "notes": notes(old.get("commit")),
+        "notes": version.notes,
     }
-    upload(apk)
-    (tmp / INFO).write_text(json.dumps(info, indent=1))
-    upload(tmp / INFO)
-    for asset in assets:
-        if re.fullmatch(r".+-\d+\.apk", asset) and asset != apk.name:
-            run("gh", "release", "delete-asset", TAG, asset, "-R", REPO, "--yes")
-    print(f"{code} published")
+    (target / INFO).write_text(json.dumps(info, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    run("git", "add", "-f", "apk", cwd=tree)
+    run("git", "commit", "-qm", f"{version.name} ({version.code})", cwd=tree)
+    run("git", "push", "origin", "HEAD:refs/heads/" + BRANCH, cwd=tree)
+    print(f"{version.name} ({version.code}) published")
+
+
+def old_release(name):
+    """Copies what is on the branch to the release, for the versions up to 1.8.1."""
+    if not published():
+        sys.exit("nothing published yet")
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    # APK first: versione.json must never name a file that is not there yet
+    for file in (f"{name}.apk", INFO):
+        with open(tmp / file, "wb") as out:
+            subprocess.run(["git", "show", f"origin/{BRANCH}:apk/{file}"], check=True, stdout=out)
+        run("gh", "release", "upload", OLD_RELEASE, str(tmp / file), "--clobber", "-R", os.environ["GITHUB_REPOSITORY"])
+    print("copied to " + OLD_RELEASE)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if sys.argv[1:] == ["needed"]:
+        print(str(versions.load()[0].code > published()).lower())
+    elif len(sys.argv) == 4 and sys.argv[1] == "publish":
+        publish(*sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "old-release":
+        old_release(sys.argv[2])
+    else:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])

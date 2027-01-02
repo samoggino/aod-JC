@@ -1,0 +1,22 @@
+name: Version tags
+
+# Adds the vX.Y.Z tags that VERSIONI.md lists and the repository lacks.
+on:
+  push:
+    branches: [master]
+    paths: ['VERSIONI.md']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-tags
+
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 tools/versions.py tags

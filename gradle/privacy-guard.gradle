@@ -178,9 +178,9 @@ def privacyGuard = tasks.register('verifyNoMessageTextAccess') {
             if (f.name != netFile && network.matcher(body).find()) { where('only ' + netFile + ' may use the network') }
             if (f.name == netFile)
             {
-                // GitHub's release of this repository, and no input but the parsed versione.json
+                // the update branch of this repository, and no input but the parsed versione.json
                 def urls = literals.findAll { it.contains('://') }
-                if (urls != ['https://github.com/samoggino/aod-JC/releases/download/app-latest/']) { where('may name only the release address') }
+                if (urls != ['https://raw.githubusercontent.com/samoggino/aod-JC/aggiornamenti/apk/']) { where('may name only the update address') }
                 if (body =~ /\b(?:setRequestMethod|setDoOutput|getOutputStream|setRequestProperty|addRequestProperty|SharedPreferences|Prefs|NotificationItem|Context)\b/) { where('may only fetch, and send nothing') }
             }
 

@@ -1,0 +1,89 @@
+name: Publish the update
+
+# When all tests of a commit on master have passed and VERSIONI.md has a new
+# version on top: signed release build, then apk/aod.apk and apk/versione.json
+# on the branch "aggiornamenti", where the installed app finds its updates.
+# Merging a PR that adds a version is the owner's go-ahead: nothing else
+# publishes. Without a new version a merge publishes nothing.
+on:
+  workflow_run:
+    workflows: ['Android Test']
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: write
+
+# One publication at a time.
+concurrency:
+  group: publish-update
+  cancel-in-progress: false
+
+env:
+  # SHA-256 of the signing certificate. Android refuses an update signed with
+  # another key, so such an APK must never be published.
+  CERT: 2dfbd901b6666d6602fcdb76bd510a56a9a308f5325c81c8781217c7b8e4d729
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Is there a new version?
+        id: version
+        run: |
+          python3 tools/versions.py check
+          echo "needed=$(python3 tools/publish_update.py needed)" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Install Java
+        if: steps.version.outputs.needed == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        if: steps.version.outputs.needed == 'true'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      - name: Signed release build
+        if: steps.version.outputs.needed == 'true'
+        env:
+          KS: ${{ secrets.AOD || secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          [ -n "$KS" ] || { echo "no signing key"; exit 1; }
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/aod.keystore"
+          AOD_KEYSTORE="$RUNNER_TEMP/aod.keystore" ./gradlew --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            :app:verifyNoMessageTextAccess :app:assembleRelease
+          rm "$RUNNER_TEMP/aod.keystore"
+
+      - name: Privacy scan and signature
+        if: steps.version.outputs.needed == 'true'
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          python3 tools/check_apk_privacy.py "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | tee cert.txt
+          grep -q "SHA-256 digest: $CERT" cert.txt || { echo "signed with another key"; exit 1; }
+
+      - name: Publish
+        if: steps.version.outputs.needed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/publish_update.py publish aod app/build/outputs/apk/release
+
+      # A step of its own, also without a new version: it repairs itself at the next run.
+      - name: Copy for the versions up to 1.8.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish_update.py old-release aod

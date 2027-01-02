@@ -8,44 +8,34 @@ name: Release test APK
 # cleanup_test_apk.yml deletes it when the PR is closed or the branch deleted.
 # Never touches the "nightly" tag.
 #
-# Builds of master and of branches with an open PR also go to the fixed
-# release "app-latest", where the app finds its updates (tools/publish_update.py).
-# Everything is built by this one workflow, so run numbers, and with them
-# version codes, always grow.
+# Only for trying out: nothing here reaches the app's own updates, which
+# publish.yml makes from master. A test build carries the versionCode that is
+# published at that moment, so it installs over the app and the next version
+# installs over it.
 on:
   push:
     branches:
-      - master
       - 'claude/**'
     paths-ignore:
       - 'README.md'
-  # A PR opened after its last push: publish that commit too.
-  pull_request:
-    types: [opened, reopened]
   workflow_dispatch:
 
 env:
-  BRANCH: ${{ github.head_ref || github.ref_name }}
+  BRANCH: ${{ github.ref_name }}
 
 permissions:
   contents: write
 
 # One publisher at a time per branch: two pushes would race on the tag.
 concurrency:
-  group: release-test-${{ github.head_ref || github.ref_name }}
+  group: release-test-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
-    # never for a PR from someone else's fork
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    outputs:
-      latest: ${{ steps.channel.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install Java
         uses: actions/setup-java@v6
@@ -102,9 +92,11 @@ jobs:
 
       - name: privacy guard, unit tests, build
         run: |
+          CODE="$(curl -fsSL "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/app-latest/versione.json" | jq .versionCode)"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
           ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
             :app:verifyNoMessageTextAccess :app:testDebugUnitTest :app:assembleDebug \
-            -PciVersionCode=${{ github.run_number }}
+            -PtestVersionCode="$CODE"
 
       - name: APK privacy scan
         run: |
@@ -119,7 +111,6 @@ jobs:
           grep -m1 "SHA-256" cert.txt | sed 's/.*: //' > cert_sha256.txt
 
       - name: Publish pre-release
-        if: env.BRANCH != 'master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -137,51 +128,9 @@ jobs:
             if gh release create "$TAG" "$APK" \
                 --target "$SHA" --prerelease \
                 --title "$TITLE" \
-                --notes "Debug build of branch $BRANCH at $SHA, versionCode $((100000 + GITHUB_RUN_NUMBER)). Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
+                --notes "Debug build of branch $BRANCH at $SHA, versionCode $CODE. Signing cert SHA-256: $(cat cert_sha256.txt). GPLv3, source in this repository."; then
               echo "APK: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$APK" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           done
           exit 1
-
-      - name: Is this build an update for the app?
-        id: channel
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$BRANCH" = master ]; then
-            latest=true
-          else
-            n="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=master&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq length)"
-            [ "$n" -gt 0 ] && latest=true || latest=false
-          fi
-          echo "latest=$latest" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Keep the APK for the update
-        if: steps.channel.outputs.latest == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: latest-apk
-          path: app/build/outputs/apk/debug
-
-  # A job of its own, so that two branches never publish at the same time.
-  latest:
-    needs: release
-    if: needs.release.outputs.latest == 'true'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: app-latest
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-      - uses: actions/download-artifact@v7
-        with:
-          name: latest-apk
-          path: apk
-      - name: Publish the update
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/publish_update.py aod apk

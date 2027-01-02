@@ -17,7 +17,7 @@ import java.security.NoSuchAlgorithmException;
  * The only class that may use the network; the build fails if another one
  * does (gradle/privacy-guard.gradle, tools/check_apk_privacy.py). It can do
  * two things: fetch versione.json and fetch the APK named in it, both from
- * the fixed release of this repository. Plain GETs, nothing is sent along.
+ * the branch "aggiornamenti" of this repository. Plain GETs, nothing is sent along.
  * res/xml/network_security.xml makes Android refuse any host but GitHub's.
  */
 final class UpdateNet
@@ -27,8 +27,8 @@ final class UpdateNet
         void at(int percent);
     }
 
-    private static final String RELEASE =
-            "https://github.com/samoggino/aod-JC/releases/download/app-latest/";
+    private static final String UPDATES =
+            "https://raw.githubusercontent.com/samoggino/aod-JC/aggiornamenti/apk/";
     private static final int MAX_INFO = 64 * 1024;
 
     /** Runs on a worker thread. */
@@ -85,8 +85,8 @@ final class UpdateNet
 
     private static long get(String file, OutputStream out, long max, Progress progress) throws IOException
     {
-        URL url = new URL(RELEASE + file);
-        // github.com answers with a redirect to its file host
+        URL url = new URL(UPDATES + file);
+        // GitHub may answer with a redirect to another of its hosts
         for (int hop = 0; hop < 5; hop++)
         {
             if (!github(url))

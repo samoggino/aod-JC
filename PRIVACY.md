@@ -128,8 +128,8 @@ it is used purely as the privilege to draw an overlay window.
 
 ## Updates
 
-Every time the app is opened, it fetches `versione.json` from
-this repository's GitHub release `app-latest`. "Update" fetches the APK named
+Every time the app is opened, and when you pull the main screen down, it
+fetches `versione.json` from this repository's branch `aggiornamenti`. "Update" fetches the APK named
 there, checks its SHA-256 and hands it to Android, which asks for
 confirmation and accepts only the same signing key and a newer version.
 

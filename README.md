@@ -40,16 +40,20 @@ on the lock screen and on the always-on display. No root, no Xposed.
 
 ## Updates
 
-CI builds `master` and every branch with an open PR, and publishes the newest
-build with `versione.json` (version, notes, SHA-256) on the release
-[`app-latest`](../../releases/tag/app-latest) (`tools/publish_update.py`).
-The app looks there. Details in [PRIVACY.md](PRIVACY.md#updates).
+[VERSIONI.md](VERSIONI.md) lists every version and is the only place where
+numbers are written. To release: add a row on top in a PR and merge it. Once
+the tests of `master` pass, `publish.yml` builds the signed release APK and
+commits `apk/aod.apk` and `apk/versione.json` (version, SHA-256, notes) to the
+branch [`aggiornamenti`](../../tree/aggiornamenti/apk), where the app looks;
+`tags.yml` adds the `vX.Y.Z` tag. A merge without a new row publishes nothing.
+Details in [PRIVACY.md](PRIVACY.md#updates).
 
 ## Test APKs
 
 Every `claude/*` branch publishes a debug APK as pre-release
 `test-<id>` on the [releases page](../../releases)
-(`releases/download/test-<id>/aod-test-<id>.apk`).
+(`releases/download/test-<id>/aod-test-<id>.apk`). The app never offers these
+as updates.
 
 ## How it works
 

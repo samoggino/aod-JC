@@ -34,6 +34,10 @@ object Updater {
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** The user pulled the home page down and the check is still running. */
+    var refreshing by mutableStateOf(false)
+        private set
+
     private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var waitingForPermission = false
@@ -66,6 +70,15 @@ object Updater {
         use(json)
     }
 
+    /** Runs on the worker thread. */
+    private fun fetch(): Result<String> = try {
+        val json = UpdateNet.info()
+        UpdateInfo.parse(json)
+        Result.success(json)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     /** A check the user asked for reports its result, an automatic one only a new version. */
     fun check(context: Context, asked: Boolean) {
         if (step != Step.IDLE) return
@@ -76,13 +89,7 @@ object Updater {
             message = null
         }
         worker.execute {
-            val result = try {
-                val json = UpdateNet.info()
-                UpdateInfo.parse(json)
-                Result.success(json)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
+            val result = fetch()
             ui.post {
                 if (asked) step = Step.IDLE
                 result.onSuccess { json ->
@@ -92,6 +99,23 @@ object Updater {
                     if (asked) message = c.getString(R.string.ui_upd_check_failed, reason(c, e))
                 }
             }
+        }
+    }
+
+    /** The home page was pulled down: a spinner, then only a new version or an error says something. */
+    fun refresh(context: Context) {
+        if (step != Step.IDLE || refreshing) return
+        val c = context.applicationContext
+        refreshing = true
+        message = null
+        worker.execute {
+            val result = fetch()
+            // An answer within the same frame would leave the spinner hanging.
+            ui.postDelayed({
+                refreshing = false
+                result.onSuccess { found(c, it) }
+                    .onFailure { e -> message = c.getString(R.string.ui_upd_check_failed, reason(c, e)) }
+            }, 300)
         }
     }
 

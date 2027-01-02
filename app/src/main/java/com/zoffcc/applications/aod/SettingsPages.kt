@@ -89,8 +89,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,6 +127,7 @@ interface UiActions {
     fun requestBattery()
     fun autoEnable()
     fun checkUpdate()
+    fun refreshUpdate()
     fun installUpdate()
     fun openGithub()
     fun testLight()
@@ -277,94 +282,111 @@ private fun HomeScreen(
             )
         },
     ) { pad ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(pad)
-                .padding(bottom = 24.dp),
+        // Pulling down first brings the title back, then looks for an update.
+        val pull = rememberPullToRefreshState()
+        val titleOpen by remember { derivedStateOf { scroll.state.collapsedFraction == 0f } }
+        Box(
+            Modifier.pullToRefresh(
+                isRefreshing = Updater.refreshing,
+                state = pull,
+                enabled = titleOpen && Updater.step == Updater.Step.IDLE,
+                onRefresh = actions::refreshUpdate,
+            ),
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                placeholder = { Text(stringResource(R.string.ui_search)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Outlined.Close, stringResource(R.string.ui_clear_search))
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            if (query.isNotBlank()) {
-                SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), openHit)
-            } else {
-            UpdateCard(actions)
-            SetupCard(perms, actions)
-            MasterCard(store)
-            ModeCard(store, actions)
-            NowCard(store, items, actions)
-            SectionLabel(stringResource(R.string.ui_settings))
-            SettingsGroup(null) {
-                val stock = store.bool(Prefs.SHOW_STOCK_AOD)
-                CATEGORIES.forEachIndexed { i, c ->
-                    if (i > 0) RowDivider()
-                    val off = stock && c.page == Page.CLOCK
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable(enabled = !off) { open(c.page) },
-                        leadingContent = {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(c.icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                                }
-                            }
-                        },
-                        headlineContent = { Text(stringResource(c.title)) },
-                        supportingContent = {
-                            Text(stringResource(if (off) R.string.ui_not_with_stock else c.summary))
-                        },
-                        trailingContent = {
-                            if (!off) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                        },
-                    )
-                }
-            }
-            SettingsGroup(stringResource(R.string.ui_about)) {
-                if (Updater.info == null) {
-                    ActionRow(
-                        title = stringResource(R.string.ui_upd_check),
-                        summary = if (Updater.step == Updater.Step.CHECKING) stringResource(R.string.ui_upd_checking)
-                        else Updater.message ?: stringResource(R.string.ui_upd_check_sum),
-                        enabled = Updater.step == Updater.Step.IDLE,
-                        onClick = actions::checkUpdate,
-                    )
-                    RowDivider()
-                }
-                ActionRow(
-                    title = stringResource(R.string.ui_github),
-                    summary = PROJECT_URL.removePrefix("https://"),
-                    trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                    onClick = actions::openGithub,
-                )
-            }
-            SmallCaption(
-                stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME + "." + BuildConfig.VERSION_CODE, BuildConfig.GitHash),
+            Column(
                 Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-            )
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(pad)
+                    .padding(bottom = 24.dp),
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    placeholder = { Text(stringResource(R.string.ui_search)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Outlined.Close, stringResource(R.string.ui_clear_search))
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                if (query.isNotBlank()) {
+                    SearchResults(query, store.bool(Prefs.SHOW_STOCK_AOD), openHit)
+                } else {
+                UpdateCard(actions)
+                SetupCard(perms, actions)
+                MasterCard(store)
+                ModeCard(store, actions)
+                NowCard(store, items, actions)
+                SectionLabel(stringResource(R.string.ui_settings))
+                SettingsGroup(null) {
+                    val stock = store.bool(Prefs.SHOW_STOCK_AOD)
+                    CATEGORIES.forEachIndexed { i, c ->
+                        if (i > 0) RowDivider()
+                        val off = stock && c.page == Page.CLOCK
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable(enabled = !off) { open(c.page) },
+                            leadingContent = {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(c.icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
+                                }
+                            },
+                            headlineContent = { Text(stringResource(c.title)) },
+                            supportingContent = {
+                                Text(stringResource(if (off) R.string.ui_not_with_stock else c.summary))
+                            },
+                            trailingContent = {
+                                if (!off) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                            },
+                        )
+                    }
+                }
+                SettingsGroup(stringResource(R.string.ui_about)) {
+                    if (Updater.info == null) {
+                        ActionRow(
+                            title = stringResource(R.string.ui_upd_check),
+                            summary = if (Updater.step == Updater.Step.CHECKING) stringResource(R.string.ui_upd_checking)
+                            else Updater.message ?: stringResource(R.string.ui_upd_check_sum),
+                            enabled = Updater.step == Updater.Step.IDLE,
+                            onClick = actions::checkUpdate,
+                        )
+                        RowDivider()
+                    }
+                    ActionRow(
+                        title = stringResource(R.string.ui_github),
+                        summary = PROJECT_URL.removePrefix("https://"),
+                        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                        onClick = actions::openGithub,
+                    )
+                }
+                SmallCaption(
+                    stringResource(R.string.ui_footer, BuildConfig.VERSION_NAME + "." + BuildConfig.VERSION_CODE, BuildConfig.GitHash),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                )
+                }
             }
+            PullToRefreshDefaults.Indicator(
+                state = pull,
+                isRefreshing = Updater.refreshing,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = pad.calculateTopPadding()),
+            )
         }
     }
 }
