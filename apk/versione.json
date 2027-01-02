@@ -1,10 +1,12 @@
 {
- "versionCode": 100114,
- "versionName": "3.0.1",
+ "versionCode": 100115,
+ "versionName": "3.0.2",
  "file": "aod.apk",
+ "commit": "caba91daff0456d07744339f26b7de2dd263dd33",
  "size": 8995218,
- "sha256": "4ace105e5fad8c0fbf35ad8e00727c01ffc04e512483ded86194f6861679ef85",
+ "sha256": "26e8aa30a3f3455bc9910751921d197e9c73879d44d7185f40d02725a4238284",
  "notes": [
+  "Gli aggiornamenti arrivano dal nuovo indirizzo del progetto",
   "L'app si trova anche cercando \"AOD\" o \"Always\""
  ]
 }
